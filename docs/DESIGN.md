@@ -156,6 +156,22 @@ GitHub Actions also installs the app on Windows 11 and Windows Server 2025 machi
 | Windows 10 | Needed |
 | macOS | Needed |
 
+### Results so far
+
+Measured on 26 December 2026 on GitHub's Windows 11 (build 26200) and Windows Server 2025 (build 26100) machines, and on the project owner's Windows 11 laptop.
+
+| Check | Result |
+|---|---|
+| Behind normal and maximised apps, and after Win+D | Passes on both machines and the laptop |
+| Time to reappear after Win+D | 8 to 104 ms |
+| Explorer restart | Passes on both machines |
+| Computer restart | Passes on the laptop |
+| Screen made smaller, so that the note is outside it | The note moves back into view |
+| Keyboard only: reach a note, move, resize, add, switch, open Help | Passes on both machines |
+| Memory, app and web view together, private working set | 54 to 63 MB with one note, 95 MB with three |
+| Processor time when idle, one note | 16 to 31 ms in 15 seconds |
+| Several monitors, screen readers | Not tested |
+
 Windows 10 and macOS builds are labelled as beta until someone has run the desktop checks on them.
 
 ## Risks

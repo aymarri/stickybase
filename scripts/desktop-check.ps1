@@ -56,9 +56,23 @@ public static class W {
     if (!EnumDisplaySettingsW(null, -1, m)) return false;
     BitConverter.GetBytes(0x180000).CopyTo(m, 72); BitConverter.GetBytes(w).CopyTo(m, 172); BitConverter.GetBytes(h).CopyTo(m, 176);
     return ChangeDisplaySettingsW(m, 0) == 0 && GetSystemMetrics(0) == w; }
-  [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, int p, IntPtr v, uint f);
-  // Steps above the recommended scale. Not documented, but it is what the Settings app uses.
-  public static bool Scale(int steps) { return SystemParametersInfoW(0x9F, steps, IntPtr.Zero, 1); }
+  [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint f, out uint paths, out uint modes);
+  [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint f, ref uint paths, byte[] p, ref uint modes, byte[] m, IntPtr t);
+  [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(byte[] p);
+  [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(byte[] p);
+  static byte[] Packet(int type, int size) {
+    uint paths, modes; GetDisplayConfigBufferSizes(2, out paths, out modes);
+    var p = new byte[72 * paths]; var m = new byte[64 * modes];
+    QueryDisplayConfig(2, ref paths, p, ref modes, m, IntPtr.Zero);
+    var packet = new byte[size]; BitConverter.GetBytes(type).CopyTo(packet, 0); BitConverter.GetBytes(size).CopyTo(packet, 4);
+    Array.Copy(p, 0, packet, 8, 12); return packet; }
+  // The scale of the first screen, in steps from the recommended one. Not documented by
+  // Microsoft, but it is what the Settings app uses.
+  public static string ScaleSteps() {
+    var g = Packet(-3, 32); int e = DisplayConfigGetDeviceInfo(g);
+    return "error " + e + ", lowest " + BitConverter.ToInt32(g, 20) + ", now " + BitConverter.ToInt32(g, 24) + ", highest " + BitConverter.ToInt32(g, 28); }
+  public static bool Scale(int steps) {
+    var s = Packet(-4, 24); BitConverter.GetBytes(steps).CopyTo(s, 20); return DisplayConfigSetDeviceInfo(s) == 0; }
   public static void WinD() { keybd_event(0x5B,0,0,IntPtr.Zero); keybd_event(0x44,0,0,IntPtr.Zero); keybd_event(0x44,0,2,IntPtr.Zero); keybd_event(0x5B,0,2,IntPtr.Zero); }
 }
 '@
@@ -183,13 +197,22 @@ Check "an app opened from the desktop covers it" ([W]::At($mid[0], $mid[1]) -eq 
 Stop-Process -Name charmap -Force; Start-Sleep 1
 [void][W]::ShowWindow($app, 3); Start-Sleep 2
 Check "goes back behind apps" ([W]::At($mid[0], $mid[1]) -eq $app) (Front $mid[0] $mid[1])
-[W]::WinD(); Start-Sleep 2; [W]::WinD(); Start-Sleep 2
+# If Windows opens something of its own in between, the second press hides the desktop's
+# apps again instead of returning them, and there is no app to be behind.
+foreach ($try in 1..3) {
+  [W]::WinD(); Start-Sleep 2; [W]::WinD(); Start-Sleep 2
+  if (-not [W]::IsIconic($app)) { break }
+  "  apps did not come back, trying again"
+  Clear-Screen -KeepApps
+  [void][W]::ShowWindow($app, 3); Start-Sleep 2
+}
 Check "behind apps after Win+D twice" ([W]::At($mid[0], $mid[1]) -eq $app) (Front $mid[0] $mid[1])
 
 Stop-Process -Name explorer -Force
 if (-not (Wait-For { Get-Process explorer -ErrorAction SilentlyContinue } 5)) { Start-Process explorer }
 Start-Sleep 6
 Clear-Screen -KeepApps
+[void][W]::ShowWindow($app, 3); Start-Sleep 2
 Check "behind apps after Explorer restarts" ([W]::At($mid[0], $mid[1]) -eq $app) (Front $mid[0] $mid[1])
 [W]::WinD()
 Check "visible after Explorer restarts and Win+D" (Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6) ([W]::Cls([W]::At($mid[0], $mid[1])))
@@ -247,6 +270,18 @@ Check "a deleted note leaves the file" (Wait-For { @((Saved).notes).Count -eq 0 
 Shot "deleted"
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
 Check "undo brings it back" (Wait-For { (Saved).notes[0].title -eq "Desktop check" } 5)
+# The Title switch is at the bottom left of the style panel.
+Clear-Screen
+Press-Button $note 68; Start-Sleep 1
+$c = [W]::Client($note)
+$text = (Saved).notes[0].title
+Click ($c.L + [int](63 * $s)) ($c.B - [int](21 * $s))
+Check "the title can be hidden and keeps its text" (Wait-For { $n = (Saved).notes[0]; $n.hideTitle -and $n.title -and $n.title -eq $text } 5)
+Shot "title hidden"
+Click ($c.L + [int](63 * $s)) ($c.B - [int](21 * $s))
+Check "the title can be shown again" (Wait-For { -not (Saved).notes[0].hideTitle } 5)
+Press-Button $note 68; Start-Sleep 1
+
 # Keyboard only.
 Clear-Screen
 $c = [W]::Client($note)
@@ -330,6 +365,7 @@ if ([W]::Resolution(1920, 1080)) {
   $far = [W]::Client($note)
   Check "moves on a larger screen" ($far.L -gt 1400) (Edges $note)
   $wide = (Saved).notes[0].frame.width; $tall = (Saved).notes[0].frame.height
+  "  scale steps: $([W]::ScaleSteps())"
   if ([W]::Scale(1)) {
     Start-Sleep 5; Clear-Screen
     $scale = [W]::GetDpiForWindow($note) / 96; $c = [W]::Client($note)
