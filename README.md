@@ -130,8 +130,6 @@ The file is not encrypted, so don't keep passwords in a note.
 | Several screens | Not tried with real monitors. A note does come back if the screen it was on gets smaller. |
 | Memory | One note used 3 to 4.5MB and three used 5MB on Windows 11. When you are not using it, it uses almost no processor time. |
 
-If you have a Windows 10 PC or a Mac, [trying it and telling us what happens](https://github.com/aymarri/stickybase/issues/new/choose) is the most useful help you can give.
-
 ## More
 
 Reminders, sync and Linux are not planned for now. The [design and build plan](docs/DESIGN.md) explains the choices and lists the test results.
