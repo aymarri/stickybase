@@ -36,7 +36,7 @@ Notes save as you type, in a file on your own computer. There is no account and 
 | Your computer | Download | Status |
 |---|---|---|
 | **Windows 11** | [**Stickybase for Windows**](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-Windows-Setup.exe) | Tested |
-| **Windows 10** | [Stickybase for Windows](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-Windows-Setup.exe) (the same file) | Beta, not yet tried on a real PC |
+| **Windows 10** | [Stickybase for Windows](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-Windows-Setup.exe) (the same file) | Tested |
 | **Mac** (macOS 11 or later) | [Stickybase for Mac](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-macOS-beta.dmg) | Beta, not yet tried on a real Mac |
 
 You don't need administrator rights on Windows. Older versions are on the [releases page](https://github.com/aymarri/stickybase/releases).
