@@ -112,7 +112,15 @@ function Update-Now([string]$label) {
   $process = @(Get-Process stickybase)[0].Id
   Check "$label, the app closes" (Wait-For { -not (Get-Process -Id $process -ErrorAction SilentlyContinue) } 60)
   Shot "installing"
-  Check "$label, the new version opens by itself" (Wait-For { (Installed) -like "$Version*" -and (Note) } 90) (Installed)
+  $opened = Wait-For { (Installed) -like "$Version*" -and (Note) } 60
+  Check "$label, the new version opens by itself" $opened (Installed)
+  if (-not $opened) {
+    # What the installer is waiting for, if it is still there.
+    Shot "not updated"
+    foreach ($h in @(Windows-Of "Stickybase-*")) { "  $([W]::Cls($h)): $(Page-Text $h)" }
+    Get-Process "Stickybase*" -ErrorAction SilentlyContinue | ForEach-Object { "  running: $($_.Name) $($_.Id)" }
+    return
+  }
   Start-Sleep 4
   $script:note = Note
   Check "$label, there is one copy" (@(Get-Process stickybase -ErrorAction SilentlyContinue).Count -eq 1)
