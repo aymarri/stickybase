@@ -163,16 +163,6 @@ unsafe extern "system" fn subclass(
         {
             return LRESULT(0);
         }
-        // While a note is dragged to another screen, Windows keeps it under the pointer.
-        WM_DPICHANGED if !being_dragged() => {
-            let before = rect(hwnd);
-            let result = DefSubclassProc(hwnd, message, wparam, lparam);
-            if let (Some(before), Some(now)) = (before, rect(hwnd)) {
-                let at = after_scaling(before, (now.2, now.3), work_area(screen(hwnd)));
-                move_to(hwnd, at);
-            }
-            return result;
-        }
         WM_DISPLAYCHANGE => {
             if let Some((app, screens_changed)) = APP.get() {
                 screens_changed(app);
@@ -296,14 +286,48 @@ fn match_scale() {
         if old == dpi || tried {
             continue;
         }
-        if let Some((x, y, ..)) = rect(note) {
-            move_to(note, (x + 1, y));
-        }
-        if let Some((x, y, ..)) = rect(note) {
-            move_to(note, (x - 1, y));
-        }
+        rescale(note, old, dpi);
         log(&format!("display scale changed from {old} to {dpi}"));
     }
+}
+
+fn rescale(note: HWND, old: u32, dpi: u32) {
+    let (Some(before), Some(inside)) = (rect(note), inner_size(note)) else {
+        return;
+    };
+    let set = |(x, y): (i32, i32), size: Option<(i32, i32)>| {
+        let mut flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        if size.is_none() {
+            flags |= SWP_NOSIZE;
+        }
+        let (width, height) = size.unwrap_or_default();
+        let _ = unsafe { SetWindowPos(note, None, x, y, width, height, flags) };
+    };
+    set((before.0 + 1, before.1), None);
+    set((before.0, before.1), None);
+    if unsafe { GetDpiForWindow(note) } != dpi {
+        return;
+    }
+    // Windows does not resize a window that is being moved by a program. The invisible
+    // border around a note has its own size at each scale, so it is measured again.
+    let (Some(after), Some(now)) = (rect(note), inner_size(note)) else {
+        return;
+    };
+    let scaled = |v: i32| (f64::from(v) * f64::from(dpi) / f64::from(old)).round() as i32;
+    let size = (
+        scaled(inside.0) + after.2 - now.0,
+        scaled(inside.1) + after.3 - now.1,
+    );
+    set(
+        after_scaling(before, size, work_area(screen(note))),
+        Some(size),
+    );
+}
+
+fn inner_size(hwnd: HWND) -> Option<(i32, i32)> {
+    let mut r = RECT::default();
+    unsafe { GetClientRect(hwnd, &mut r) }.ok()?;
+    Some((r.right, r.bottom))
 }
 
 fn being_dragged() -> bool {
@@ -323,11 +347,6 @@ fn rect(hwnd: HWND) -> Option<Rect> {
 
 fn sides(r: RECT) -> Rect {
     (r.left, r.top, r.right - r.left, r.bottom - r.top)
-}
-
-fn move_to(hwnd: HWND, (x, y): (i32, i32)) {
-    let flags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
-    let _ = unsafe { SetWindowPos(hwnd, None, x, y, 0, 0, flags) };
 }
 
 fn screen(hwnd: HWND) -> HMONITOR {

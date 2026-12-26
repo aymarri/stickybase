@@ -115,7 +115,13 @@ function Front($x, $y) { "$([W]::Cls([W]::At($x, $y))), app minimised: $([W]::Is
 function Note { @(Windows-Of stickybase)[0] }
 function Rect($h) { $r = New-Object W+RECT; [void][W]::GetWindowRect($h, [ref]$r); $r }
 function Click($x, $y) { [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 150; [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 400 }
-function Saved { try { Get-Content "$env:APPDATA\io.github.aymarri.stickybase\notes.json" -Raw | ConvertFrom-Json } catch { $null } }
+# The file can be missing for an instant while the app swaps in a new one.
+function Saved {
+  foreach ($try in 1..10) {
+    try { return Get-Content "$env:APPDATA\io.github.aymarri.stickybase\notes.json" -Raw -ErrorAction Stop | ConvertFrom-Json } catch { Start-Sleep -Milliseconds 50 }
+  }
+  [pscustomobject]@{ notes = @() }
+}
 
 $v = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
 "Windows build $($v.CurrentBuild).$($v.UBR), $env:PROCESSOR_ARCHITECTURE"

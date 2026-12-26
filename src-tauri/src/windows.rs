@@ -96,9 +96,7 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
             &screens(&app),
             &others,
         );
-        let _ = window.set_position(PhysicalPosition::new(at.0, at.1));
-        // After the position, because the screen decides the scale.
-        let _ = window.set_size(LogicalSize::new(frame.width, frame.height));
+        move_to(&window, at, (frame.width, frame.height));
         let _ = desktop::attach(&window);
         let _ = desktop::set_locked(&window, locked);
         let hidden = {
@@ -158,7 +156,7 @@ pub fn nudge(window: &WebviewWindow, by: (i32, i32), grow: (i32, i32)) {
         let to = (at.x + px(by.0), at.y + px(by.1));
         // Never let a note be pushed off every screen.
         if place(Some(to), size, &screens(window.app_handle()), &[]) == to {
-            let _ = window.set_position(PhysicalPosition::new(to.0, to.1));
+            move_to(window, to, size);
         }
     }
     if grow != (0, 0) {
@@ -195,6 +193,12 @@ fn set_hidden(app: &AppHandle, hidden: bool) {
     });
 }
 
+/// The size comes after the position, because the screen decides the scale.
+fn move_to(window: &WebviewWindow, at: (i32, i32), size: (f64, f64)) {
+    let _ = window.set_position(PhysicalPosition::new(at.0, at.1));
+    let _ = window.set_size(LogicalSize::new(size.0, size.1));
+}
+
 /// Moves notes that ended up on a screen that is no longer there.
 pub fn bring_back_unreachable(app: &AppHandle) {
     let screens = screens(app);
@@ -208,7 +212,7 @@ pub fn bring_back_unreachable(app: &AppHandle) {
         };
         let to = place(Some((at.x, at.y)), size, &screens, &taken);
         if to != (at.x, at.y) {
-            let _ = window.set_position(PhysicalPosition::new(to.0, to.1));
+            move_to(&window, to, size);
         }
         taken.push(to);
     }
