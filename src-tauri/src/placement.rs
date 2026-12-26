@@ -54,6 +54,30 @@ fn reachable((x, y): (i32, i32), (width, _): (f64, f64), s: &Screen) -> bool {
     visible >= px(GRAB_WIDTH) && y >= s.y && y + px(GRAB_HEIGHT) <= s.y + s.height
 }
 
+/// Left, top, width and height in physical pixels.
+pub type Rect = (i32, i32, i32, i32);
+
+/// Where a note goes when a new display scale has changed its size. It keeps its distance
+/// from the nearest edges, so a note at the right does not grow off the screen.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn after_scaling(before: Rect, size: (i32, i32), area: Rect) -> (i32, i32) {
+    let along = |start: i32, old: i32, new: i32, from: i32, length: i32| {
+        let (gap_before, gap_after) = (start - from, from + length - start - old);
+        let at = if gap_after < gap_before {
+            start + old - new
+        } else {
+            start
+        };
+        // A note that was partly off the screen may stay that way, but no further.
+        at.min(from + length - new - gap_after.min(0))
+            .max(from + gap_before.min(0))
+    };
+    (
+        along(before.0, before.2, size.0, area.0, area.2),
+        along(before.1, before.3, size.1, area.1, area.3),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -107,5 +131,32 @@ mod tests {
     fn no_screens_still_gives_an_answer() {
         assert_eq!(place(Some((5, 6)), SIZE, &[], &[]), (5, 6));
         assert_eq!(place(None, SIZE, &[], &[]), (0, 0));
+    }
+
+    #[test]
+    fn a_note_that_grows_keeps_its_distance_from_the_nearest_edges() {
+        let area = (0, 0, 1920, 1040);
+        let small = (1616, 24, 280, 300);
+        let at = after_scaling(small, (420, 450), area);
+        assert_eq!(at, (1476, 24));
+        // And returns to the same place when the scale is set back.
+        let back = after_scaling((at.0, at.1, 420, 450), (280, 300), area);
+        assert_eq!(back, (1616, 24));
+        assert_eq!(
+            after_scaling((24, 700, 280, 300), (420, 450), area),
+            (24, 550)
+        );
+    }
+
+    #[test]
+    fn a_note_that_grows_stays_on_the_screen() {
+        let area = (0, 0, 1000, 700);
+        // In the middle, with too little room on either side.
+        let (x, y) = after_scaling((300, 200, 390, 300), (780, 600), area);
+        assert!(x >= 0 && x + 780 <= 1000 && y >= 0 && y + 600 <= 700);
+        // Taller than the screen: the top stays reachable.
+        assert_eq!(after_scaling((300, 200, 280, 400), (560, 800), area).1, 0);
+        // Seven pixels of invisible border may stay outside.
+        assert_eq!(after_scaling((-7, 0, 280, 300), (350, 375), area), (-7, 0));
     }
 }

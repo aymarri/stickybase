@@ -6,6 +6,7 @@
 //! A note then moves up to be directly above the desktop again. It is never
 //! "always on top", so an app opened from there still covers it.
 
+use crate::placement::{after_scaling, Rect};
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
@@ -18,14 +19,18 @@ use tauri::{AppHandle, WebviewWindow};
 use windows::{
     core::{w, PWSTR},
     Win32::{
-        Foundation::{CloseHandle, HWND, LPARAM, LRESULT, WPARAM},
+        Foundation::{CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
+        Graphics::Gdi::{
+            GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+        },
         System::Threading::{
-            OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+            GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
             PROCESS_QUERY_LIMITED_INFORMATION,
         },
         UI::{
             Accessibility::{SetWinEventHook, HWINEVENTHOOK},
+            HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI},
             Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
             WindowsAndMessaging::*,
         },
@@ -47,6 +52,8 @@ static APP: OnceLock<(AppHandle, ScreensChanged)> = OnceLock::new();
 thread_local! {
     static NOTES: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
     static LOCKED: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
+    /// Notes that were moved to pick up a display scale, and that scale.
+    static RESCALED: RefCell<Vec<(HWND, u32)>> = const { RefCell::new(Vec::new()) };
     static BURST: Cell<(usize, u32)> = const { Cell::new((0, 0)) };
     static LOG: RefCell<VecDeque<String>> = const { RefCell::new(VecDeque::new()) };
     static STARTED: Instant = Instant::now();
@@ -156,6 +163,16 @@ unsafe extern "system" fn subclass(
         {
             return LRESULT(0);
         }
+        // While a note is dragged to another screen, Windows keeps it under the pointer.
+        WM_DPICHANGED if !being_dragged() => {
+            let before = rect(hwnd);
+            let result = DefSubclassProc(hwnd, message, wparam, lparam);
+            if let (Some(before), Some(now)) = (before, rect(hwnd)) {
+                let at = after_scaling(before, (now.2, now.3), work_area(screen(hwnd)));
+                move_to(hwnd, at);
+            }
+            return result;
+        }
         WM_DISPLAYCHANGE => {
             if let Some((app, screens_changed)) = APP.get() {
                 screens_changed(app);
@@ -164,6 +181,7 @@ unsafe extern "system" fn subclass(
         WM_NCDESTROY => {
             NOTES.with_borrow_mut(|n| n.retain(|h| *h != hwnd));
             LOCKED.with_borrow_mut(|l| l.retain(|h| *h != hwnd));
+            RESCALED.with_borrow_mut(|r| r.retain(|(h, _)| *h != hwnd));
             let _ = RemoveWindowSubclass(hwnd, Some(subclass), SUBCLASS);
         }
         _ => {}
@@ -189,6 +207,7 @@ unsafe extern "system" fn on_foreground(
 
 unsafe extern "system" fn on_steady(_: HWND, _: u32, _: usize, _: u32) {
     restack();
+    match_scale();
 }
 
 unsafe extern "system" fn on_burst(_: HWND, _: u32, id: usize, _: u32) {
@@ -245,6 +264,84 @@ fn restack() {
             if moved.is_ok() { "ok" } else { "failed" }
         ));
     }
+}
+
+/// Makes notes follow a change to the display scale.
+///
+/// Windows tells ordinary windows about it straight away, but tells a note only once
+/// it moves. So a note with the wrong scale is moved by one pixel and back.
+fn match_scale() {
+    if being_dragged() {
+        return;
+    }
+    for note in NOTES.with_borrow(Vec::clone) {
+        let (mut dpi, mut same) = (0, 0);
+        let known = unsafe {
+            IsWindowVisible(note).as_bool()
+                && GetDpiForMonitor(screen(note), MDT_EFFECTIVE_DPI, &mut dpi, &mut same).is_ok()
+        };
+        if !known {
+            continue;
+        }
+        let old = unsafe { GetDpiForWindow(note) };
+        // Once for each change, in case it does not help.
+        let tried = RESCALED.with_borrow_mut(|r| {
+            let tried = r.contains(&(note, dpi));
+            r.retain(|(h, _)| *h != note);
+            if old != dpi {
+                r.push((note, dpi));
+            }
+            tried
+        });
+        if old == dpi || tried {
+            continue;
+        }
+        if let Some((x, y, ..)) = rect(note) {
+            move_to(note, (x + 1, y));
+        }
+        if let Some((x, y, ..)) = rect(note) {
+            move_to(note, (x - 1, y));
+        }
+        log(&format!("display scale changed from {old} to {dpi}"));
+    }
+}
+
+fn being_dragged() -> bool {
+    let mut info = GUITHREADINFO {
+        cbSize: size_of::<GUITHREADINFO>() as u32,
+        ..Default::default()
+    };
+    unsafe { GetGUIThreadInfo(GetCurrentThreadId(), &mut info) }.is_ok()
+        && info.flags.contains(GUI_INMOVESIZE)
+}
+
+fn rect(hwnd: HWND) -> Option<Rect> {
+    let mut r = RECT::default();
+    unsafe { GetWindowRect(hwnd, &mut r) }.ok()?;
+    Some(sides(r))
+}
+
+fn sides(r: RECT) -> Rect {
+    (r.left, r.top, r.right - r.left, r.bottom - r.top)
+}
+
+fn move_to(hwnd: HWND, (x, y): (i32, i32)) {
+    let flags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    let _ = unsafe { SetWindowPos(hwnd, None, x, y, 0, 0, flags) };
+}
+
+fn screen(hwnd: HWND) -> HMONITOR {
+    unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) }
+}
+
+/// The part of a screen that the taskbar does not cover.
+fn work_area(screen: HMONITOR) -> Rect {
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    let _ = unsafe { GetMonitorInfoW(screen, &mut info) };
+    sides(info.rcWork)
 }
 
 /// True when only other notes, or windows nobody can see, are between the note and the desktop.

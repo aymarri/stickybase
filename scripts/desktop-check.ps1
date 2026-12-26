@@ -381,15 +381,16 @@ if ([W]::Resolution(1920, 1080)) {
   Check "moves on a larger screen" ($far.L -gt 1400) (Edges $note)
   $wide = (Saved).notes[0].frame.width; $tall = (Saved).notes[0].frame.height
   "  scale steps: $([W]::ScaleSteps())"
-  if ([W]::Scale(1)) {
+  $gap = 1920 - ([W]::Client($note)).R
+  if ([W]::Scale(2)) {
     Start-Sleep 5; Clear-Screen
-    if ([W]::ScreenDpi($note) -eq 96) { [void][W]::Scale(2); Start-Sleep 5 }
     "  scale steps: $([W]::ScaleSteps()), screen $([W]::ScreenDpi($note)), note $([W]::GetDpiForWindow($note)), note awareness $([W]::Awareness($note))"
     Check "the note follows the scale of its screen" ([W]::ScreenDpi($note) -eq [W]::GetDpiForWindow($note) -and [W]::Awareness($note) -eq 2)
     $scale = [W]::GetDpiForWindow($note) / 96; $c = [W]::Client($note)
     if ($scale -gt 1) {
       "  scale is now $scale"
       Check "grows with the display scale" ([math]::Abs(($c.R - $c.L) / $scale - $wide) -le 2 -and [math]::Abs(($c.B - $c.T) / $scale - $tall) -le 2) "$(Edges $note), was $wide x $tall"
+      Check "keeps its distance from the right edge" ([math]::Abs(1920 - $c.R - $gap) -le 12) "$gap before, $(1920 - $c.R) now"
       Check "keeps its saved size" ([math]::Abs((Saved).notes[0].frame.width - $wide) -le 1)
       Check "still visible and behind apps" ([W]::IsWindowVisible($note) -and ([W]::GetWindowLong($note, -20) -band 8) -eq 0)
       $s = $scale
@@ -400,8 +401,10 @@ if ([W]::Resolution(1920, 1080)) {
       [void](Wait-For { Note } 20); Start-Sleep 3
       $before = Edges $note; $note = Note; $c2 = [W]::Client($note)
       Check "same place and size after a restart when scaled" ("$($c2.L) $($c2.T) $($c2.R) $($c2.B)" -eq "$($c.L) $($c.T) $($c.R) $($c.B)") "$($c.L) $($c.T) $($c.R) $($c.B) to $(Edges $note)"
-    } else { "SKIP  this machine did not change its display scale" }
-    [void][W]::Scale(0); Start-Sleep 3
+    }
+    [void][W]::Scale(0); Start-Sleep 5
+    $c = [W]::Client($note); $s = 1
+    Check "shrinks again at normal scale" ([W]::GetDpiForWindow($note) -eq 96 -and [math]::Abs($c.R - $c.L - $wide) -le 2) (Edges $note)
   } else { "SKIP  this machine cannot change its display scale" }
   if ([W]::Resolution(1024, 768)) {
     Start-Sleep 3
