@@ -51,13 +51,13 @@ You only do this once for each version.
 
 ### Why does Windows or my Mac show a warning?
 
-Both systems warn about apps that have not been signed with a paid or approved certificate. Stickybase doesn't have one yet. The warning means the system doesn't recognise the app, and it isn't a report that something was found.
+Both systems warn about apps that have not been signed with a paid or approved certificate. Stickybase doesn't have one yet, and is [working towards a free one](docs/RELEASING.md#the-windows-warning). The warning means the system doesn't recognise the app, and it isn't a report that something was found.
 
 Only download Stickybase from this page. All the code is public, and GitHub builds the downloads from it. Each release also has a `SHA256SUMS.txt` file if you want to check that your download is the same one.
 
 ## Using a note
 
-<img src="docs/images/note.png" alt="A yellow note with a title, a subheading, four tickboxes and a line of text" width="290"> <img src="docs/images/style.png" alt="The same note with the colour, font, text size and heading choices open" width="290">
+<img src="docs/images/note.png" alt="A yellow note with a title, a subheading, four tickboxes and a line of text" width="290"> <img src="docs/images/style.png" alt="The same note with the choices for headings, colour, font and text size open" width="290">
 
 | To do this | Do this |
 |---|---|
@@ -65,22 +65,27 @@ Only download Stickybase from this page. All the code is public, and GitHub buil
 | Resize it | Drag an edge or a corner |
 | Add an item | Press <kbd>Enter</kbd> in the item above, or click **Item** |
 | Add a line without a tickbox | Click **Text** |
-| Reorder items | Drag the dots on the left of an item |
+| Reorder items | Drag the dots on the left of an item. An outline shows where it will land. |
 | Change colour, font or text size | Click the palette |
-| Hide the title or subheading | Click the palette and untick it. Your items move up. |
+| Hide the title or subheading | Point at it and click the crossed-out eye at its end. Your items move up, and you can drag any of them to the very top. |
+| Bring it back | Click **+ Title** or **+ Subheading** below your items. Your text is still there. |
 | Keep it in place | Click the padlock. You can still tick and type. |
 | Make another note | Click the plus |
 | Delete a note | Click the bin. You have 10 seconds to click **Undo**. |
 
 The buttons appear when you point at a note.
 
-**The Stickybase icon** is next to the clock on Windows and in the menu bar on a Mac. Click it to make a note, hide your notes, bring back a deleted one, choose whether Stickybase starts at login, or open Help. On Windows it may be behind the small **^** arrow.
+**The Stickybase icon** is next to the clock on Windows and in the menu bar on a Mac. Click it to make a note, hide your notes, bring back a deleted one, choose whether Stickybase starts at login, check for updates, or open Help. On Windows it may be behind the small **^** arrow.
 
 The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, backups, moving to another computer and fixing problems.
 
 ## Updating and removing
 
-**To update,** quit Stickybase from its icon, then download and install the new version over the old one. Your notes stay. Stickybase doesn't check for updates.
+**To update on Windows,** right-click the Stickybase icon and choose **Check for updates**. If there is a new version, click **Update and restart**. Stickybase saves your notes, closes for a few seconds and opens again. It never checks by itself.
+
+**If you have version 0.1.0,** it doesn't have that button. Quit Stickybase from its icon, then download and install the new version once, over the old one. Your notes stay.
+
+**To update on a Mac,** quit Stickybase, download the new version and drag it into Applications.
 
 **To remove it on Windows,** open **Settings**, **Apps**, **Installed apps**, and uninstall Stickybase. Your notes stay on the computer unless you tick **Delete the application data**.
 
@@ -88,7 +93,7 @@ The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, backups, moving 
 
 ## Your privacy
 
-Your notes are saved in a file on your computer. Stickybase has no account, tracking or sync, and it doesn't go online. The buttons in Help that lead to a web page open it in your browser.
+Your notes are saved in a file on your computer. Stickybase has no account, tracking or sync. It goes online only when you click **Check for updates** or **Update and restart**. It then asks GitHub for the newest version and sends nothing about you or your notes. As with any website, GitHub can see your internet address. The buttons in Help that lead to a web page open it in your browser.
 
 The file is not encrypted, so don't keep passwords in a note.
 
@@ -107,9 +112,7 @@ If you have a Windows 10 PC or a Mac, [trying it and telling us what happens](ht
 
 Reminders, sync and Linux are not planned for the first version. The [design and build plan](docs/DESIGN.md) explains the choices and lists the test results.
 
-## Help out
-
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a problem, test a build or change the code. Stickybase is built with [Tauri 2](https://v2.tauri.app/), Rust and TypeScript.
+Stickybase is built with [Tauri 2](https://v2.tauri.app/), Rust and TypeScript. If something doesn't work, [report a problem](https://github.com/aymarri/stickybase/issues/new/choose).
 
 ## Licence
 

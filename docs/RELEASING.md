@@ -1,0 +1,43 @@
+# Releasing and signing
+
+For whoever publishes Stickybase. At the moment that is [Ammar](https://github.com/aymarri).
+
+## Making a release
+
+1. Set the version in `src-tauri/Cargo.toml`. Every other place reads it from there. Run `cargo check` in `src-tauri` to update `Cargo.lock`.
+2. Write what changed in `docs/releases/<version>.md`, as plain text with one line for each point. People see it inside the app, and formatting would show up as symbols.
+3. Merge to `main`. Open the [Build page](https://github.com/aymarri/stickybase/actions/workflows/build.yml), click **Run workflow** and choose `main`.
+4. When every check has passed, a draft appears on the [releases page](https://github.com/aymarri/stickybase/releases). Read it and click **Publish release**.
+
+Nobody is offered the update before you publish. To stop offering a release that turns out to be broken, delete it or mark it as a pre-release. The app then finds the one before it. People who already installed the broken one need a new release with a higher number, because the app never goes back to a lower one.
+
+`docs/releases/install.md` is added below the notes on GitHub. After 0.2.0, remove the paragraph about version 0.1.0 when hardly anyone has it any more.
+
+## The update key
+
+The app installs an update only if it was signed with the private update key. The public half is in `src-tauri/tauri.conf.json`. The private half is in two GitHub secrets, and only the step that signs the release can read them:
+
+- `TAURI_SIGNING_PRIVATE_KEY`
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+
+Keep a backup of the private key and its password outside GitHub, because GitHub never shows a secret again. If the key is lost, installed copies refuse every later update and people have to install by hand. If someone else gets it, make a new key and tell people to install the next version by hand.
+
+The release stops if the private key does not fit the public one in the app.
+
+## The Windows warning
+
+Windows warns about the installer because it has no Windows signature. The update key doesn't change that. No free option removes the warning straight away, and a paid certificate doesn't either, because Windows also looks at how many people have used a file.
+
+[SignPath Foundation](https://signpath.org/) signs open source apps for free, with its own name as the publisher. It decides which projects to accept. Read its [current terms](https://signpath.org/terms.html) before applying, because they change.
+
+| It asks for | Stickybase |
+|---|---|
+| An open source licence, with no closed parts | AGPL-3.0-only |
+| Builds that come from the public code | GitHub Actions builds every release |
+| A release that people can already download | Since version 0.1.0 |
+| Two-step sign-in for everyone who can change the code | Check this in your GitHub settings |
+| Some public reputation | Not yet. Apply when there are regular users, stars or reviews to point to. |
+
+If it accepts, the release job has to sign the installer for Windows before it signs it for the updater. The other order would break the update signature.
+
+The Microsoft Store is the other free route. It signs apps itself, but it needs a different kind of package, and the app's own updater would have to be turned off in it.

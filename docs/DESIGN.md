@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 26 December 2026. Status: version 0.1.0 is ready for release on Windows 11. Windows 10 and macOS are beta because nobody has tried them on a real computer yet.
+Date: 26 December 2026. Status: version 0.1.0 is published, and 0.2.0 is being tested on Windows 11. Windows 10 and macOS are beta because nobody has tried them on a real computer yet.
 
 ## Purpose
 
@@ -15,13 +15,14 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Area | Behaviour |
 |---|---|
 | Notes | Any number. Each has its own position, size and style. |
-| Content | Title, subheading, plain text lines and tickbox items. Items can be added, edited, ticked, deleted and dragged into a new order. The title and subheading can each be hidden, which keeps their text and moves the items up. |
+| Content | Title, subheading, plain text lines and tickbox items. Items can be added, edited, ticked, deleted and dragged into a new order. The title and subheading can each be hidden, which keeps their text and moves the items up. With both hidden, an item can be dragged to the very top. |
 | Moving and resizing | Drag the top of the note to move it, or an edge or corner to resize it. A lock prevents accidental changes to position and size. Ticking still works when locked. |
 | Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
 | Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size. |
 | Startup | Starts at login. This can be turned off. |
-| Tray or menu bar icon | New note, show or hide notes, bring back a deleted note, start at login, help, about, quit. |
-| Help and About | An ordinary window with common questions, keyboard shortcuts, the version and the licences. |
+| Tray or menu bar icon | New note, show or hide notes, bring back a deleted note, start at login, help, about, check for updates, quit. |
+| Help and About | An ordinary window with common questions, keyboard shortcuts, the version, updates and the licences. |
+| Updates | Only when someone clicks **Check for updates**. On Windows the app then downloads and installs the new version. On a Mac it opens the releases page. |
 | Keyboard | Everything can be done without a mouse, including moving and resizing. |
 | Taskbar or Dock | No entry. |
 | Deleting | A deleted note can be undone for a short time. |
@@ -29,7 +30,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 
 ### Not in version 1
 
-Reminders, recurring tasks, cloud sync, accounts, images, Markdown, automatic updates and Linux.
+Reminders, recurring tasks, cloud sync, accounts, images, Markdown and Linux. The app also never checks for updates by itself.
 
 ### First run
 
@@ -65,9 +66,13 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 | `src-tauri/src/placement` | Finding a visible position for a note |
 | `src-tauri/src/windows` | Opening, showing and hiding note windows |
 | `src-tauri/src/info` | Opening Help and About, and the few web pages and files they link to |
+| `src-tauri/src/update` | Looking for a new version and installing it |
 | `src-tauri/src/tray` | Tray and menu bar icon |
 | `src-tauri/src/startup` | Starting at login |
 | `scripts/desktop-check.ps1` | The desktop checks that run on GitHub's Windows machines |
+| `scripts/update-check.ps1` | Installs an older version there and updates it |
+| `scripts/desktop-tools.ps1` | What both of those share |
+| `scripts/release-files.sh` | Signs a release for the updater and writes `latest.json` |
 
 The rest of the app asks `desktop` to place a note and does not know how each system does it. Each note is its own window. Only one copy of the app can run at a time.
 
@@ -105,7 +110,21 @@ If a saved position is no longer on any screen, for example after unplugging a m
 
 ## Privacy and security
 
-The app makes no network requests. Help and About can open five fixed web addresses, in the browser and only when a button is clicked. Note text is always shown as text and never run as code. The interface can only call the few functions it needs.
+The app goes online only when someone clicks **Check for updates** or **Update and restart**. It then fetches `latest.json` and the installer from this project's GitHub releases, and sends nothing about the person or their notes. This happens in Rust, so the pages themselves have no permission to go online. Help and About can open six fixed web addresses, in the browser and only when a button is clicked. Note text is always shown as text and never run as code. The interface can only call the few functions it needs.
+
+## Updates
+
+The app uses Tauri's updater. An update is installed only when all of these are true:
+
+- its version is higher than the one that is running
+- its signature fits the public key inside the app
+- the signature was made for that same version, so an old release can't be offered under a new number
+
+Before it installs, the app asks every note for its newest typing and saves. If saving fails, it doesn't install. On Windows the updater then closes the app, and the installer opens the new version.
+
+Notes are in a different folder from the app, so the installer doesn't touch them. The app identifier must never change, because the folder is named after it.
+
+[Releasing and signing](RELEASING.md) covers the update key and how to publish.
 
 ## Build steps
 
@@ -144,11 +163,63 @@ Multiple monitors, display scaling, keyboard use, screen readers, and memory use
 
 ### 6. Release
 
-Installers built by GitHub Actions, screenshots, a user guide and a contributing guide.
+Installers built by GitHub Actions, screenshots, a user guide and updates from inside the app.
+
+## Building it yourself
+
+You need [Node.js](https://nodejs.org/) 22, [Rust](https://rustup.rs/) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system.
+
+```bash
+npm ci
+```
+
+```bash
+npm run tauri dev
+```
+
+Quit the installed Stickybase first. Only one copy runs at a time, and both use the same notes file, so back up your notes.
+
+To build an installer:
+
+```bash
+npm run tauri build
+```
+
+Checks to run before every change:
+
+```bash
+npm test
+```
+
+```bash
+npm run build
+```
+
+Then, inside `src-tauri`:
+
+```bash
+cargo fmt --check
+```
+
+```bash
+cargo clippy --all-targets -- -D warnings
+```
+
+```bash
+cargo test
+```
+
+**Don't run `desktop-check.ps1` or `update-check.ps1` on your own PC.** They close programs, change settings and delete the notes. GitHub runs them for every change.
+
+After adding or updating a library or font, check that its licence works with AGPL-3.0 and run `scripts/licences.sh`. After changing how a note looks, `scripts/screenshots.cjs` makes the pictures again.
+
+On Windows, don't change a note window's settings through Tauri after it is open. Tauri believes the window is hidden and will hide it. Use the functions in `desktop` instead.
 
 ## Testing
 
 Automated tests cover note data, saving, recovery from damaged files and the note interface. GitHub Actions builds and tests on Windows and macOS for every change.
+
+GitHub Actions updates the app from version 0.1.0 by hand and from a test version by itself, using a server on the same machine and a key made for that run.
 
 GitHub Actions also installs the app on Windows 11 and Windows Server 2025 machines, uses it with real clicks and key presses, and checks which window is in front after each step. Those machines have one screen and never reboot, so a person still has to try it on a real desktop:
 
@@ -184,7 +255,8 @@ Windows 10 and macOS builds are labelled as beta until someone has run the deskt
 | Risk | Response |
 |---|---|
 | A Windows or macOS update breaks desktop placement | Keep that code separate, and publish the manual checks so they can be repeated |
-| Windows warns people about an unsigned installer | Explain the warning, then apply to [SignPath Foundation](https://signpath.org/) for free signing. Approval is not guaranteed. |
+| Windows warns people about an unsigned installer | Explain the warning, then apply to [SignPath Foundation](https://signpath.org/) for free signing once the app has regular users. Approval is not guaranteed. |
+| The private update key is lost | Keep a backup. Without it, people have to install the next version by hand. |
 | macOS blocks an app that Apple has not checked | Explain how to allow it. Removing the warning needs a paid Apple developer account. |
 | Windows 10 PC without WebView2 | The installer downloads it when missing |
 

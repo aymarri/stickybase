@@ -3,6 +3,7 @@
 const { chromium } = require("playwright");
 const path = require("path");
 const out = path.join(__dirname, "..", "docs", "images");
+const version = /^version = "(.*)"/m.exec(require("fs").readFileSync(path.join(__dirname, "../src-tauri/Cargo.toml"), "utf8"))[1];
 const base = "http://localhost:4173";
 
 const item = (text, done = false, kind = "tick") => ({ kind, text, done });
@@ -25,11 +26,11 @@ const notes = {
   const browser = await chromium.launch();
   async function open(url, size, content, scale = 2) {
     const page = await browser.newPage({ viewport: size, deviceScaleFactor: scale });
-    await page.addInitScript((content) => {
+    await page.addInitScript(([content, version]) => {
       let id = 0;
       const answers = {
         load_note: { content, notice: null, blocked: false },
-        app_info: { version: "0.1.0", system: "windows" },
+        app_info: { version, system: "windows" },
         list_fonts: ["Arial", "Georgia"],
       };
       window.__TAURI_INTERNALS__ = {
@@ -37,7 +38,7 @@ const notes = {
         transformCallback: () => ++id,
         invoke: async (command) => answers[command] ?? 1,
       };
-    }, content);
+    }, [content, version]);
     await page.goto(base + url);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400);
@@ -79,7 +80,7 @@ const notes = {
   await scene.screenshot({ path: path.join(out, "notes.png") });
 
   const style = await open("/index.html", { width: 290, height: 380 }, notes.today);
-  await style.click('[aria-label="Colour and font"]');
+  await style.click('[aria-label="Look and layout"]');
   await style.waitForTimeout(200);
   await style.screenshot({ path: path.join(out, "style.png") });
 
