@@ -8,145 +8,8 @@ if (-not $env:CI) { throw "This script is for build machines only." }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 
-Add-Type -TypeDefinition @'
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using System.Text;
-public static class W {
-  public struct RECT { public int L, T, R, B; }
-  public struct POINT { public int X, Y; }
-  delegate bool EnumProc(IntPtr h, IntPtr l);
-  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
-  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
-  [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
-  public static RECT Client(IntPtr h) { RECT r; GetClientRect(h, out r); var p = new POINT(); ClientToScreen(h, ref p); r.L = p.X; r.T = p.Y; r.R += p.X; r.B += p.Y; return r; }
-  public static int Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return (int)p; }
-  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
-  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
-  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
-  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);
-  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
-  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);
-  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
-  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-  public static string Cls(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
-  public static IntPtr[] Of(int[] pids) {
-    var found = new List<IntPtr>(); var set = new HashSet<uint>(); foreach (var p in pids) set.Add((uint)p);
-    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); RECT r; GetWindowRect(h, out r);
-      if (set.Contains(p) && IsWindowVisible(h) && r.R - r.L > 100 && r.B - r.T > 100) found.Add(h); return true; }, IntPtr.Zero);
-    return found.ToArray(); }
-  public static IntPtr At(int x, int y) { return GetAncestor(WindowFromPoint(new POINT { X = x, Y = y }), 2); }
-  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-  public static void Close(IntPtr h) { PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d, int mode, byte[] m);
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettingsW(byte[] m, uint f);
-  [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
-  // DEVMODE as bytes: size at 68, fields at 72, width at 172, height at 176.
-  public static bool Resolution(int w, int h) {
-    var m = new byte[220]; BitConverter.GetBytes((short)220).CopyTo(m, 68);
-    if (!EnumDisplaySettingsW(null, -1, m)) return false;
-    BitConverter.GetBytes(0x180000).CopyTo(m, 72); BitConverter.GetBytes(w).CopyTo(m, 172); BitConverter.GetBytes(h).CopyTo(m, 176);
-    return ChangeDisplaySettingsW(m, 0) == 0 && GetSystemMetrics(0) == w; }
-  [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint f, out uint paths, out uint modes);
-  [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint f, ref uint paths, byte[] p, ref uint modes, byte[] m, IntPtr t);
-  [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(byte[] p);
-  [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(byte[] p);
-  static byte[] Packet(int type, int size) {
-    uint paths, modes; GetDisplayConfigBufferSizes(2, out paths, out modes);
-    var p = new byte[72 * paths]; var m = new byte[64 * modes];
-    QueryDisplayConfig(2, ref paths, p, ref modes, m, IntPtr.Zero);
-    var packet = new byte[size]; BitConverter.GetBytes(type).CopyTo(packet, 0); BitConverter.GetBytes(size).CopyTo(packet, 4);
-    Array.Copy(p, 0, packet, 8, 12); return packet; }
-  // The scale of the first screen, in steps from the recommended one. Not documented by
-  // Microsoft, but it is what the Settings app uses.
-  public static string ScaleSteps() {
-    var g = Packet(-3, 32); int e = DisplayConfigGetDeviceInfo(g);
-    return "error " + e + ", lowest " + BitConverter.ToInt32(g, 20) + ", now " + BitConverter.ToInt32(g, 24) + ", highest " + BitConverter.ToInt32(g, 28); }
-  [DllImport("user32.dll")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr h);
-  [DllImport("user32.dll")] static extern int GetAwarenessFromDpiAwarenessContext(IntPtr c);
-  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
-  [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr m, int type, out uint x, out uint y);
-  public static uint ScreenDpi(IntPtr h) { uint x, y; GetDpiForMonitor(MonitorFromWindow(h, 2), 0, out x, out y); return x; }
-  // 2 means that Windows tells the window about each screen's scale.
-  public static int Awareness(IntPtr h) { return GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(h)); }
-  public static bool Scale(int steps) {
-    var s = Packet(-4, 24); BitConverter.GetBytes(steps).CopyTo(s, 20); return DisplayConfigSetDeviceInfo(s) == 0; }
-  public static void WinD() { keybd_event(0x5B,0,0,IntPtr.Zero); keybd_event(0x44,0,0,IntPtr.Zero); keybd_event(0x44,0,2,IntPtr.Zero); keybd_event(0x5B,0,2,IntPtr.Zero); }
-}
-'@
-[void][W]::SetProcessDpiAwarenessContext([IntPtr](-4))
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+. "$PSScriptRoot/desktop-tools.ps1"
 
-$script:failed = 0; $script:shot = 0
-function Check([string]$name, [bool]$ok, [string]$detail = "") {
-  if ($ok) { "PASS  $name" } else { $script:failed++; "FAIL  $name  $detail" }
-}
-function Wait-For([scriptblock]$test, [double]$seconds = 10) {
-  $end = (Get-Date).AddSeconds($seconds)
-  do { if (& $test) { return $true }; Start-Sleep -Milliseconds 100 } while ((Get-Date) -lt $end)
-  return $false
-}
-function Shot([string]$name) {
-  $script:shot++
-  try {
-    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $image = New-Object Drawing.Bitmap $b.Width, $b.Height
-    [Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
-    $image.Save((Join-Path $Out ("{0:00} {1}.png" -f $script:shot, $name)))
-    # A small copy goes in the log, for when the full one cannot be downloaded.
-    $small = New-Object Drawing.Bitmap $image, 640, ([int](640 * $b.Height / $b.Width))
-    $memory = New-Object IO.MemoryStream
-    $small.Save($memory, [Drawing.Imaging.ImageFormat]::Jpeg)
-    Write-Host "SHOT $($script:shot) $([Convert]::ToBase64String($memory.ToArray()))"
-  } catch { Write-Host "  no screenshot: $_" }
-}
-function Windows-Of([string]$name) { $ids = @(Get-Process $name -ErrorAction SilentlyContinue | ForEach-Object Id); if ($ids) { [W]::Of([int[]]$ids) } }
-# What is in front at a point, and whether the app meant to be there was minimised.
-function Front($x, $y) { "$([W]::Cls([W]::At($x, $y))), app minimised: $([W]::IsIconic($app))" }
-function Note { @(Windows-Of stickybase)[0] }
-function Rect($h) { $r = New-Object W+RECT; [void][W]::GetWindowRect($h, [ref]$r); $r }
-function Click($x, $y) { [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 150; [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 400 }
-# The file can be missing for an instant while the app swaps in a new one.
-function Saved {
-  foreach ($try in 1..10) {
-    try { return Get-Content "$env:APPDATA\io.github.aymarri.stickybase\notes.json" -Raw -ErrorAction Stop | ConvertFrom-Json } catch { Start-Sleep -Milliseconds 50 }
-  }
-  [pscustomobject]@{ notes = @() }
-}
-
-$v = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
-"Windows build $($v.CurrentBuild).$($v.UBR), $env:PROCESSOR_ARCHITECTURE"
-
-# Build machines start with terminals open, and Windows 11 ones show the welcome screen
-# and then the Start menu on top of everything. Looks at the middle of the screen and
-# at the top right, where the note goes.
-$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-function Clear-Screen([switch]$KeepApps) {
-  $quiet = 0
-  for ($try = 0; $try -lt 20 -and $quiet -lt 3; $try++) {
-    $quiet++
-    foreach ($at in @(($screen.Width / 2), ($screen.Height / 2)), @(($screen.Width - 160), 170)) {
-      $over = [W]::At($at[0], $at[1]); $class = [W]::Cls($over)
-      $owner = Get-Process -Id ([W]::Pid($over)) -ErrorAction SilentlyContinue
-      if (-not $owner -or $owner.Name -in "explorer", "stickybase") { continue }
-      if ($class -eq "Windows.UI.Core.CoreWindow") { Stop-Process $owner -Force -ErrorAction SilentlyContinue }
-      elseif ($KeepApps) { continue }
-      else { [void][W]::ShowWindow($over, 6) }
-      Write-Host "  clearing $class of $($owner.Name)"
-      $quiet = 0
-    }
-    Start-Sleep -Milliseconds 700
-  }
-}
 # An offer to install Linux opens at any time on the Windows 11 machines, over the note.
 [void](Start-Job { while ($true) { Stop-Process -Name wsl, WWAHost -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } })
 Clear-Screen
@@ -182,7 +45,7 @@ Check "a click gives it the keyboard" ([W]::GetForegroundWindow() -eq $note) ([W
 Check "a click does not bring it forward" ([W]::At($right, $mid[1]) -eq $app)
 [System.Windows.Forms.SendKeys]::SendWait("Desktop check")
 Check "typing is saved" (Wait-For { (Saved).notes[0].title -eq "Desktop check" } 5) "$((Saved).notes[0].title)"
-$tick = @(($r.L + [int](21 * $s)), ($r.T + [int](106 * $s)))
+$tick = @(($r.L + [int](31 * $s)), ($r.T + [int](106 * $s)))
 Click $tick[0] $tick[1]
 Check "a tick is saved" (Wait-For { (Saved).notes[0].items[0].done } 5)
 Check "still behind after typing and ticking" ([W]::At($right, $mid[1]) -eq $app)
@@ -238,16 +101,6 @@ Check "behind apps after Explorer restarts" ([W]::At($mid[0], $mid[1]) -eq $app)
 Check "visible after Explorer restarts and Win+D" (Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6) ([W]::Cls([W]::At($mid[0], $mid[1])))
 Shot "after Explorer restart"
 
-function Drag([int]$x, [int]$y, [int]$dx, [int]$dy) {
-  [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
-  [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 300
-  1..10 | ForEach-Object { [void][W]::SetCursorPos($x + $dx * $_ / 10, $y + $dy * $_ / 10); Start-Sleep -Milliseconds 30 }
-  [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep 1
-}
-function Edges($h) { $c = [W]::Client($h); "$($c.L) $($c.T) $($c.R) $($c.B)" }
-# The buttons are at the right of the bar: new, style, lock, delete.
-function Press-Button([IntPtr]$h, [int]$fromRight) { $c = [W]::Client($h); Click ($c.R - [int]($fromRight * $s)) ($c.T + [int](14 * $s)) }
-
 Drag ($r.L + [int](30 * $s)) ($r.T + [int](14 * $s)) -200 100
 $m = [W]::Client($note)
 Check "can be dragged" ([math]::Abs($m.L - $r.L + 200) -le 5 -and [math]::Abs($m.T - $r.T - 100) -le 5) "now $($m.L),$($m.T)"
@@ -290,17 +143,47 @@ Check "a deleted note leaves the file" (Wait-For { @((Saved).notes).Count -eq 0 
 Shot "deleted"
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
 Check "undo brings it back" (Wait-For { (Saved).notes[0].title -eq "Desktop check" } 5)
-# The Title switch is at the bottom left of the style panel.
+
+# Hiding the headings, and dragging an item to where the title was.
 Clear-Screen
-Press-Button $note 68; Start-Sleep 1
 $c = [W]::Client($note)
+Click ($c.L + [int](120 * $s)) ($c.T + [int](106 * $s))
+[System.Windows.Forms.SendKeys]::SendWait("one{ENTER}two{ENTER}three")
+function Order { (@((Saved).notes[0].items) | ForEach-Object text) -join "," }
+Check "items are typed" (Wait-For { (Order) -eq "one,two,three" } 5) (Order)
 $text = (Saved).notes[0].title
-Click ($c.L + [int](63 * $s)) ($c.B - [int](21 * $s))
-Check "the title can be hidden and keeps its text" (Wait-For { $n = (Saved).notes[0]; $n.hideTitle -and $n.title -and $n.title -eq $text } 5)
-Shot "title hidden"
-Click ($c.L + [int](63 * $s)) ($c.B - [int](21 * $s))
-Check "the title can be shown again" (Wait-For { -not (Saved).notes[0].hideTitle } 5)
-Press-Button $note 68; Start-Sleep 1
+[void](Click-Part $note "Hide title" "Button")
+Check "the button on the title hides it and keeps its text" (Wait-For { $n = (Saved).notes[0]; $n.hideTitle -and $n.title -and $n.title -eq $text } 5)
+[void](Click-Part $note "Hide subheading" "Button")
+Check "the subheading can be hidden too" (Wait-For { (Saved).notes[0].hideSubheading } 5)
+Shot "headings hidden"
+function Drag-Last-To([int]$y) {
+  $grip = @(Parts $note "Reorder")[-1]
+  if (-not $grip) { return "no handle found" }
+  $at = Middle $grip
+  Drag $at[0] $at[1] 0 ($y - $at[1])
+}
+$c = [W]::Client($note)
+Drag-Last-To ($c.T + [int](42 * $s))
+Check "an item can be dragged to the very top" (Wait-For { (Order) -eq "three,one,two" } 5) (Order)
+Drag-Last-To ($c.T + [int](10 * $s))
+Check "also when it is dropped on the bar" (Wait-For { (Order) -eq "two,three,one" } 5) (Order)
+Check "the note itself did not move" ((Edges $note) -eq "$($c.L) $($c.T) $($c.R) $($c.B)") (Edges $note)
+$top = @(Parts $note "Item")[0]
+Check "it is where the title was" ($top -and (Middle $top)[1] -lt ($c.T + [int](60 * $s))) "$(if ($top) { (Middle $top)[1] - $c.T })"
+Shot "dragged to the top"
+Stop-Process -Name stickybase -Force; Start-Sleep 1; Start-Process $exe
+[void](Wait-For { Note } 20); Start-Sleep 3
+$note = Note
+Check "still first after a restart" ((Order) -eq "two,three,one" -and (Saved).notes[0].hideTitle) (Order)
+Check "and the title is still hidden" (@(Parts $note "Show title" "Button").Count -eq 1 -and @(Parts $note "Hide title" "Button").Count -eq 0)
+[void](Click-Part $note "Show title" "Button")
+[void](Click-Part $note "Look and layout" "Button")
+[void](Click-Part $note "Subheading" "CheckBox")
+Check "both can be shown again" (Wait-For { $n = (Saved).notes[0]; -not $n.hideTitle -and -not $n.hideSubheading } 5)
+Check "with the same text and order" ((Saved).notes[0].title -eq $text -and (Order) -eq "two,three,one") (Order)
+Shot "headings shown again"
+[void](Click-Part $note "Look and layout" "Button")
 
 # Keyboard only.
 Clear-Screen
@@ -407,7 +290,7 @@ if ([W]::Resolution(1920, 1080)) {
       Check "keeps its saved size" ([math]::Abs((Saved).notes[0].frame.width - $wide) -le 1)
       Check "still visible and behind apps" ([W]::IsWindowVisible($note) -and ([W]::GetWindowLong($note, -20) -band 8) -eq 0)
       $s = $scale
-      Click ($c.L + [int](21 * $s)) ($c.T + [int](106 * $s))
+      Click ($c.L + [int](31 * $s)) ($c.T + [int](106 * $s))
       Check "can be ticked when scaled" (Wait-For { (Saved).notes[0].items[0].done } 5)
       Shot "scaled"
       Stop-Process -Name stickybase -Force; Start-Sleep 1; Start-Process $exe

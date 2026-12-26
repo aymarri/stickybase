@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -20,6 +23,15 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.ref }}
+      # Finds out in seconds, and not after all the builds.
+      - name: Check that a release can be made
+        if: env.RELEASE == 'true'
+        run: |
+          test -s "docs/releases/$(scripts/version.sh).md" || { echo "::error::There are no release notes for this version."; exit 1; }
+          test -n "$(jq -r .plugins.updater.pubkey src-tauri/tauri.conf.json)" || { echo "::error::The public update key is missing."; exit 1; }
+          test "$HAS_KEY" = true || { echo "::error::The secret TAURI_SIGNING_PRIVATE_KEY is missing."; exit 1; }
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -27,7 +39,7 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -40,7 +52,7 @@ jobs:
 
   windows:
     runs-on: windows-2025
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
@@ -55,7 +67,29 @@ jobs:
       - run: npm ci
       - run: cargo test --locked
         working-directory: src-tauri
+      - name: Name a test build after its commit
+        if: env.RELEASE != 'true'
+        shell: bash
+        run: echo "STICKYBASE_TEST_BUILD=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_ENV"
       - run: npm run tauri build -- --bundles nsis -- --locked
+      # For update-check: the same app with a lower number, which asks a server on its own
+      # machine for updates. The key is made here and thrown away. It is not the real one.
+      - name: Build an older version to update from
+        shell: bash
+        run: |
+          mkdir update-test
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe update-test/new.exe
+          npx tauri signer generate --ci -w throwaway -p test > /dev/null
+          npx tauri signer sign -f throwaway -p test --app-version "$(scripts/version.sh)" update-test/new.exe > /dev/null
+          jq -n --rawfile key throwaway.pub '{ version: "0.1.9", plugins: { updater: {
+            endpoints: ["http://127.0.0.1:8765/latest.json"], pubkey: $key, dangerousInsecureTransportProtocol: true } } }' > older.json
+          npm run tauri build -- --bundles nsis --config older.json -- --locked
+          mv src-tauri/target/release/bundle/nsis/*0.1.9*-setup.exe update-test/old.exe
+      - uses: actions/upload-artifact@v6
+        with:
+          name: update-test
+          path: update-test
+          if-no-files-found: error
       - uses: actions/upload-artifact@v6
         with:
           name: Stickybase-Windows
@@ -87,6 +121,32 @@ jobs:
           name: desktop-check-${{ matrix.os }}
           path: desktop-check
 
+  update-check:
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v6
+        with:
+          name: update-test
+          path: update-test
+      - shell: pwsh
+        run: |
+          $version = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "(.*)"')[0].Matches.Groups[1].Value
+          ./scripts/update-check.ps1 -Old (Get-Item update-test/old.exe).FullName -New (Get-Item update-test/new.exe).FullName -Signature update-test/new.exe.sig -Version $version
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: update-check-${{ matrix.os }}
+          path: update-check
+
   macos:
     runs-on: macos-latest
     timeout-minutes: 30
@@ -102,6 +162,10 @@ jobs:
         with:
           workspaces: src-tauri
       - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - name: Name a test build after its commit
+        if: env.RELEASE != 'true'
+        shell: bash
+        run: echo "STICKYBASE_TEST_BUILD=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run tauri build -- --target universal-apple-darwin --bundles dmg -- --locked
       - uses: actions/upload-artifact@v6
@@ -114,7 +178,7 @@ jobs:
   # and GitHub makes the version tag at that point.
   release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: [test, windows, desktop-check, macos]
+    needs: [test, windows, desktop-check, update-check, macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -123,19 +187,27 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.ref }}
-          path: source
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+      - run: npm ci
       - uses: actions/download-artifact@v6
         with:
           pattern: Stickybase-*
           merge-multiple: true
-      # Fixed names, so that the download links in the README always work.
+          path: release
+      # The only step that can use the private update key.
+      - run: scripts/release-files.sh release
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       - run: |
-          mv *-setup.exe Stickybase-Windows-Setup.exe
-          mv *.dmg Stickybase-macOS-beta.dmg
-          sha256sum Stickybase-* > SHA256SUMS.txt
-          version=v$(jq -r .version source/src-tauri/tauri.conf.json)
-          gh release create "$version" Stickybase-* SHA256SUMS.txt \
+          version=$(scripts/version.sh)
+          cat "docs/releases/$version.md" docs/releases/install.md > notes.md
+          gh release create "v$version" release/* \
             --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Stickybase $version" \
-            --notes "See the README for how to install."
+            --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
