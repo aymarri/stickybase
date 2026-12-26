@@ -1,0 +1,156 @@
+# Stickybase: design and build plan
+
+Date: 26 December 2026. Status: awaiting approval. App code starts after this plan is approved.
+
+## Purpose
+
+A to-do note you can glance at on your desktop. It is there after you log in, and your apps open on top of it.
+
+Stickybase has failed, even if everything else works, if a note covers an app, disappears from the desktop, has to be opened by hand, or loses what you wrote.
+
+## Scope
+
+### Version 1
+
+| Area | Behaviour |
+|---|---|
+| Notes | Any number. Each has its own position, size and style. |
+| Content | Title, subheading, plain text lines and tickbox items. Items can be added, edited, ticked, deleted and dragged into a new order. |
+| Moving and resizing | Drag the top of the note to move it, or an edge or corner to resize it. A lock prevents accidental changes to position and size. Ticking still works when locked. |
+| Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
+| Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size. |
+| Startup | Starts at login. This can be turned off. |
+| Tray or menu bar icon | New note, show or hide notes, start at login, quit. |
+| Taskbar or Dock | No entry. |
+| Deleting | A deleted note can be undone for a short time. |
+| Saving | Automatic, on the computer only. |
+
+### Not in version 1
+
+Reminders, recurring tasks, cloud sync, accounts, images, Markdown, automatic updates and Linux.
+
+### First run
+
+One blank note appears near the top right of the main screen, with the cursor in the title.
+
+## Approaches considered
+
+| Approach | For | Against |
+|---|---|---|
+| **Tauri 2 (chosen)** | One interface for Windows and macOS. Colours, fonts and layout are easy to style. Uses the system's web view, so it does not ship a browser. | The desktop behaviour needs separate code for each system. |
+| Native apps (WPF and SwiftUI) | Lightest and closest to each system | Two separate apps to write and maintain |
+| Electron | Familiar tools | Ships a full browser, which is heavy for an app that is always running |
+
+## Languages
+
+| Language | Used for |
+|---|---|
+| Rust | Windows, desktop placement, saving, tray icon, startup |
+| TypeScript | What happens inside a note: editing, ticking, reordering, style settings |
+| HTML and CSS | Layout, colours and fonts |
+
+The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Swift is needed. The interface uses plain TypeScript without a framework, because a note is a small screen.
+
+## Structure
+
+| Part | Job |
+|---|---|
+| `src/` | The note interface |
+| `src-tauri/src/notes` | Note data and the rules for changing it |
+| `src-tauri/src/storage` | Loading, saving and backups |
+| `src-tauri/src/desktop/windows` | Keeping notes on the Windows desktop |
+| `src-tauri/src/desktop/macos` | Keeping notes on the macOS desktop |
+| `src-tauri/src/tray` | Tray and menu bar icon |
+
+The rest of the app asks `desktop` to place a note and does not know how each system does it. Each note is its own window. Only one copy of the app can run at a time.
+
+## Staying on the desktop
+
+Notes sit above the desktop icons, so tickboxes can be clicked, and below every app window.
+
+### Windows
+
+Sending a window to the bottom is not enough. On recent Windows 11 versions, Show Desktop (Win+D) can raise the desktop [above ordinary windows](https://github.com/OyangDer/still-today/pull/1), which hides the note. Two methods are known:
+
+1. **Lift during Show Desktop.** Keep the note at the bottom, detect when the desktop is raised, lift the note while it is, then send it back.
+2. **Attach to the desktop.** Make the note a child of the window that holds the desktop icons. [desktop-todo-widget](https://github.com/alanfloyd-dev/desktop-todo-widget/blob/HEAD/docs/desktop-mode.md) documents this method. It relies on undocumented parts of Windows, and must recover when Explorer restarts.
+
+Step 1 of the build tries method 1 first, because the note stays an ordinary window. Method 2 is the fallback. Windows 10 handles Show Desktop differently and needs its own test.
+
+### macOS
+
+The note's window level is set just above the desktop icons, and it is marked as stationary so Mission Control leaves it in place. This still has to be proven on a real Mac, including typing in a note and clicking the wallpaper to show the desktop.
+
+## Saving
+
+Notes are stored in one JSON file in the app's data folder. It carries a version number so later releases can upgrade it. A save writes a new file and then swaps it in, and the previous good copy is kept as a backup. If the main file cannot be read, the app loads the backup and tells the user.
+
+If a saved position is no longer on any screen, for example after unplugging a monitor, the note moves onto a visible one.
+
+## Privacy and security
+
+The app makes no network requests. Note text is always shown as text and never run as code. The interface can only call the few functions it needs.
+
+## Build steps
+
+Each step ends with something that can be checked before the next one starts.
+
+### 1. Desktop test
+
+A bare note with one tickbox, to prove the hard part. It passes on Windows 11 when the note:
+
+- stays behind normal and maximised apps
+- can be clicked and typed in without coming in front of apps
+- stays visible after Win+D, and returns behind apps afterwards
+- survives an Explorer restart
+- returns after a reboot
+- has no taskbar or Alt+Tab entry
+
+If neither method passes, the build stops and this plan is revised.
+
+### 2. Core
+
+Note data, saving, backups, multiple notes, tray icon and startup setting.
+
+### 3. Note editor
+
+Text, tickboxes, reordering, colours, fonts, resizing, lock and undo for deleted notes.
+
+### 4. macOS
+
+Desktop placement, menu bar icon and startup at login.
+
+### 5. Checks
+
+Multiple monitors, display scaling, keyboard use, screen readers, and memory use when idle.
+
+### 6. Release
+
+Installers built by GitHub Actions, screenshots, a user guide and a contributing guide.
+
+## Testing
+
+Automated tests cover note data, saving, recovery from damaged files and the note interface. GitHub Actions builds and tests on Windows and macOS for every change.
+
+Automated tests cannot confirm that a note looks right on a real desktop. That needs a person:
+
+| System | Tester |
+|---|---|
+| Windows 11 | Project owner |
+| Windows 10 | Needed |
+| macOS | Needed |
+
+Windows 10 and macOS builds are labelled as beta until someone has run the desktop checks on them.
+
+## Risks
+
+| Risk | Response |
+|---|---|
+| A Windows or macOS update breaks desktop placement | Keep that code separate, and publish the manual checks so they can be repeated |
+| Windows warns people about an unsigned installer | Explain the warning, then apply to [SignPath Foundation](https://signpath.org/) for free signing. Approval is not guaranteed. |
+| macOS blocks an app that Apple has not checked | Explain how to allow it. Removing the warning needs a paid Apple developer account. |
+| Windows 10 PC without WebView2 | The installer downloads it when missing |
+
+## Licence
+
+Stickybase is `AGPL-3.0-only`. Libraries and bundled fonts must have licences compatible with it. Code from other sticky note projects is not copied.
