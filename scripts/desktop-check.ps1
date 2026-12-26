@@ -82,30 +82,36 @@ function Saved { try { Get-Content "$env:APPDATA\io.github.aymarri.stickybase\no
 $v = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
 "Windows build $($v.CurrentBuild).$($v.UBR), $env:PROCESSOR_ARCHITECTURE"
 
-# Windows 11 build machines show the welcome screen, or the Start menu, on top of everything.
+# Build machines start with terminals open, and Windows 11 ones show the welcome screen
+# and then the Start menu on top of everything. Looks at the middle of the screen and
+# at the top right, where the note goes.
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-function Close-Welcome {
-  1..5 | ForEach-Object {
-    $over = [W]::At($screen.Width / 2, $screen.Height / 2)
-    if ([W]::Cls($over) -ne "Windows.UI.Core.CoreWindow") { return }
-    $owner = Get-Process -Id ([W]::Pid($over)) -ErrorAction SilentlyContinue
-    Write-Host "  clearing $($owner.Name)"
-    $owner | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep 1
+function Clear-Screen([switch]$KeepApps) {
+  $quiet = 0
+  for ($try = 0; $try -lt 20 -and $quiet -lt 3; $try++) {
+    $quiet++
+    foreach ($at in @(($screen.Width / 2), ($screen.Height / 2)), @(($screen.Width - 160), 170)) {
+      $over = [W]::At($at[0], $at[1]); $class = [W]::Cls($over)
+      $owner = Get-Process -Id ([W]::Pid($over)) -ErrorAction SilentlyContinue
+      if (-not $owner -or $owner.Name -in "explorer", "stickybase") { continue }
+      if ($class -eq "Windows.UI.Core.CoreWindow") { Stop-Process $owner -Force -ErrorAction SilentlyContinue }
+      elseif ($KeepApps) { continue }
+      else { [void][W]::ShowWindow($over, 6) }
+      Write-Host "  clearing $class of $($owner.Name)"
+      $quiet = 0
+    }
+    Start-Sleep -Milliseconds 700
   }
 }
-Close-Welcome
-# They also start with terminals open.
-$others = @(Get-Process | Where-Object Name -notin "explorer", "stickybase" | ForEach-Object Id)
-foreach ($h in [W]::Of([int[]]$others)) { [void][W]::ShowWindow($h, 6) }
-Start-Sleep 1
+Clear-Screen
 
 Start-Process $Installer -ArgumentList "/S" -Wait
 $exe = "$env:LOCALAPPDATA\Stickybase\stickybase.exe"
 Check "installs for this user" (Test-Path $exe)
 Start-Process $exe
 Check "a note appears by itself" (Wait-For { Note } 30)
-Start-Sleep 3
+Start-Sleep 2
+Clear-Screen
 $note = Note; $r = [W]::Client($note); $s = [W]::GetDpiForWindow($note) / 96
 $mid = @([int](($r.L + $r.R) / 2), [int](($r.T + $r.B) / 2))
 "  note at $($r.L),$($r.T) size $($r.R - $r.L)x$($r.B - $r.T) scale $s class $([W]::Cls($note))"
@@ -164,7 +170,7 @@ Check "behind apps after Win+D twice" ([W]::At($mid[0], $mid[1]) -eq $app) ([W]:
 Stop-Process -Name explorer -Force
 if (-not (Wait-For { Get-Process explorer -ErrorAction SilentlyContinue } 5)) { Start-Process explorer }
 Start-Sleep 6
-Close-Welcome
+Clear-Screen -KeepApps
 Check "behind apps after Explorer restarts" ([W]::At($mid[0], $mid[1]) -eq $app) ([W]::Cls([W]::At($mid[0], $mid[1])))
 [W]::WinD()
 Check "visible after Explorer restarts and Win+D" (Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6) ([W]::Cls([W]::At($mid[0], $mid[1])))
