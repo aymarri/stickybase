@@ -6,9 +6,11 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder
 use tauri_plugin_opener::{open_path, open_url};
 
 const LABEL: &str = "info";
+const AUTHOR: &str = "https://github.com/aymarri";
 const REPO: &str = "https://github.com/aymarri/stickybase";
 
 /// Opens the window on a page, or switches to it when it is already open.
+/// The page "update" is About, and looks for a new version as it opens.
 /// Must not be called from a menu or a command that is not async: that freezes on Windows.
 pub fn open(app: &AppHandle, page: &str) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(LABEL) {
@@ -32,10 +34,19 @@ pub struct AppInfo {
     system: &'static str,
 }
 
+/// Builds for testing have the number of the next release, so they also name their commit.
+fn version(app: &AppHandle) -> String {
+    let version = &app.package_info().version;
+    match option_env!("STICKYBASE_TEST_BUILD") {
+        Some(commit) if !commit.is_empty() => format!("{version} (test build {commit})"),
+        _ => version.to_string(),
+    }
+}
+
 #[tauri::command]
 pub fn app_info(app: AppHandle) -> AppInfo {
     AppInfo {
-        version: app.package_info().version.to_string(),
+        version: version(&app),
         system: std::env::consts::OS,
     }
 }
@@ -49,18 +60,24 @@ pub enum Page {
     Guide,
     Releases,
     Licence,
+    Author,
 }
 
 #[tauri::command]
 pub fn open_page(page: Page) -> Result<(), String> {
     let path = match page {
+        Page::Author => return open_in_browser(AUTHOR),
         Page::Source => "",
         Page::Problem => "/issues/new/choose",
         Page::Guide => "/blob/main/docs/USER-GUIDE.md",
         Page::Releases => "/releases",
         Page::Licence => "/blob/main/LICENSE",
     };
-    open_url(format!("{REPO}{path}"), None::<&str>).map_err(|e| e.to_string())
+    open_in_browser(&format!("{REPO}{path}"))
+}
+
+fn open_in_browser(address: &str) -> Result<(), String> {
+    open_url(address, None::<&str>).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -73,7 +90,7 @@ pub fn open_notes_folder(app: State<'_, App>) -> Result<(), String> {
 #[tauri::command]
 pub fn save_report(handle: AppHandle, app: State<'_, App>) -> Result<(), String> {
     let path = app.folder().join("desktop-report.txt");
-    let version = &handle.package_info().version;
+    let version = version(&handle);
     let text = format!("Stickybase {version}\n\n{}", desktop::report());
     std::fs::create_dir_all(app.folder())
         .and_then(|()| std::fs::write(&path, text))

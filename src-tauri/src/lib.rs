@@ -7,6 +7,7 @@ mod startup;
 mod state;
 mod storage;
 mod tray;
+mod update;
 mod windows;
 
 use state::App;
@@ -19,6 +20,8 @@ pub fn run() {
             // Starting it again is also the way to reach the notes by keyboard.
             windows::show_and_focus(app);
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::Updates::default())
         .invoke_handler(tauri::generate_handler![
             commands::load_note,
             commands::save_note,
@@ -34,6 +37,8 @@ pub fn run() {
             info::open_page,
             info::open_notes_folder,
             info::save_report,
+            update::check_for_updates,
+            update::install_update,
         ])
         .on_window_event(windows::on_event)
         .setup(|app| {
@@ -53,7 +58,7 @@ pub fn run() {
         RunEvent::ExitRequested {
             code: None, api, ..
         } => api.prevent_exit(),
-        RunEvent::Exit => app.state::<App>().save_now(),
+        RunEvent::Exit => drop(app.state::<App>().save()),
         _ => {}
     });
 }

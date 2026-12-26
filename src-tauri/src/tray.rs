@@ -4,8 +4,10 @@ use crate::{info, startup, state::App, windows};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Manager, Wry,
+    AppHandle, Manager, Runtime, Wry,
 };
+
+const ID: &str = "main";
 
 struct Items {
     toggle: MenuItem<Wry>,
@@ -38,6 +40,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &line()?,
             &item("help", "Help")?,
             &item("about", "About Stickybase")?,
+            &item("update", "Check for updates")?,
             &line()?,
             &item("quit", "Quit Stickybase")?,
         ],
@@ -48,7 +51,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         at_login,
     });
 
-    let mut tray = TrayIconBuilder::with_id("main")
+    let mut tray = TrayIconBuilder::with_id(ID)
         .tooltip("Stickybase")
         .menu(&menu)
         .show_menu_on_left_click(true)
@@ -78,7 +81,7 @@ fn on_click(app: &AppHandle, id: &str) {
             startup::set(!startup::is_on());
             refresh(app);
         }
-        "help" | "about" => {
+        "help" | "about" | "update" => {
             let (app, page) = (app.clone(), id.to_owned());
             tauri::async_runtime::spawn(async move {
                 let _ = info::open(&app, &page);
@@ -86,6 +89,12 @@ fn on_click(app: &AppHandle, id: &str) {
         }
         "quit" => app.exit(0),
         _ => {}
+    }
+}
+
+pub fn set_visible<R: Runtime>(app: &AppHandle<R>, visible: bool) {
+    if let Some(tray) = app.tray_by_id(ID) {
+        let _ = tray.set_visible(visible);
     }
 }
 

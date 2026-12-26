@@ -111,8 +111,9 @@ impl App {
         self.lock().board.note(id).cloned()
     }
 
-    pub fn save_now(&self) {
-        let _ = self.lock().save();
+    /// Saves straight away, if anything has changed.
+    pub fn save(&self) -> std::io::Result<()> {
+        self.lock().save()
     }
 
     fn save_and_tell(&self, handle: &AppHandle) {

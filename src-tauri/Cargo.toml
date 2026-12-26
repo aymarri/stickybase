@@ -1,6 +1,6 @@
 [package]
 name = "stickybase"
-version = "0.1.0"
+version = "0.2.0"
 description = "Sticky notes that live on your desktop, behind your apps"
 license = "AGPL-3.0-only"
 repository = "https://github.com/aymarri/stickybase"
@@ -12,7 +12,7 @@ name = "stickybase_lib"
 crate-type = ["rlib"]
 
 [build-dependencies]
-tauri-build = "2.8.1"
+tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
 fontdb = "0.23"
@@ -22,8 +22,11 @@ tauri = { version = "2.13.1", features = ["tray-icon", "image-png"] }
 auto-launch = "0.6.1"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-single-instance = "2.5.5"
+# Uses the system's own encryption, so that company networks work and no second one is shipped.
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls", "system-proxy"] }
 
 [dev-dependencies]
+tauri = { version = "2.13.1", features = ["test"] }
 tempfile = "3"
 
 [profile.release]

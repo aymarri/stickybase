@@ -25,11 +25,11 @@
           <dt>Add an item</dt>
           <dd>Press Enter in the item above, or click <b>Item</b>. <b>Text</b> adds a line without a tickbox.</dd>
           <dt>Reorder items</dt>
-          <dd>Point at an item and drag the dots on its left.</dd>
+          <dd>Drag the dots on the left of an item. The outline shows where it will land.</dd>
           <dt>Change the look</dt>
-          <dd>Click the palette for colour, font and text size.</dd>
+          <dd>Click the palette for colour, font, text size and which headings to show.</dd>
           <dt>Hide the title</dt>
-          <dd>Click the palette and untick <b>Title</b> or <b>Subheading</b>. Your text is kept if you show them again.</dd>
+          <dd>Point at the title or subheading and click the crossed-out eye at its end. Your items move up. To bring it back, click <b>+ Title</b> or <b>+ Subheading</b> below your items. Your text is kept.</dd>
           <dt>Keep it in place</dt>
           <dd>Click the padlock. You can still tick and type.</dd>
           <dt>Delete a note</dt>
@@ -61,7 +61,9 @@
         </details>
         <details>
           <summary>How do I update Stickybase?</summary>
-          <p>Choose <b>Quit Stickybase</b> from the icon's menu, download the new version and install it over the old one. There is no need to uninstall first, and your notes stay. Stickybase never checks for updates by itself.</p>
+          <p class="win">Open the Stickybase icon's menu and choose <b>Check for updates</b>. If there is a new version, click <b>Update and restart</b>. Your notes are saved first, and they stay as they are.</p>
+          <p class="mac">Quit Stickybase from its menu, download the new version and drag it into Applications. Your notes stay.</p>
+          <p>Stickybase never checks by itself.</p>
           <p><button type="button" data-page="releases">See all versions</button></p>
         </details>
         <details>
@@ -71,7 +73,7 @@
         </details>
         <details>
           <summary>Can anyone else see my notes?</summary>
-          <p>Stickybase does not send them anywhere. It has no account, tracking or sync. The file is not encrypted, so anyone who can use your computer account can read it. Don't keep passwords in a note.</p>
+          <p>Stickybase does not send them anywhere, and it goes online only when you check for updates. It has no account, tracking or sync. The file is not encrypted, so anyone who can use your computer account can read it. Don't keep passwords in a note.</p>
         </details>
         <details>
           <summary>Are there reminders, or sync between computers?</summary>
@@ -106,14 +108,17 @@
         <img src="/src-tauri/icons/128x128@2x.png" alt="" width="96" height="96" />
         <h1>Stickybase</h1>
         <p>Version <span id="version"></span></p>
+        <p>Made by <button type="button" class="link" data-page="author">Ammar</button></p>
         <p>Sticky notes that live on your desktop, behind your apps.</p>
-        <p>Your notes stay on this computer. Stickybase never goes online by itself. The buttons here open your web browser.</p>
+        <div id="updates"></div>
+        <h2>Your privacy</h2>
+        <p>Your notes stay on this computer. Stickybase never goes online by itself. When you check for updates, it asks GitHub for the newest version and sends nothing about you or your notes.</p>
         <p class="actions">
           <button type="button" data-page="source">Source code</button>
           <button type="button" data-page="releases">All versions</button>
           <button type="button" data-page="licence">Licence</button>
         </p>
-        <p class="small">Copyright © 2026 Stickybase contributors. Stickybase is free software under the GNU Affero General Public License, version 3 only. You may use, share and change it under that licence. It comes with no warranty.</p>
+        <p class="small">Copyright © 2026 Ammar. Stickybase is free software under the GNU Affero General Public License, version 3 only. You may use, share and change it under that licence. It comes with no warranty.</p>
       </section>
 
       <section id="licences">

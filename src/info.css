@@ -153,6 +153,60 @@ button:hover {
   filter: brightness(0.94);
 }
 
+button.link {
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+#updates {
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+#updates > * {
+  margin: 0;
+}
+
+#updates [role="status"] {
+  font-weight: 700;
+}
+
+#updates > :empty:not(progress) {
+  display: none;
+}
+
+#updates pre {
+  max-height: 180px;
+  margin-top: 8px;
+  overflow-y: auto;
+  font: inherit;
+}
+
+#updates progress {
+  width: 100%;
+  margin-top: 10px;
+  accent-color: var(--bar);
+}
+
+#updates .hint {
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+#updates .actions {
+  margin-top: 10px;
+}
+
+#updates .actions:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -186,5 +240,5 @@ pre {
 [hidden],
 .on-win .mac,
 .on-mac .win {
-  display: none;
+  display: none !important;
 }

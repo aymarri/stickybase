@@ -43,6 +43,8 @@ if (view) {
   window.addEventListener("pagehide", () => editor.flush());
   if (!view.blocked && editor.isBlank()) editor.focusFirst();
   await here.listen<boolean>("saved", (e) => editor.showSaved(e.payload));
+  // The app is about to close for an update.
+  await here.listen("flush", () => editor.flush());
   await here.listen("restored", () => editor.restored());
 }
 

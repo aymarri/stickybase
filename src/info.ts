@@ -1,10 +1,22 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { blockBrowserKeys } from "./browser-keys";
+import { UpdatePanel, type Status } from "./update";
 
 const PAGES = ["help", "about", "licences"];
 
+const updates = new UpdatePanel(document.getElementById("updates")!, {
+  check: () => invoke("check_for_updates"),
+  install: () => invoke("install_update"),
+});
+
 function show(page: string): void {
+  // "Check for updates" in the icon's menu opens this page.
+  if (page === "update") {
+    history.replaceState(null, "", "#about");
+    page = "about";
+    void updates.check();
+  }
   if (!PAGES.includes(page)) page = "help";
   for (const id of PAGES) document.getElementById(id)!.hidden = id !== page;
   document.querySelectorAll("nav a").forEach((link) => {
@@ -40,7 +52,11 @@ document.addEventListener("click", async (e) => {
   }
 });
 
-void listen<string>("page", (e) => (location.hash = e.payload));
+void listen<string>("page", (e) => {
+  if (e.payload === "update") show("update");
+  else location.hash = e.payload;
+});
+void listen<Status>("update", (e) => updates.show(e.payload));
 
 const info = await invoke<{ version: string; system: string }>("app_info");
 document.getElementById("version")!.textContent = info.version;
