@@ -166,6 +166,7 @@ Measured on 26 December 2026 on GitHub's Windows 11 (build 26200) and Windows Se
 |---|---|
 | Behind normal and maximised apps, and after Win+D | Passes on both machines and the laptop |
 | Time to reappear after Win+D | 6 to 124 ms |
+| 90 clicks on a note while the desktop is shown, on each machine | Nothing ever covered the note |
 | Explorer restart | Passes on both machines |
 | Computer restart | Passes on the laptop |
 | Screen made smaller, so that the note is outside it | The note moves back into view |

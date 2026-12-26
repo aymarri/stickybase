@@ -148,7 +148,7 @@ function Clear-Screen([switch]$KeepApps) {
   }
 }
 # An offer to install Linux opens at any time on the Windows 11 machines, over the note.
-[void](Start-Job { while ($true) { Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } })
+[void](Start-Job { while ($true) { Stop-Process -Name wsl, WWAHost -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } })
 Clear-Screen
 
 Start-Process $Installer -ArgumentList "/S" -Wait
