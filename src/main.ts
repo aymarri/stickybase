@@ -1,0 +1,38 @@
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { NoteView } from "./model";
+import { NoteEditor } from "./note";
+
+const here = getCurrentWindow();
+const root = document.getElementById("note")!;
+
+const view = await invoke<NoteView | null>("load_note");
+if (view) {
+  const editor = new NoteEditor(root, view, {
+    save: (content) => invoke("save_note", { content }),
+    newNote: () => void invoke("new_note"),
+    delete: () => invoke("delete_note"),
+    undoDelete: () => invoke("undo_delete"),
+    close: () => void invoke("close_note"),
+    fonts: () => invoke("list_fonts"),
+    drag: () => void here.startDragging(),
+    resize: (corner) => void here.startResizeDragging(corner as "SouthEast"),
+  });
+  let width = 0;
+  new ResizeObserver(() => {
+    // Only the width changes how text wraps.
+    if (root.clientWidth === width) return;
+    width = root.clientWidth;
+    editor.fitAll();
+  }).observe(root);
+  window.addEventListener("blur", () => editor.flush());
+  window.addEventListener("pagehide", () => editor.flush());
+  if (!view.blocked && editor.isBlank()) editor.focusTitle();
+  await here.listen<boolean>("saved", (e) => editor.showSaved(e.payload));
+  await here.listen("restored", () => editor.restored());
+}
+
+// The web view's own menu offers things like Reload, which make no sense on a note.
+document.addEventListener("contextmenu", (e) => {
+  if (!(e.target as Element).closest("textarea")) e.preventDefault();
+});

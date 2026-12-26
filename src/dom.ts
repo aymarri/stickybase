@@ -1,0 +1,44 @@
+type Props = Partial<Record<string, string | boolean | ((e: never) => void)>>;
+
+/** Creates an element. Text is always set as text, never as HTML. */
+export function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Props = {},
+  ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (typeof value === "function") node.addEventListener(key, value as EventListener);
+    else if (typeof value === "boolean") node.toggleAttribute(key, value);
+    else if (value !== undefined) node.setAttribute(key, value);
+  }
+  node.append(...children);
+  return node;
+}
+
+const ICONS = {
+  plus: "M12 5v14M5 12h14",
+  style: "M12 4a8 8 0 1 0 0 16c1.6 0 2-1 1.6-2.1-.5-1.4.3-2.4 1.7-2.4H17a3 3 0 0 0 3-3C20 7.6 16.4 4 12 4zM8 11h.01M12 8h.01M16 11h.01",
+  unlocked: "M6 11h12v9H6zM9 11V7a3 3 0 0 1 5.8-1",
+  locked: "M6 11h12v9H6zM9 11V7a3 3 0 0 1 6 0v4",
+  bin: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
+  close: "M7 7l10 10M17 7 7 17",
+  grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
+};
+
+export function icon(name: keyof typeof ICONS): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
+/** Makes a text box as tall as its text. */
+export function fit(box: HTMLTextAreaElement): void {
+  box.style.height = "0";
+  box.style.height = `${box.scrollHeight}px`;
+}

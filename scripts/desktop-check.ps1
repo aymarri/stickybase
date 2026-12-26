@@ -1,0 +1,177 @@
+# Runs the installed app on a real Windows desktop and checks where its note is.
+# This does not replace a person looking at their own screen.
+# It opens and closes apps, restarts Explorer and deletes saved notes, so do not
+# run it on a computer you use.
+param([Parameter(Mandatory)][string]$Installer, [string]$Out = "desktop-check")
+$ErrorActionPreference = "Stop"
+if (-not $env:CI) { throw "This script is for build machines only." }
+New-Item -ItemType Directory -Force $Out | Out-Null
+$Out = (Resolve-Path $Out).Path
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class W {
+  public struct RECT { public int L, T, R, B; }
+  public struct POINT { public int X, Y; }
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  public static string Cls(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+  public static IntPtr[] Of(int[] pids) {
+    var found = new List<IntPtr>(); var set = new HashSet<uint>(); foreach (var p in pids) set.Add((uint)p);
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); RECT r; GetWindowRect(h, out r);
+      if (set.Contains(p) && IsWindowVisible(h) && r.R - r.L > 100 && r.B - r.T > 100) found.Add(h); return true; }, IntPtr.Zero);
+    return found.ToArray(); }
+  public static IntPtr At(int x, int y) { return GetAncestor(WindowFromPoint(new POINT { X = x, Y = y }), 2); }
+  public static void WinD() { keybd_event(0x5B,0,0,IntPtr.Zero); keybd_event(0x44,0,0,IntPtr.Zero); keybd_event(0x44,0,2,IntPtr.Zero); keybd_event(0x5B,0,2,IntPtr.Zero); }
+}
+'@
+[void][W]::SetProcessDpiAwarenessContext([IntPtr](-4))
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+
+$script:failed = 0; $script:shot = 0
+function Check([string]$name, [bool]$ok, [string]$detail = "") {
+  if ($ok) { "PASS  $name" } else { $script:failed++; "FAIL  $name  $detail" }
+}
+function Wait-For([scriptblock]$test, [double]$seconds = 10) {
+  $end = (Get-Date).AddSeconds($seconds)
+  do { if (& $test) { return $true }; Start-Sleep -Milliseconds 100 } while ((Get-Date) -lt $end)
+  return $false
+}
+function Shot([string]$name) {
+  $script:shot++
+  try {
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $image = New-Object Drawing.Bitmap $b.Width, $b.Height
+    [Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
+    $image.Save((Join-Path $Out ("{0:00} {1}.png" -f $script:shot, $name)))
+  } catch { Write-Host "  no screenshot: $_" }
+}
+function Windows-Of([string]$name) { $ids = @(Get-Process $name -ErrorAction SilentlyContinue | ForEach-Object Id); if ($ids) { [W]::Of([int[]]$ids) } }
+function Note { @(Windows-Of stickybase)[0] }
+function Rect($h) { $r = New-Object W+RECT; [void][W]::GetWindowRect($h, [ref]$r); $r }
+function Click($x, $y) { [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 150; [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 400 }
+function Saved { try { Get-Content "$env:APPDATA\io.github.aymarri.stickybase\notes.json" -Raw | ConvertFrom-Json } catch { $null } }
+
+$v = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+"Windows build $($v.CurrentBuild).$($v.UBR), $env:PROCESSOR_ARCHITECTURE"
+
+Start-Process $Installer -ArgumentList "/S" -Wait
+$exe = "$env:LOCALAPPDATA\Stickybase\stickybase.exe"
+Check "installs for this user" (Test-Path $exe)
+Start-Process $exe
+Check "a note appears by itself" (Wait-For { Note } 30)
+Start-Sleep 3
+$note = Note; $r = Rect $note; $s = [W]::GetDpiForWindow($note) / 96
+$mid = @([int](($r.L + $r.R) / 2), [int](($r.T + $r.B) / 2))
+"  note at $($r.L),$($r.T) size $($r.R - $r.L)x$($r.B - $r.T) scale $s class $([W]::Cls($note))"
+$ex = [W]::GetWindowLong($note, -20)
+Check "no taskbar or Alt+Tab entry" ((($ex -band 0x80) -ne 0) -and (($ex -band 0x40000) -eq 0)) ("style {0:x}" -f $ex)
+Check "not always on top" (($ex -band 8) -eq 0)
+Shot "first run"
+
+# An app over the right half of the note leaves the left half to click on.
+Start-Process notepad
+[void](Wait-For { Windows-Of notepad })
+Start-Sleep 1
+$app = @(Windows-Of notepad)[0]
+[void][W]::ShowWindow($app, 9)
+[void][W]::MoveWindow($app, $mid[0], $r.T, 600, 500, $true)
+Start-Sleep 1
+$right = $r.R - [int](20 * $s)
+Check "stays behind a normal app" ([W]::At($right, $mid[1]) -eq $app) ([W]::Cls([W]::At($right, $mid[1])))
+Click ($r.L + [int](40 * $s)) ($r.T + [int](50 * $s))
+Check "a click gives it the keyboard" ([W]::GetForegroundWindow() -eq $note) ([W]::Cls([W]::GetForegroundWindow()))
+Check "a click does not bring it forward" ([W]::At($right, $mid[1]) -eq $app)
+[System.Windows.Forms.SendKeys]::SendWait("Desktop check")
+Check "typing is saved" (Wait-For { (Saved).notes[0].title -eq "Desktop check" } 5) "$((Saved).notes[0].title)"
+$tick = @(($r.L + [int](21 * $s)), ($r.T + [int](106 * $s)))
+Click $tick[0] $tick[1]
+Check "a tick is saved" (Wait-For { (Saved).notes[0].items[0].done } 5)
+Check "still behind after typing and ticking" ([W]::At($right, $mid[1]) -eq $app)
+Shot "behind an app"
+
+[void][W]::ShowWindow($app, 3); Start-Sleep 1
+Check "stays behind a maximised app" ([W]::At($mid[0], $mid[1]) -eq $app)
+
+[W]::WinD(); $from = Get-Date
+$back = Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6
+Check "visible after Win+D" $back ([W]::Cls([W]::At($mid[0], $mid[1])))
+"  took $([int]((Get-Date) - $from).TotalMilliseconds) ms"
+Start-Sleep 3
+Check "still visible 3 seconds later" ([W]::At($mid[0], $mid[1]) -eq $note)
+Shot "after Win+D"
+Click $tick[0] $tick[1]
+Check "can be ticked while the desktop is shown" (Wait-For { -not (Saved).notes[0].items[0].done } 5)
+Check "still visible after that click" ([W]::At($mid[0], $mid[1]) -eq $note)
+
+Start-Process charmap
+[void](Wait-For { Windows-Of charmap }); Start-Sleep 1
+$new = @(Windows-Of charmap)[0]; $c = Rect $new
+[void][W]::MoveWindow($new, $r.L - 50, $r.T, $c.R - $c.L, $c.B - $c.T, $true); Start-Sleep 1
+Check "an app opened from the desktop covers it" ([W]::At($mid[0], $mid[1]) -eq $new) ([W]::Cls([W]::At($mid[0], $mid[1])))
+Stop-Process -Name charmap -Force; Start-Sleep 1
+[void][W]::ShowWindow($app, 3); Start-Sleep 2
+Check "goes back behind apps" ([W]::At($mid[0], $mid[1]) -eq $app) ([W]::Cls([W]::At($mid[0], $mid[1])))
+[W]::WinD(); Start-Sleep 2; [W]::WinD(); Start-Sleep 2
+Check "behind apps after Win+D twice" ([W]::At($mid[0], $mid[1]) -eq $app) ([W]::Cls([W]::At($mid[0], $mid[1])))
+
+Stop-Process -Name explorer -Force
+if (-not (Wait-For { Get-Process explorer -ErrorAction SilentlyContinue } 5)) { Start-Process explorer }
+Start-Sleep 6
+Check "behind apps after Explorer restarts" ([W]::At($mid[0], $mid[1]) -eq $app) ([W]::Cls([W]::At($mid[0], $mid[1])))
+[W]::WinD()
+Check "visible after Explorer restarts and Win+D" (Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6) ([W]::Cls([W]::At($mid[0], $mid[1])))
+Shot "after Explorer restart"
+
+# Drag it by the bar at the top.
+$x = $r.L + [int](30 * $s); $y = $r.T + [int](14 * $s)
+[void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
+[W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 300
+1..10 | ForEach-Object { [void][W]::SetCursorPos($x - 20 * $_, $y + 10 * $_); Start-Sleep -Milliseconds 30 }
+[W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep 1
+$m = Rect $note
+Check "can be dragged" ([math]::Abs($m.L - $r.L + 200) -le 5 -and [math]::Abs($m.T - $r.T - 100) -le 5) "now $($m.L),$($m.T)"
+
+Start-Process $exe; Start-Sleep 2
+Check "a second copy does not start" (@(Get-Process stickybase).Count -eq 1)
+
+# Stands in for logging in again: stop the app, then run what Windows would run.
+$run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Stickybase
+Check "set to start at login" ("$run" -like "*stickybase.exe*") "$run"
+Stop-Process -Name stickybase -Force; Start-Sleep 1
+Start-Process ("$run".Trim().Trim('"'))
+Check "comes back when started again" (Wait-For { Note } 20)
+Start-Sleep 3
+$note = Note; $again = Rect $note
+Check "in the same place and size" ("$($again.L) $($again.T) $($again.R) $($again.B)" -eq "$($m.L) $($m.T) $($m.R) $($m.B)") "was $($m.L),$($m.T),$($m.R),$($m.B) now $($again.L),$($again.T),$($again.R),$($again.B)"
+Check "with the same text" ((Saved).notes[0].title -eq "Desktop check")
+Shot "started again"
+
+$memory = (Get-Process stickybase).WorkingSet64 / 1MB
+"  app process uses $([int]$memory) MB, without its web view"
+Stop-Process -Name stickybase -Force; Start-Sleep 1
+Start-Process "$env:LOCALAPPDATA\Stickybase\uninstall.exe" -ArgumentList "/S" -Wait; Start-Sleep 3
+$run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Stickybase
+Check "uninstalling removes the login entry" (-not $run) "$run"
+Check "uninstalling keeps the notes" ([bool](Saved))
+
+"$script:failed failed"
+exit $script:failed

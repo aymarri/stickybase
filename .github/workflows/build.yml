@@ -1,0 +1,113 @@
+name: Build
+
+on:
+  push:
+    branches-ignore: [gh-pages]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # The branch is named because this repo uses SHA-256 commit IDs,
+      # which the checkout action does not recognise.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: cargo fmt --check
+        working-directory: src-tauri
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: src-tauri
+      - run: cargo test --locked
+        working-directory: src-tauri
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: cargo test --locked
+        working-directory: src-tauri
+      - run: npm run tauri build -- --bundles nsis -- --locked
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Stickybase-Windows
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+  desktop-check:
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        # The first is Windows 11. It runs the normal x64 build.
+        os: [windows-11-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v6
+        with:
+          name: Stickybase-Windows
+          path: installer
+      - shell: pwsh
+        run: ./scripts/desktop-check.ps1 -Installer (Get-Item installer/*.exe).FullName
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: desktop-check-${{ matrix.os }}
+          path: desktop-check
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - run: npm ci
+      - run: npm run tauri build -- --target universal-apple-darwin --bundles dmg -- --locked
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Stickybase-macOS-beta
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error

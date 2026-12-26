@@ -1,0 +1,272 @@
+import { inkFor } from "./colour";
+import { el, fit, icon } from "./dom";
+import { ItemList } from "./items";
+import type { Content, NoteView, Style } from "./model";
+import { stylePanel } from "./style-panel";
+
+/** What a note asks the app to do. */
+export interface Actions {
+  save(content: Content): Promise<void>;
+  newNote(): void;
+  delete(): Promise<boolean>;
+  undoDelete(): Promise<boolean>;
+  close(): void;
+  fonts(): Promise<string[]>;
+  drag(): void;
+  resize(corner: string): void;
+}
+
+const SAVE_DELAY = 250;
+const UNDO_SECONDS = 10;
+
+export class NoteEditor {
+  private readonly title: HTMLTextAreaElement;
+  private readonly subheading: HTMLTextAreaElement;
+  private readonly items: ItemList;
+  private readonly lock: HTMLButtonElement;
+  private readonly styleButton: HTMLButtonElement;
+  private readonly status = el("p", { class: "status", role: "status" });
+  private style: Style;
+  private locked: boolean;
+  private panel?: HTMLElement;
+  private saveTimer?: number;
+  private closeTimer?: number;
+
+  constructor(
+    private readonly root: HTMLElement,
+    view: NoteView,
+    private readonly actions: Actions,
+  ) {
+    const { content } = view;
+    this.style = content.style;
+    this.locked = content.locked;
+    if (view.blocked) {
+      root.replaceChildren(this.bar(), el("p", { class: "blocked", role: "alert" }, view.notice ?? ""));
+      this.lock = this.styleButton = el("button");
+      this.title = this.subheading = el("textarea");
+      this.items = new ItemList([], () => {});
+      this.applyStyle();
+      return;
+    }
+
+    this.title = this.heading("title", "Title", content.title);
+    this.subheading = this.heading("subheading", "Subheading", content.subheading);
+    this.items = new ItemList(content.items, () => this.changed());
+    const button = (name: string, picture: Parameters<typeof icon>[0], click: () => void) =>
+      el("button", { type: "button", title: name, "aria-label": name, click }, icon(picture));
+    this.styleButton = button("Colour and font", "style", () => this.togglePanel());
+    this.styleButton.setAttribute("aria-expanded", "false");
+    this.lock = button("", "unlocked", () => {
+      this.locked = !this.locked;
+      this.showLock();
+      this.changed();
+    });
+
+    root.replaceChildren(
+      this.bar(
+        button("New note", "plus", () => actions.newNote()),
+        this.styleButton,
+        this.lock,
+        button("Delete note", "bin", () => void this.delete()),
+      ),
+      el(
+        "div",
+        { class: "body" },
+        this.title,
+        this.subheading,
+        this.items.root,
+        el(
+          "div",
+          { class: "adders" },
+          el("button", { type: "button", click: () => this.items.add("tick") }, icon("plus"), "Item"),
+          el("button", { type: "button", click: () => this.items.add("text") }, icon("plus"), "Text"),
+        ),
+      ),
+      this.status,
+      el("div", {
+        class: "corner",
+        "aria-hidden": "true",
+        mousedown: (e: MouseEvent) => {
+          e.preventDefault();
+          if (e.button === 0 && !this.locked) actions.resize("SouthEast");
+        },
+      }),
+    );
+    this.showLock();
+    this.applyStyle();
+    if (view.notice) this.say(view.notice);
+  }
+
+  read(): Content {
+    return {
+      title: this.title.value,
+      subheading: this.subheading.value,
+      items: this.items.read(),
+      style: this.style,
+      locked: this.locked,
+    };
+  }
+
+  fitAll(): void {
+    [this.title, this.subheading].forEach(fit);
+    this.items.fitAll();
+  }
+
+  focusTitle(): void {
+    this.title.focus();
+  }
+
+  isBlank(): boolean {
+    const { title, subheading, items } = this.read();
+    return !title && !subheading && items.every((item) => !item.text);
+  }
+
+  /** Sends any waiting change straight away. */
+  flush(): void {
+    if (this.saveTimer === undefined) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = undefined;
+    void this.actions.save(this.read());
+  }
+
+  showSaved(ok: boolean): void {
+    if (!ok) this.say("Your changes could not be saved. Trying again.", "save-error");
+    else if (this.status.dataset.kind === "save-error") this.say("");
+  }
+
+  /** The note was brought back while its window was still open. */
+  restored(): void {
+    clearTimeout(this.closeTimer);
+    this.root.classList.remove("deleted");
+    this.root.querySelector(".undo")?.remove();
+    this.fitAll();
+  }
+
+  private bar(...buttons: Node[]): HTMLElement {
+    return el(
+      "header",
+      {
+        class: "bar",
+        mousedown: (e: MouseEvent) => {
+          if (e.button !== 0 || this.locked || (e.target as Element).closest("button")) return;
+          e.preventDefault();
+          this.actions.drag();
+        },
+      },
+      ...buttons,
+    );
+  }
+
+  private heading(name: string, label: string, value: string): HTMLTextAreaElement {
+    const box = el("textarea", {
+      class: name,
+      rows: "1",
+      placeholder: label,
+      "aria-label": label,
+      spellcheck: "false",
+      input: () => {
+        // A pasted line break would look like a second heading.
+        if (/[\r\n]/.test(box.value)) box.value = box.value.replace(/[\r\n]+/g, " ");
+        fit(box);
+        this.changed();
+      },
+      keydown: (e: KeyboardEvent) => {
+        if (e.key !== "Enter" || e.isComposing) return;
+        e.preventDefault();
+        const boxes = [...this.root.querySelectorAll<HTMLTextAreaElement>(".body textarea")];
+        boxes[boxes.indexOf(box) + 1]?.focus();
+      },
+    });
+    box.value = value;
+    return box;
+  }
+
+  private changed(): void {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = window.setTimeout(() => this.flush(), SAVE_DELAY);
+  }
+
+  private showLock(): void {
+    const name = this.locked ? "Unlock position and size" : "Lock position and size";
+    this.lock.replaceChildren(icon(this.locked ? "locked" : "unlocked"));
+    this.lock.title = name;
+    this.lock.setAttribute("aria-label", name);
+    this.lock.setAttribute("aria-pressed", String(this.locked));
+    this.root.classList.toggle("locked", this.locked);
+  }
+
+  private applyStyle(): void {
+    const { background, font, fontSize } = this.style;
+    const ink = inkFor(background);
+    const set = (name: string, value: string) => document.documentElement.style.setProperty(name, value);
+    set("--paper", background);
+    set("--ink", ink);
+    set("--font", `${JSON.stringify(font)}, system-ui, sans-serif`);
+    set("--size", `${fontSize}px`);
+    set("color-scheme", ink.startsWith("#f") ? "dark" : "light");
+    // A font loads after it is first used, and text can then take up more lines.
+    requestAnimationFrame(() => this.fitAll());
+    void document.fonts?.load(`${fontSize}px ${JSON.stringify(font)}`).then(() => this.fitAll());
+  }
+
+  private togglePanel(): void {
+    const open = !this.panel;
+    this.styleButton.setAttribute("aria-expanded", String(open));
+    if (this.panel) {
+      this.panel.remove();
+      this.panel = undefined;
+      this.styleButton.focus();
+      return;
+    }
+    this.panel = stylePanel(
+      this.style,
+      (style) => {
+        this.style = style;
+        this.applyStyle();
+        this.changed();
+      },
+      () => this.actions.fonts(),
+      () => this.togglePanel(),
+    );
+    this.root.append(this.panel);
+    this.panel.querySelector<HTMLElement>(".swatch")?.focus();
+  }
+
+  private async delete(): Promise<void> {
+    // The newest typing must be in the note that can be brought back.
+    clearTimeout(this.saveTimer);
+    this.saveTimer = undefined;
+    await this.actions.save(this.read());
+    if (!(await this.actions.delete())) return;
+    if (this.panel) this.togglePanel();
+    if (this.isBlank()) return this.actions.close();
+    const undo = el(
+      "button",
+      {
+        type: "button",
+        click: async () => {
+          if (await this.actions.undoDelete()) this.restored();
+        },
+      },
+      "Undo",
+    );
+    this.root.classList.add("deleted");
+    this.root.append(el("div", { class: "undo", role: "status" }, el("p", {}, "Note deleted"), undo));
+    undo.focus();
+    this.closeTimer = window.setTimeout(() => this.actions.close(), UNDO_SECONDS * 1000);
+  }
+
+  private say(message: string, kind = "notice"): void {
+    this.status.dataset.kind = kind;
+    this.status.replaceChildren(message);
+    if (message && kind === "notice") {
+      this.status.append(
+        el(
+          "button",
+          { type: "button", title: "Dismiss", "aria-label": "Dismiss", click: () => this.say("") },
+          icon("close"),
+        ),
+      );
+    }
+  }
+}
