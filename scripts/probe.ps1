@@ -13,13 +13,19 @@ $note = @(Windows-Of stickybase)[0]
 "resolution $([W]::Resolution(1920, 1080))"; Start-Sleep 3
 Start-Process notepad; [void](Wait-For { Windows-Of notepad }); Start-Sleep 2
 $pad = @(Windows-Of notepad)[0]
-$c = [W]::Client($note); Click ($c.L + 40) ($c.T + 50); [System.Windows.Forms.SendKeys]::SendWait("{F1}")
-[void](Wait-For { @(Windows-Of stickybase).Count -eq 2 }); Start-Sleep 2
+foreach ($try in 1..4) {
+  [W]::WinD(); Start-Sleep 2
+  $c = [W]::Client($note); Click ($c.L + 40) ($c.T + 50); [System.Windows.Forms.SendKeys]::SendWait("{F1}")
+  if (Wait-For { @(Windows-Of stickybase).Count -eq 2 } 5) { break }
+}
+Start-Sleep 2
 $help = @(Windows-Of stickybase | Where-Object { $_ -ne $note })[0]
+if (-not $help) { 'no help window | using the note twice'; $help = $note }
 function State($what) {
   $c = [W]::Client($note); $h = [W]::Client($help)
   "$what | screen $([W]::ScreenDpi($note)) note $([W]::GetDpiForWindow($note)) $($c.R-$c.L)x$($c.B-$c.T) at $($c.L),$($c.T) | help $([W]::GetDpiForWindow($help)) $($h.R-$h.L)x$($h.B-$h.T) | notepad $([W]::GetDpiForWindow($pad))"
 }
+[void][W]::ShowWindow($pad, 9); Start-Sleep 1
 State "before"
 "scale $([W]::Scale(1)) $([W]::ScaleSteps())"
 foreach ($i in 0..8) { State "after $i s"; Start-Sleep 1 }
