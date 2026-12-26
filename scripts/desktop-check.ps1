@@ -71,6 +71,13 @@ public static class W {
   public static string ScaleSteps() {
     var g = Packet(-3, 32); int e = DisplayConfigGetDeviceInfo(g);
     return "error " + e + ", lowest " + BitConverter.ToInt32(g, 20) + ", now " + BitConverter.ToInt32(g, 24) + ", highest " + BitConverter.ToInt32(g, 28); }
+  [DllImport("user32.dll")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr h);
+  [DllImport("user32.dll")] static extern int GetAwarenessFromDpiAwarenessContext(IntPtr c);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+  [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr m, int type, out uint x, out uint y);
+  public static uint ScreenDpi(IntPtr h) { uint x, y; GetDpiForMonitor(MonitorFromWindow(h, 2), 0, out x, out y); return x; }
+  // 2 means that Windows tells the window about each screen's scale.
+  public static int Awareness(IntPtr h) { return GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(h)); }
   public static bool Scale(int steps) {
     var s = Packet(-4, 24); BitConverter.GetBytes(steps).CopyTo(s, 20); return DisplayConfigSetDeviceInfo(s) == 0; }
   public static void WinD() { keybd_event(0x5B,0,0,IntPtr.Zero); keybd_event(0x44,0,0,IntPtr.Zero); keybd_event(0x44,0,2,IntPtr.Zero); keybd_event(0x5B,0,2,IntPtr.Zero); }
@@ -376,6 +383,9 @@ if ([W]::Resolution(1920, 1080)) {
   "  scale steps: $([W]::ScaleSteps())"
   if ([W]::Scale(1)) {
     Start-Sleep 5; Clear-Screen
+    if ([W]::ScreenDpi($note) -eq 96) { [void][W]::Scale(2); Start-Sleep 5 }
+    "  scale steps: $([W]::ScaleSteps()), screen $([W]::ScreenDpi($note)), note $([W]::GetDpiForWindow($note)), note awareness $([W]::Awareness($note))"
+    Check "the note follows the scale of its screen" ([W]::ScreenDpi($note) -eq [W]::GetDpiForWindow($note) -and [W]::Awareness($note) -eq 2)
     $scale = [W]::GetDpiForWindow($note) / 96; $c = [W]::Client($note)
     if ($scale -gt 1) {
       "  scale is now $scale"
