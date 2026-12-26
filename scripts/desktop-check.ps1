@@ -305,11 +305,19 @@ Check "arrow keys move it" ($moved.L -eq $c.L - 30 -and $moved.T -eq $c.T) (Edge
 $grown = [W]::Client($note)
 Check "Shift and arrow keys resize it" (($grown.R - $grown.L) -eq ($moved.R - $moved.L + 20)) (Edges $note)
 [System.Windows.Forms.SendKeys]::SendWait("^n")
-Check "Ctrl+N makes a note" (Wait-For { @(Windows-Of stickybase).Count -eq 2 } 10); Start-Sleep 2
+Check "Ctrl+N makes a note" (Wait-For { @(Windows-Of stickybase).Count -eq 2 } 10)
+$second = @(Windows-Of stickybase | Where-Object { $_ -ne $note })[0]
+Check "the second note gets the keyboard" (Wait-For { [W]::GetForegroundWindow() -eq $second } 10); Start-Sleep 3
 [System.Windows.Forms.SendKeys]::SendWait("^n")
-[void](Wait-For { @(Windows-Of stickybase).Count -eq 3 } 10); Start-Sleep 2
-[System.Windows.Forms.SendKeys]::SendWait("^{TAB}"); Start-Sleep 1
-Check "Ctrl+Tab goes to the next note" ([W]::GetForegroundWindow() -eq $note)
+[void](Wait-For { @(Windows-Of stickybase).Count -eq 3 } 10)
+$third = @(Windows-Of stickybase | Where-Object { $_ -ne $note -and $_ -ne $second })[0]
+Check "so does the third" (Wait-For { [W]::GetForegroundWindow() -eq $third } 10); Start-Sleep 3
+function Has-Keyboard { $f = [W]::GetForegroundWindow(); switch ($f) { $note { "first" } $second { "second" } $third { "third" } default { [W]::Cls($f) } } }
+foreach ($next in @(@("first", $note), @("second", $second), @("third", $third))) {
+  [System.Windows.Forms.SendKeys]::SendWait("^{TAB}")
+  Check "Ctrl+Tab goes to the $($next[0]) note" (Wait-For { [W]::GetForegroundWindow() -eq $next[1] } 5) "the keyboard is in: $(Has-Keyboard)"
+  Start-Sleep 1
+}
 
 # Memory as Task Manager shows it, for the app and its web view.
 function Usage {

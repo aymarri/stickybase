@@ -100,7 +100,7 @@ The file is not encrypted, so don't keep passwords in a note.
 | Windows 10 | Not tried yet |
 | macOS | Builds, but nobody has run it on a real Mac |
 | Several screens | Not tried with real monitors. A note does come back if the screen it was on gets smaller. |
-| Memory | One note used 54 to 63 MB and three used 95 MB on GitHub's Windows machines. When you are not using it, it uses almost no processor time. |
+| Memory | One note used 54 to 78 MB and three used 92 to 109 MB on GitHub's Windows machines. When you are not using it, it uses almost no processor time. |
 
 If you have a Windows 10 PC or a Mac, [trying it and telling us what happens](https://github.com/aymarri/stickybase/issues/new/choose) is the most useful help you can give.
 
