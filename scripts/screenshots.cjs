@@ -7,18 +7,19 @@ const version = /^version = "(.*)"/m.exec(require("fs").readFileSync(path.join(_
 const base = "http://localhost:4173";
 
 const item = (text, done = false, kind = "tick") => ({ kind, text, done });
-const note = (title, subheading, items, background, font, fontSize = 15) => ({
-  title, subheading, items, style: { background, font, fontSize }, locked: false, hideTitle: false, hideSubheading: false,
+const note = (title, subheading, items, background, font, fontSize = 15, hidden = false) => ({
+  title, subheading, items, style: { background, font, fontSize }, locked: false, hideTitle: hidden, hideSubheading: hidden || !subheading,
 });
 const notes = {
   today: note("Today", "Saturday errands",
-    [item("Buy milk", true), item("Call the bank"), item("Return library books"), item("Water the plants"), item("Library shuts at 5", false, "text")],
+    [item("Buy milk", true), item("Call the bank", true), item("Return library books"), item("Water the plants"), item("Library shuts at 7", false, "text")],
     "#ffe27a", "Nunito"),
   trip: note("Lisbon", "Leaving on the 14th",
     [item("Passports", true), item("Print the tickets", true), item("Phone charger"), item("Ask Sam to feed the cat")],
     "#a9d5f7", "Patrick Hand", 18),
+  shop: note("", "", [item("Eggs"), item("Bread", true), item("Coffee"), item("Olive oil"), item("Tomatoes")], "#f9b4cf", "Nunito", 15, true),
   work: note("This week", "Work",
-    [item("Send the invoice", true), item("Book the dentist"), item("Slides for Thursday")],
+    [item("Send the invoice", true), item("Book the dentist"), item("Slides for Thursday"), item("Reply to Priya")],
     "#2e3440", "Nunito"),
 };
 
@@ -56,37 +57,53 @@ const notes = {
     return `data:image/png;base64,${png.toString("base64")}`;
   };
 
-  // The note pictures are real. The wallpaper and the app window are drawn here.
-  const [today, trip, work] = [
-    await shot(notes.today, { width: 270, height: 285 }),
-    await shot(notes.trip, { width: 270, height: 270 }),
-    await shot(notes.work, { width: 250, height: 180 }),
-  ];
-  const scene = await browser.newPage({ viewport: { width: 1000, height: 560 }, deviceScaleFactor: 2 });
-  await scene.setContent(`<style>
-    body { margin: 0; height: 560px; position: relative; overflow: hidden;
-      background: radial-gradient(900px 500px at 85% 0, #f6c9a0, transparent), linear-gradient(160deg, #35577a, #6d8fa6 55%, #d9b59b); }
-    img, .app { position: absolute; box-shadow: 0 6px 20px rgb(0 0 0 / .28); }
-    .app { left: 50px; top: 225px; width: 450px; height: 290px; border-radius: 10px; background: #fff; overflow: hidden; }
-    .top { height: 34px; background: #eceef1; }
-    .line { height: 10px; margin: 18px 30px 0; border-radius: 5px; background: #e3e6ea; }
-  </style>
-  <img src="${today}" width="270" style="right:45px;top:45px">
-  <img src="${trip}" width="270" style="left:385px;top:45px">
-  <img src="${work}" width="250" style="right:160px;top:355px">
-  <div class="app"><div class="top"></div><div class="line" style="width:45%;height:18px"></div>
-  ${[90, 82, 88, 60, 0, 86, 74].map((w) => `<div class="line" style="width:${w * 0.88}%"></div>`).join("")}</div>`);
-  await scene.waitForTimeout(200);
-  await scene.screenshot({ path: path.join(out, "notes.png") });
+  // The notes are real. The desktop around them is drawn in desktop-picture.html.
+  const fs = require("fs");
+  const parts = {
+    TODAY: await shot(notes.today, { width: 280, height: 290 }),
+    TRIP: await shot(notes.trip, { width: 270, height: 262 }),
+    SHOP: await shot(notes.shop, { width: 240, height: 232 }),
+    WORK: await shot(notes.work, { width: 280, height: 246 }),
+    LOGO: `data:image/png;base64,${fs.readFileSync(path.join(__dirname, "../src-tauri/icons/128x128.png"), "base64")}`,
+  };
+  let html = fs.readFileSync(path.join(__dirname, "desktop-picture.html"), "utf8");
+  for (const [name, picture] of Object.entries(parts)) html = html.replace(`"${name}"`, `"${picture}"`);
+  const desktop = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1.5 });
+  await desktop.setContent(html);
+  await desktop.waitForTimeout(300);
+  await desktop.screenshot({ path: path.join(out, "desktop.jpg"), quality: 90 });
 
-  const style = await open("/index.html", { width: 290, height: 380 }, notes.today);
+  // One note on the same wallpaper.
+  await desktop.addStyleTag({ content: "body > :not(.wall) { display: none !important }" });
+  const wall = `data:image/jpeg;base64,${(await desktop.screenshot({ type: "jpeg", quality: 90 })).toString("base64")}`;
+  const small = { width: 290, height: 340 };
+  async function onWallpaper(page, name) {
+    const picture = `data:image/png;base64,${(await page.screenshot()).toString("base64")}`;
+    const around = await browser.newPage({ viewport: { width: 350, height: 400 }, deviceScaleFactor: 2 });
+    await around.setContent(`<style>body { margin: 0; background: url(${wall}) 62% 60% / 1500px; }
+      img { display: block; margin: 30px; box-shadow: 0 2px 5px rgb(10 8 30 / .3), 0 12px 28px rgb(10 8 30 / .38); }</style><img src="${picture}" width="290">`);
+    await around.waitForTimeout(200);
+    await around.screenshot({ path: path.join(out, name), quality: 90 });
+  }
+
+  const hover = await open("/index.html", small, notes.today);
+  await hover.hover(".item:nth-child(3)");
+  await onWallpaper(hover, "note.jpg");
+
+  const style = await open("/index.html", small, notes.trip);
   await style.click('[aria-label="Look and layout"]');
   await style.waitForTimeout(200);
-  await style.screenshot({ path: path.join(out, "style.png") });
+  await onWallpaper(style, "style.jpg");
 
-  const hover = await open("/index.html", { width: 290, height: 380 }, notes.today);
-  await hover.hover(".item:nth-child(2)");
-  await hover.screenshot({ path: path.join(out, "note.png") });
+  // Both headings hidden, with the last item on its way to the top.
+  const drag = await open("/index.html", small, notes.shop);
+  await drag.hover(".item:last-child");
+  const grip = await drag.locator(".item:last-child .grip").boundingBox();
+  await drag.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await drag.mouse.down();
+  await drag.mouse.move(grip.x + 12, 44, { steps: 12 });
+  await drag.waitForTimeout(200);
+  await onWallpaper(drag, "drag.jpg");
 
   const help = await open("/info.html#help", { width: 560, height: 640 }, null);
   await help.screenshot({ path: path.join(out, "help.png") });

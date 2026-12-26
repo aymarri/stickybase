@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- The desktop behind the notes in docs/images/desktop.jpg. screenshots.cjs fills in the notes.
+     The wallpaper, windows and icons are drawn here, so nothing belongs to anyone else. -->
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1600px; height: 900px; position: relative; overflow: hidden; font: 14px/1.5 Inter, "Segoe UI", system-ui, sans-serif; color: #2a2833; }
+  .wall { position: absolute; inset: 0; }
+  .note { position: absolute; border-radius: 1px; box-shadow: 0 2px 5px rgb(10 8 30 / .3), 0 14px 34px rgb(10 8 30 / .38); }
+  .icon { position: absolute; left: 22px; width: 84px; text-align: center; color: #fff; font-size: 13px; line-height: 1.25; text-shadow: 0 1px 3px rgb(0 0 0 / .7); }
+  .icon svg { display: block; margin: 0 auto 5px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .3)); }
+  .window { position: absolute; left: 150px; top: 176px; width: 742px; height: 505px; border-radius: 10px; overflow: hidden;
+    background: #fff; box-shadow: 0 0 0 1px rgb(20 16 50 / .2), 0 24px 70px rgb(10 8 30 / .5); display: grid; grid-template: 42px 1fr / 190px 1fr; }
+  .bar { grid-column: 1 / 3; background: #f1eff6; display: flex; align-items: center; padding: 0 0 0 16px; font-size: 13px; color: #55516a; border-bottom: 1px solid #e3e0ec; }
+  .bar span { flex: 1; }
+  .bar svg { width: 46px; height: 42px; stroke: #55516a; stroke-width: 1.2; fill: none; }
+  .side { background: #f8f7fb; border-right: 1px solid #ebe8f2; padding: 18px 12px; font-size: 13.5px; color: #55516a; }
+  .side b { display: block; padding: 0 10px 8px; font-size: 12px; color: #7d7893; }
+  .side p { padding: 6px 10px; border-radius: 6px; }
+  .side .on { background: #e6e1f5; color: #2f2850; font-weight: 700; }
+  .page { padding: 34px 44px; }
+  .page h1 { font-size: 27px; line-height: 1.25; }
+  .page .meta { color: #7d7893; font-size: 13px; margin: 4px 0 18px; }
+  .page p { font-size: 15.5px; line-height: 1.65; margin-bottom: 14px; }
+  .page h2 { font-size: 18px; margin: 20px 0 6px; }
+  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; background: rgb(28 24 52 / .82); border-top: 1px solid rgb(255 255 255 / .09); color: #fff; }
+  .apps { position: absolute; left: 50%; top: 7px; transform: translateX(-50%); display: flex; gap: 8px; }
+  .apps div { width: 40px; height: 38px; border-radius: 6px; display: grid; place-items: center; position: relative; }
+  .apps .open { background: rgb(255 255 255 / .12); }
+  .apps .open::after { content: ""; position: absolute; bottom: 1px; width: 15px; height: 3px; border-radius: 2px; background: #c9b8ff; }
+  .tray { position: absolute; right: 18px; top: 0; height: 52px; display: flex; align-items: center; gap: 15px; font-size: 12.5px; line-height: 1.35; text-align: right; }
+  .tray svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<svg class="wall" viewBox="0 0 1600 900" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f1b45" /><stop offset=".34" stop-color="#4b3b7c" /><stop offset=".58" stop-color="#a8629a" />
+      <stop offset=".74" stop-color="#ee9a8c" /><stop offset=".86" stop-color="#fcd0a0" />
+    </linearGradient>
+    <radialGradient id="sun"><stop offset="0" stop-color="#fff3d2" stop-opacity=".95" /><stop offset=".16" stop-color="#ffe2b0" stop-opacity=".75" /><stop offset="1" stop-color="#ffc58f" stop-opacity="0" /></radialGradient>
+    <linearGradient id="a" x2="0" y2="1"><stop offset="0" stop-color="#b4719f" /><stop offset="1" stop-color="#e59a98" /></linearGradient>
+    <linearGradient id="b" x2="0" y2="1"><stop offset="0" stop-color="#7f5391" /><stop offset="1" stop-color="#b8749c" /></linearGradient>
+    <linearGradient id="c" x2="0" y2="1"><stop offset="0" stop-color="#533e7b" /><stop offset="1" stop-color="#7d5490" /></linearGradient>
+    <linearGradient id="d" x2="0" y2="1"><stop offset="0" stop-color="#332a5c" /><stop offset="1" stop-color="#473669" /></linearGradient>
+    <linearGradient id="e" x2="0" y2="1"><stop offset="0" stop-color="#1f1a40" /><stop offset="1" stop-color="#17132f" /></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)" />
+  <g id="stars" fill="#fff"></g>
+  <circle cx="934" cy="560" r="420" fill="url(#sun)" /><circle cx="934" cy="560" r="46" fill="#fff4d8" />
+  <path fill="url(#a)" d="M0 640 130 560 240 610 390 500 520 590 640 545 780 630 930 590 1080 640 1210 560 1330 610 1460 520 1600 600V900H0Z" />
+  <path fill="url(#b)" d="M0 610 110 650 260 570 410 680 560 630 720 710 880 660 1040 715 1190 640 1340 690 1480 610 1600 660V900H0Z" />
+  <path fill="url(#c)" d="M0 720Q160 640 330 715T660 745 990 755 1300 715 1600 740V900H0Z" />
+  <path fill="url(#d)" d="M0 775Q220 725 430 785T850 800 1260 785 1600 800V900H0Z" />
+  <g id="trees" fill="url(#e)"><path d="M0 840Q300 795 620 835T1200 838 1600 825V900H0Z" /></g>
+</svg>
+<div id="icons"></div>
+<img class="note" src="TRIP" width="270" style="left: 800px; top: 60px" />
+<img class="note" src="TODAY" width="280" style="left: 1262px; top: 56px" />
+<img class="note" src="SHOP" width="240" style="left: 966px; top: 398px" />
+<img class="note" src="WORK" width="280" style="left: 1262px; top: 432px" />
+<div class="window">
+  <div class="bar"><span>Lisbon plan</span><svg><path d="M18 21h10" /></svg><svg><rect x="18" y="16" width="10" height="10" rx="1.5" /></svg><svg><path d="m18 16 10 10m0-10L18 26" /></svg></div>
+  <div class="side"><b>Documents</b><p>Budget</p><p class="on">Lisbon plan</p><p>Reading list</p><p>Recipes</p></div>
+  <div class="page">
+    <h1>Three days in Lisbon</h1><div class="meta">Edited today at 16:20</div>
+    <p>We land just after ten, so the first day is slow. Drop the bags, find lunch near the river, then walk up through Alfama while it's still light.</p>
+    <h2>Saturday</h2><p>Tram 28 early, before the queue. Tile museum after that, and dinner somewhere small with no booking.</p>
+    <h2>Sunday</h2><p>Train to Sintra. Take water, and go to the palace first because it fills up by noon.</p>
+  </div>
+</div>
+<div class="taskbar">
+  <div class="apps" id="apps"></div>
+  <div class="tray"><svg viewBox="0 0 20 20"><path d="m5 12 5-5 5 5" /></svg><img src="LOGO" width="19" /><svg viewBox="0 0 20 20"><path d="M2 8a12 12 0 0 1 16 0M5 11.500a7.500 7.500 0 0 1 10 0M8 15a3 3 0 0 1 4 0" /></svg><svg viewBox="0 0 20 20"><path d="M3 8v4h3l4 3V5L6 8ZM13 7.500a4 4 0 0 1 0 5M15.500 5a8 8 0 0 1 0 10" /></svg><div>17:42<br />26/12/2026</div></div>
+</div>
+<script>
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 130; i++) {
+    const y = random() ** 1.6 * 380;
+    stars.insertAdjacentHTML("beforeend", `<circle cx="${random() * 1600}" cy="${y}" r="${0.5 + random() * 0.9}" opacity="${(0.25 + random() * 0.6) * (1 - y / 420)}" />`);
+  }
+  for (let x = -10; x < 1610; x += 13 + random() * 22) {
+    const tall = 26 + random() * 46, wide = tall * 0.36, foot = 842;
+    if (x > 700 && x < 1150 && random() < 0.6) continue;
+    trees.insertAdjacentHTML("beforeend", `<path d="M${x} ${foot - tall}l${wide * 0.55} ${tall * 0.42}h${-wide * 0.2}l${wide * 0.45} ${tall * 0.7}h${-wide * 1.6}l${wide * 0.45} ${-tall * 0.7}h${-wide * 0.2}Z" />`);
+  }
+  const folder = (c, d) => `<svg width="46" height="40" viewBox="0 0 46 40"><path fill="${d}" d="M3 6a3 3 0 0 1 3-3h11l5 5h18a3 3 0 0 1 3 3v22H3Z"/><rect x="3" y="12" width="40" height="25" rx="3" fill="${c}"/></svg>`;
+  const file = `<svg width="46" height="40" viewBox="0 0 46 40"><path fill="#fff" d="M11 2h17l8 8v26a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path fill="#cfc8e6" d="M28 2l8 8h-8ZM14 17h17v2.500H14Zm0 6h17v2.500H14Zm0 6h11v2.500H14Z"/></svg>`;
+  icons.innerHTML = [[folder("#ffd36e", "#e9b13f"), "Photos"], [folder("#ffd36e", "#e9b13f"), "Work"], [file, "Tickets"]]
+    .map(([i, t], n) => `<div class="icon" style="top:${26 + n * 92}px">${i}${t}</div>`).join("");
+  const tile = (bg, inner) => `<svg width="26" height="26" viewBox="0 0 26 26"><rect width="26" height="26" rx="6" fill="${bg}"/><g fill="none" stroke="#fff" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round">${inner}</g></svg>`;
+  apps.innerHTML = [
+    ["", `<svg width="24" height="24" viewBox="0 0 24 24" fill="#c9b8ff"><rect x="2" y="2" width="9" height="9" rx="2.500"/><rect x="13" y="2" width="9" height="9" rx="2.500"/><rect x="2" y="13" width="9" height="9" rx="2.500"/><rect x="13" y="13" width="9" height="9" rx="2.500"/></svg>`],
+    ["", tile("#f0b429", `<path d="M6 9.500V18a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-6l-2-2.500H7a1 1 0 0 0-1 1Z"/>`)],
+    ["", tile("#3d8fd9", `<circle cx="13" cy="13" r="7"/><path d="M6 13h14M13 6c4 4 4 10 0 14M13 6c-4 4-4 10 0 14"/>`)],
+    ["open", tile("#7a5cd1", `<path d="M8 8h10M8 13h10M8 18h6"/>`)],
+    ["", tile("#2f9e77", `<rect x="6" y="8" width="14" height="10.500" rx="1.500"/><path d="m6.500 9 6.500 5 6.500-5"/>`)],
+    ["", tile("#e0607e", `<path d="M10 18V8l8-1.500V16"/><circle cx="8" cy="18" r="2"/><circle cx="16" cy="16" r="2"/>`)],
+  ].map(([c, i]) => `<div class="${c}">${i}</div>`).join("");
+</script>

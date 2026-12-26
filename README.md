@@ -1,10 +1,35 @@
+<div align="center">
+
+<img src="src-tauri/icons/128x128.png" alt="" width="88">
+
 # Stickybase
 
-**Sticky notes that stay on your desktop, behind your apps.** Free and open source, for Windows and macOS.
+**Sticky notes that stay on your desktop, behind your apps.**
 
-![Three notes on a desktop, with an app window open in front of one of them](docs/images/notes.png)
+Free and open source, for Windows and macOS
 
-Write a list, tick things off, and leave it there. Your apps open on top of your notes, and the notes are back on your desktop the next time you log in.
+[**Download**](#download) · [User guide](docs/USER-GUIDE.md) · [Report a problem](https://github.com/aymarri/stickybase/issues/new/choose)
+
+</div>
+
+![A desktop at dusk with four coloured notes on it. An open document covers part of one note.](docs/images/desktop.jpg)
+
+Write a list, tick things off, and leave it there. Your apps open on top of your notes, so they never get in the way. On Windows, press <kbd>Win</kbd> + <kbd>D</kbd> to see them all. They are in the same place the next time you log in.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/images/note.jpg" alt="A yellow note with ticked and unticked items. The dots for dragging are on the left of each one."></td>
+<td width="33%"><img src="docs/images/style.jpg" alt="A blue note with the choices for headings, colour, font and text size open"></td>
+<td width="33%"><img src="docs/images/drag.jpg" alt="A pink note with no title. The last item is being dragged to the top."></td>
+</tr>
+<tr>
+<td valign="top"><b>Lists and plain text</b><br>Press Enter for the next item, and tick it when it's done.</td>
+<td valign="top"><b>Your colours and fonts</b><br>Pick any colour, and any font on your computer.</td>
+<td valign="top"><b>Only what you need</b><br>Hide the title and drag any item to the very top.</td>
+</tr>
+</table>
+
+Notes save as you type, in a file on your own computer. There is no account and no tracking.
 
 ## Download
 
@@ -14,50 +39,50 @@ Write a list, tick things off, and leave it there. Your apps open on top of your
 | **Windows 10** | [Stickybase for Windows](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-Windows-Setup.exe) (the same file) | Beta, not yet tried on a real PC |
 | **Mac** (macOS 11 or later) | [Stickybase for Mac](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-macOS-beta.dmg) | Beta, not yet tried on a real Mac |
 
-You don't need an account or administrator rights on Windows. Older versions are on the [releases page](https://github.com/aymarri/stickybase/releases).
+You don't need administrator rights on Windows. Older versions are on the [releases page](https://github.com/aymarri/stickybase/releases).
 
 ### Install on Windows
 
-1. Click the Windows link above. The file goes to your **Downloads** folder.
-2. Open **Stickybase-Windows-Setup.exe**.
-3. If you see a blue box that says **Windows protected your PC**, click **More info**, then **Run anyway**. ([Why does this happen?](#why-does-windows-or-my-mac-show-a-warning))
-4. Click **Next** until it finishes, then open Stickybase.
+You will probably see one or two warnings on the way. They appear because Windows [doesn't recognise Stickybase yet](#why-is-there-a-warning).
+
+1. **Download it** from the table above. If your browser holds the file back, [tell it to keep the file](#if-your-browser-holds-the-file-back).
+2. **Open `Stickybase-Windows-Setup.exe`** from your Downloads folder.
+3. **If a blue box says "Windows protected your PC",** click the small **More info** link in its text. A new button appears at the bottom. Click **Run anyway**.
+4. **Click Next** until it finishes, then open Stickybase.
 
 A yellow note appears near the top right of your desktop, ready for you to type. If you can't see it, press <kbd>Win</kbd> + <kbd>D</kbd>.
 
-<details>
-<summary>My browser won't keep the file</summary>
+#### If your browser holds the file back
 
-- **Edge:** point at the download, click the three dots, then **Keep**. Click **Show more**, then **Keep anyway**.
-- **Chrome:** open the downloads list, click the arrow or three dots next to the file, then **Keep**.
+| Browser | What to do |
+|---|---|
+| **Chrome** or **Brave** | Open the downloads list at the top right. Click the arrow or three dots next to the file, then **Keep**. |
+| **Edge** | Point at the file in the downloads list, click the three dots, then **Keep**. Click **Show more**, then **Keep anyway**. |
 
-The wording changes a little between browser versions.
-</details>
+The wording changes a little between versions. If the browser asks whether you're sure, choose the option that keeps the file.
 
-<details>
-<summary>There is no "Run anyway" button</summary>
+#### If there is no "Run anyway" button
 
-Your PC may have Smart App Control turned on, or be managed by a school or workplace. Both can block apps that are not signed, and there is no way to allow just one. Please wait for a signed version instead of turning your protection off.
-</details>
+Your PC may have Smart App Control turned on, or be managed by a school or workplace. Both can block apps that are not signed, and you can't make an exception for one app. Please don't turn your protection off just for Stickybase.
 
 ### Install on a Mac
 
-1. Click the Mac link above and open the downloaded file.
-2. Drag **Stickybase** into **Applications**, then open it from there.
-3. Your Mac will say it can't check the app. Click **Done**.
-4. Open **System Settings**, then **Privacy & Security**. Scroll down and click **Open Anyway** next to the message about Stickybase.
+1. **Download it** from the table above and open the file.
+2. **Drag Stickybase into Applications,** then open it from there.
+3. **Your Mac will say it can't check the app.** Click **Done**.
+4. **Open System Settings, then Privacy & Security.** Scroll down and click **Open Anyway** next to the message about Stickybase.
 
-You only do this once for each version.
+You do this once for each version.
 
-### Why does Windows or my Mac show a warning?
+### Why is there a warning?
 
-Both systems warn about apps that have not been signed with a paid or approved certificate. Stickybase doesn't have one yet, and is [working towards a free one](docs/RELEASING.md#the-windows-warning). The warning means the system doesn't recognise the app, and it isn't a report that something was found.
+Windows and macOS warn about apps that don't have an approved certificate, and Stickybase [doesn't have one yet](docs/RELEASING.md#the-windows-warning). The warning means your computer doesn't recognise the app. It doesn't mean it found something harmful.
 
-Only download Stickybase from this page. All the code is public, and GitHub builds the downloads from it. Each release also has a `SHA256SUMS.txt` file if you want to check that your download is the same one.
+Only download Stickybase from this page. All the code is public, and GitHub builds the downloads from it. To check that your download is the same file, compare it with `SHA256SUMS.txt` on the [releases page](https://github.com/aymarri/stickybase/releases).
 
 ## Using a note
 
-<img src="docs/images/note.png" alt="A yellow note with a title, a subheading, four tickboxes and a line of text" width="290"> <img src="docs/images/style.png" alt="The same note with the choices for headings, colour, font and text size open" width="290">
+The buttons appear when you point at a note.
 
 | To do this | Do this |
 |---|---|
@@ -72,8 +97,6 @@ Only download Stickybase from this page. All the code is public, and GitHub buil
 | Keep it in place | Click the padlock. You can still tick and type. |
 | Make another note | Click the plus |
 | Delete a note | Click the bin. You have 10 seconds to click **Undo**. |
-
-The buttons appear when you point at a note.
 
 **The Stickybase icon** is next to the clock on Windows and in the menu bar on a Mac. Click it to make a note, hide your notes, bring back a deleted one, choose whether Stickybase starts at login, check for updates, or open Help. On Windows it may be behind the small **^** arrow.
 
@@ -106,11 +129,13 @@ The file is not encrypted, so don't keep passwords in a note.
 | macOS | Builds, but nobody has run it on a real Mac |
 | Display scaling | At 150%, a note grows with everything else, stays on the screen and keeps its size after a restart |
 | Several screens | Not tried with real monitors. A note does come back if the screen it was on gets smaller. |
-| Memory | One note used 54 to 78 MB and three used 88 to 122 MB on GitHub's Windows machines. When you are not using it, it uses almost no processor time. |
+| Memory | One note used 54 to 78 MB and three used 84 to 122 MB on GitHub's Windows machines. When you are not using it, it uses almost no processor time. |
 
 If you have a Windows 10 PC or a Mac, [trying it and telling us what happens](https://github.com/aymarri/stickybase/issues/new/choose) is the most useful help you can give.
 
-Reminders, sync and Linux are not planned for the first version. The [design and build plan](docs/DESIGN.md) explains the choices and lists the test results.
+## More
+
+Reminders, sync and Linux are not planned for now. The [design and build plan](docs/DESIGN.md) explains the choices and lists the test results.
 
 Stickybase is built with [Tauri 2](https://v2.tauri.app/), Rust and TypeScript. If something doesn't work, [report a problem](https://github.com/aymarri/stickybase/issues/new/choose).
 

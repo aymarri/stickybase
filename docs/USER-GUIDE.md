@@ -22,7 +22,7 @@ Drag the strip along the top to move a note, and any edge or corner to resize it
 
 ## Items
 
-<img src="images/note.png" alt="A note with the pointer over the second item, showing the dots on its left and a cross on its right" width="290">
+<img src="images/note.jpg" alt="A note with the pointer over the third item, showing the dots on its left and a cross on its right" width="290">
 
 - **Tick:** click the box.
 - **Add:** press <kbd>Enter</kbd> at the end of an item, or click **Item**. **Text** adds a line without a tickbox.
@@ -40,7 +40,7 @@ The same choice is at the top of the panel that opens when you click the palette
 
 ## Colour, font and size
 
-<img src="images/style.png" alt="The choices for headings, colour, font and size at the bottom of a note" width="290">
+<img src="images/style.jpg" alt="The choices for headings, colour, font and size at the bottom of a note" width="290">
 
 Click the palette. The last square, with the rainbow edge, lets you pick any colour. The text switches between dark and light so that you can read it. The font list has four fonts that come with Stickybase and every font on your computer. If you move your notes to a computer without that font, a similar one is used.
 
