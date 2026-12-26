@@ -4,7 +4,7 @@
 # updates and trusts a key that is made for one run and thrown away. $New is the real installer.
 # Like desktop-check.ps1, this is only for build machines. It deletes saved notes.
 param([Parameter(Mandatory)][string]$Old, [Parameter(Mandatory)][string]$New,
-  [Parameter(Mandatory)][string]$Signature, [Parameter(Mandatory)][string]$Version, [string]$Out = "update-check")
+  [Parameter(Mandatory)][string]$Signature, [Parameter(Mandatory)][string]$Version, [int]$Repeat = 1, [string]$Out = "update-check")
 $ErrorActionPreference = "Stop"
 if (-not $env:CI) { throw "This script is for build machines only." }
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -86,7 +86,8 @@ function Offer([string]$number, [string]$file = "slow.exe") {
 }
 function Ask([string]$button) { [void](Click-Part (About) $button "Button") }
 
-Offer "0.1.9"; Start-Sleep 2
+Offer "0.1.9"
+Check "the test server answers" (Wait-For { try { (Invoke-WebRequest "http://127.0.0.1:8765/latest.json" -TimeoutSec 2).StatusCode -eq 200 } catch { $false } } 60)
 Ask "Try again"
 Check "the same version is the newest" (Says "You have the newest version")
 Shot "newest"
@@ -134,15 +135,20 @@ Ask "Try again"
 [void](Says "Version $Version is available")
 Update-Now "starting at login"
 
-Stop-App
-Start-Process $Old -ArgumentList "/S" -Wait
-Start-App; $note = Note
-Remove-ItemProperty $run -Name Stickybase
-Clear-Screen
-[void][W]::SetCursorPos(400, 400); [void][W]::RightClickIcon(); Start-Sleep 1
-[void](Click-Part $null "Check for updates" "MenuItem")
-Check "the menu looks for updates straight away" (Says "Version $Version is available" 30)
-Update-Now "not starting at login"
+# The app closes and the installer starts at nearly the same moment. $Repeat above 1 looks
+# for problems that depend on which is quicker.
+foreach ($round in 1..$Repeat) {
+  Stop-Process -Name "Stickybase-*" -Force -ErrorAction SilentlyContinue
+  Stop-App
+  Start-Process $Old -ArgumentList "/S" -Wait
+  Start-App; $note = Note
+  Remove-ItemProperty $run -Name Stickybase -ErrorAction SilentlyContinue
+  if ($round -eq 1) { Clear-Screen }
+  [void][W]::SetCursorPos(400, 400); [void][W]::RightClickIcon(); Start-Sleep 1
+  [void](Click-Part $null "Check for updates" "MenuItem")
+  Check "the menu looks for updates straight away" (Says "Version $Version is available" 30)
+  Update-Now "not starting at login"
+}
 
 Stop-App
 "$script:failed failed"
