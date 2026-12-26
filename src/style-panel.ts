@@ -1,12 +1,13 @@
 import { el, icon } from "./dom";
 import { BUNDLED_FONTS, COLOURS, type Style } from "./model";
 
-/** Colour, font and text size. */
+/** Colour, font, text size and which headings to show. */
 export function stylePanel(
   style: Style,
   changed: (style: Style) => void,
   installedFonts: () => Promise<string[]>,
   close: () => void,
+  headings: HTMLElement[],
 ): HTMLElement {
   const update = (part: Partial<Style>) => {
     style = { ...style, ...part };
@@ -82,5 +83,11 @@ export function stylePanel(
     el("div", { class: "swatches" }, ...swatches, custom),
     el("label", { class: "field" }, el("span", {}, "Font"), font),
     el("label", { class: "field" }, el("span", {}, "Size"), size),
+    el(
+      "div",
+      { class: "field", role: "group", "aria-label": "Show" },
+      el("span", {}, "Show"),
+      el("div", { class: "headings" }, ...headings),
+    ),
   );
 }

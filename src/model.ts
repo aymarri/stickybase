@@ -15,6 +15,9 @@ export interface Style {
 export interface Content {
   title: string;
   subheading: string;
+  /** Hidden headings keep their text. */
+  hideTitle: boolean;
+  hideSubheading: boolean;
   items: Item[];
   style: Style;
   locked: boolean;

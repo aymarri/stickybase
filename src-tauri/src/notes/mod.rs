@@ -54,6 +54,9 @@ impl Default for Style {
 pub struct Content {
     pub title: String,
     pub subheading: String,
+    /// Hidden headings keep their text.
+    pub hide_title: bool,
+    pub hide_subheading: bool,
     pub items: Vec<Item>,
     pub style: Style,
     pub locked: bool,
@@ -125,14 +128,16 @@ impl Board {
 
     /// Adds a blank note, in the style of `like` when given.
     pub fn add(&mut self, like: Option<u64>) -> Note {
-        let style = like
+        let like = like
             .and_then(|id| self.note(id))
-            .map(|n| n.content.style.clone())
+            .map(|n| n.content.clone())
             .unwrap_or_default();
         let note = Note {
             id: self.next_id(),
             content: Content {
-                style,
+                style: like.style,
+                hide_title: like.hide_title,
+                hide_subheading: like.hide_subheading,
                 items: vec![Item {
                     kind: ItemKind::Tick,
                     text: String::new(),

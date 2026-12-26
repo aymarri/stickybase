@@ -57,7 +57,7 @@ Only download Stickybase from this page. All the code is public, and GitHub buil
 
 ## Using a note
 
-<img src="docs/images/note.png" alt="A yellow note with a title, a subheading, four tickboxes and a line of text" width="290"> <img src="docs/images/style.png" alt="The same note with the colour, font and text size choices open" width="290">
+<img src="docs/images/note.png" alt="A yellow note with a title, a subheading, four tickboxes and a line of text" width="290"> <img src="docs/images/style.png" alt="The same note with the colour, font, text size and heading choices open" width="290">
 
 | To do this | Do this |
 |---|---|
@@ -67,6 +67,7 @@ Only download Stickybase from this page. All the code is public, and GitHub buil
 | Add a line without a tickbox | Click **Text** |
 | Reorder items | Drag the dots on the left of an item |
 | Change colour, font or text size | Click the palette |
+| Hide the title or subheading | Click the palette and untick it. Your items move up. |
 | Keep it in place | Click the padlock. You can still tick and type. |
 | Make another note | Click the plus |
 | Delete a note | Click the bin. You have 10 seconds to click **Undo**. |

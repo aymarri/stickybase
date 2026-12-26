@@ -121,3 +121,36 @@ fn each_deleted_note_can_be_undone_by_itself() {
     assert_eq!(board.undo_delete(Some(a.id)), None);
     assert_eq!(board.undo_delete(None).map(|n| n.id), Some(b.id));
 }
+
+#[test]
+fn hidden_headings_keep_their_text_and_older_files_show_them() {
+    let old: Content = serde_json::from_str(r#"{"title":"Today"}"#).unwrap();
+    assert!(!old.hide_title && !old.hide_subheading);
+
+    let mut board = Board::default();
+    let id = board.add(None).id;
+    let hidden = Content {
+        title: "Today".into(),
+        hide_title: true,
+        ..Content::default()
+    };
+    board.set_content(id, hidden);
+    let saved = serde_json::to_string(&board).unwrap();
+    let board: Board = serde_json::from_str(&saved).unwrap();
+    let content = &board.note(id).unwrap().content;
+    assert!(content.hide_title && content.title == "Today");
+}
+
+#[test]
+fn a_new_note_hides_the_same_headings_but_copies_no_text() {
+    let mut board = Board::default();
+    let id = board.add(None).id;
+    let hidden = Content {
+        title: "Today".into(),
+        hide_title: true,
+        ..Content::default()
+    };
+    board.set_content(id, hidden);
+    let new = board.add(Some(id)).content;
+    assert!(new.hide_title && !new.hide_subheading && new.title.is_empty());
+}

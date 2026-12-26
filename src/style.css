@@ -168,6 +168,14 @@ textarea::placeholder {
   color: var(--soft);
 }
 
+textarea[hidden] {
+  display: none;
+}
+
+.title:has(+ [hidden]) {
+  margin-bottom: 8px;
+}
+
 .items {
   list-style: none;
   padding: 0;
@@ -266,12 +274,12 @@ textarea::placeholder {
   color: var(--ink);
 }
 
-/* A note with a title that is not in use shows only what was written on it. */
-.away:not(:hover):has(.title:not(:placeholder-shown)) .adders {
+/* Once it has a title, or needs none, a note that is not in use shows only what was written on it. */
+.away:not(:hover):has(.title:is([hidden], :not(:placeholder-shown))) .adders {
   opacity: 0;
 }
 
-.away:not(:hover):has(.title:not(:placeholder-shown)) textarea::placeholder {
+.away:not(:hover):has(.title:is([hidden], :not(:placeholder-shown))) textarea::placeholder {
   color: transparent;
 }
 
@@ -394,6 +402,18 @@ textarea::placeholder {
 .field input {
   min-width: 0;
   accent-color: var(--ink);
+}
+
+.headings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.headings label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .deleted > :not(.undo) {

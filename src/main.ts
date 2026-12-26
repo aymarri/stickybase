@@ -41,7 +41,7 @@ if (view) {
     editor.flush();
   });
   window.addEventListener("pagehide", () => editor.flush());
-  if (!view.blocked && editor.isBlank()) editor.focusTitle();
+  if (!view.blocked && editor.isBlank()) editor.focusFirst();
   await here.listen<boolean>("saved", (e) => editor.showSaved(e.payload));
   await here.listen("restored", () => editor.restored());
 }

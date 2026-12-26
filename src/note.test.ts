@@ -8,6 +8,8 @@ import { NoteEditor, type Actions } from "./note";
 const content = (part: Partial<Content> = {}): Content => ({
   title: "Today",
   subheading: "Saturday errands",
+  hideTitle: false,
+  hideSubheading: false,
   items: [
     { kind: "tick", text: "Buy milk", done: true },
     { kind: "tick", text: "Call the bank", done: false },
@@ -140,6 +142,54 @@ describe("position and size", () => {
     expect(actions.drag).not.toHaveBeenCalled();
     expect(actions.resize).not.toHaveBeenCalled();
     expect(editor.read().locked).toBe(true);
+  });
+});
+
+describe("hiding the headings", () => {
+  const box = (name: string) => root.querySelector<HTMLTextAreaElement>(`.${name}`)!;
+  const toggle = (name: string) => {
+    const label = [...root.querySelectorAll(".headings label")].find((l) => l.textContent === name)!;
+    label.querySelector("input")!.click();
+  };
+  const visible = () =>
+    [...root.querySelectorAll<HTMLTextAreaElement>(".body textarea:not([hidden])")].map((t) => t.value);
+
+  it("puts the first item at the very top, and below them again when shown", () => {
+    open();
+    button("Colour and font").click();
+    toggle("Title");
+    toggle("Subheading");
+    expect(visible()[0]).toBe("Buy milk");
+    // Moving another item up makes that one the top line.
+    press(boxes()[1]!, "ArrowUp", { altKey: true });
+    expect(visible()[0]).toBe("Call the bank");
+    toggle("Title");
+    toggle("Subheading");
+    expect(visible().slice(0, 3)).toEqual(["Today", "Saturday errands", "Call the bank"]);
+  });
+
+  it("saves the choice and keeps the hidden text", () => {
+    open();
+    button("Colour and font").click();
+    toggle("Title");
+    vi.runAllTimers();
+    expect(saved()).toMatchObject({ title: "Today", hideTitle: true, hideSubheading: false });
+  });
+
+  it("opens hidden, with the switches matching", () => {
+    open({ hideSubheading: true });
+    expect([box("title").hidden, box("subheading").hidden]).toEqual([false, true]);
+    button("Colour and font").click();
+    const ticks = [...root.querySelectorAll<HTMLInputElement>(".headings input")].map((t) => t.checked);
+    expect(ticks).toEqual([true, false]);
+  });
+
+  it("typing skips what is hidden", () => {
+    open({ hideSubheading: true });
+    press(box("title"), "Enter");
+    expect(document.activeElement).toBe(boxes()[0]);
+    open({ hideTitle: true, hideSubheading: true }).focusFirst();
+    expect(document.activeElement).toBe(boxes()[0]);
   });
 });
 

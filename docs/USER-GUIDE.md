@@ -30,11 +30,15 @@ Drag the strip along the top to move a note, and any edge or corner to resize it
 
 ## Colour, font and size
 
-<img src="images/style.png" alt="The colour, font and size choices at the bottom of a note" width="290">
+<img src="images/style.png" alt="The colour, font, size and heading choices at the bottom of a note" width="290">
 
 Click the palette. The last square, with the rainbow edge, lets you pick any colour. The text switches between dark and light so that you can read it. The font list has four fonts that come with Stickybase and every font on your computer. If you move your notes to a computer without that font, a similar one is used.
 
-Each note has its own look. A new note made from the plus button starts with the look of the note you clicked it on.
+Each note has its own look. A new note made from the plus button starts with the look of the note you clicked it on, including hidden headings.
+
+### Hiding the title and subheading
+
+At the bottom of the same panel, untick **Title**, **Subheading** or both. Your items move up, so with both hidden the first item is at the very top of the note, and you can drag any item there. Tick them again and they return above your items. What you typed in them is kept while they are hidden.
 
 ## The Stickybase icon
 

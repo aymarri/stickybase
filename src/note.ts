@@ -55,6 +55,8 @@ export class NoteEditor {
 
     this.title = this.heading("title", "Title", content.title);
     this.subheading = this.heading("subheading", "Subheading", content.subheading);
+    this.title.hidden = content.hideTitle;
+    this.subheading.hidden = content.hideSubheading;
     this.items = new ItemList(content.items, () => this.changed());
     const button = (name: string, picture: Parameters<typeof icon>[0], click: () => void) =>
       el("button", { type: "button", title: name, "aria-label": name, click }, icon(picture));
@@ -115,6 +117,8 @@ export class NoteEditor {
     return {
       title: this.title.value,
       subheading: this.subheading.value,
+      hideTitle: Boolean(this.title.hidden),
+      hideSubheading: Boolean(this.subheading.hidden),
       items: this.items.read(),
       style: this.style,
       locked: this.locked,
@@ -126,8 +130,13 @@ export class NoteEditor {
     this.items.fitAll();
   }
 
-  focusTitle(): void {
-    this.title.focus();
+  /** The title, or whatever comes first when it is hidden. */
+  focusFirst(): void {
+    this.textBoxes()[0]?.focus();
+  }
+
+  private textBoxes(): HTMLTextAreaElement[] {
+    return [...this.root.querySelectorAll<HTMLTextAreaElement>(".body textarea:not([hidden])")];
   }
 
   isBlank(): boolean {
@@ -202,12 +211,27 @@ export class NoteEditor {
       keydown: (e: KeyboardEvent) => {
         if (e.key !== "Enter" || e.isComposing) return;
         e.preventDefault();
-        const boxes = [...this.root.querySelectorAll<HTMLTextAreaElement>(".body textarea")];
+        const boxes = this.textBoxes();
         boxes[boxes.indexOf(box) + 1]?.focus();
       },
     });
     box.value = value;
     return box;
+  }
+
+  /** The items are below the headings, so hiding both puts the first item at the very top. */
+  private headingSwitch(name: string, box: HTMLTextAreaElement): HTMLElement {
+    const tick = el("input", {
+      type: "checkbox",
+      change: () => {
+        box.hidden = !tick.checked;
+        // Its height could not be measured while it was hidden.
+        this.fitAll();
+        this.changed();
+      },
+    });
+    tick.checked = !box.hidden;
+    return el("label", {}, tick, name);
   }
 
   private changed(): void {
@@ -256,6 +280,7 @@ export class NoteEditor {
       },
       () => this.actions.fonts(),
       () => this.togglePanel(),
+      [this.headingSwitch("Title", this.title), this.headingSwitch("Subheading", this.subheading)],
     );
     this.root.append(this.panel);
     this.panel.querySelector<HTMLElement>(".swatch")?.focus();

@@ -7,7 +7,7 @@ const base = "http://localhost:4173";
 
 const item = (text, done = false, kind = "tick") => ({ kind, text, done });
 const note = (title, subheading, items, background, font, fontSize = 15) => ({
-  title, subheading, items, style: { background, font, fontSize }, locked: false,
+  title, subheading, items, style: { background, font, fontSize }, locked: false, hideTitle: false, hideSubheading: false,
 });
 const notes = {
   today: note("Today", "Saturday errands",
@@ -78,12 +78,12 @@ const notes = {
   await scene.waitForTimeout(200);
   await scene.screenshot({ path: path.join(out, "notes.png") });
 
-  const style = await open("/index.html", { width: 290, height: 360 }, notes.today);
+  const style = await open("/index.html", { width: 290, height: 380 }, notes.today);
   await style.click('[aria-label="Colour and font"]');
   await style.waitForTimeout(200);
   await style.screenshot({ path: path.join(out, "style.png") });
 
-  const hover = await open("/index.html", { width: 290, height: 360 }, notes.today);
+  const hover = await open("/index.html", { width: 290, height: 380 }, notes.today);
   await hover.hover(".item:nth-child(2)");
   await hover.screenshot({ path: path.join(out, "note.png") });
 

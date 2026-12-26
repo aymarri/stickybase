@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 26 December 2026. Status: steps 1 to 3 are written and waiting for a test on the project owner's PC. The macOS code is written but untested.
+Date: 26 December 2026. Status: version 0.1.0 is ready for release on Windows 11. Windows 10 and macOS are beta because nobody has tried them on a real computer yet.
 
 ## Purpose
 
@@ -15,12 +15,14 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Area | Behaviour |
 |---|---|
 | Notes | Any number. Each has its own position, size and style. |
-| Content | Title, subheading, plain text lines and tickbox items. Items can be added, edited, ticked, deleted and dragged into a new order. |
+| Content | Title, subheading, plain text lines and tickbox items. Items can be added, edited, ticked, deleted and dragged into a new order. The title and subheading can each be hidden, which keeps their text and moves the items up. |
 | Moving and resizing | Drag the top of the note to move it, or an edge or corner to resize it. A lock prevents accidental changes to position and size. Ticking still works when locked. |
 | Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
 | Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size. |
 | Startup | Starts at login. This can be turned off. |
-| Tray or menu bar icon | New note, show or hide notes, start at login, quit. |
+| Tray or menu bar icon | New note, show or hide notes, bring back a deleted note, start at login, help, about, quit. |
+| Help and About | An ordinary window with common questions, keyboard shortcuts, the version and the licences. |
+| Keyboard | Everything can be done without a mouse, including moving and resizing. |
 | Taskbar or Dock | No entry. |
 | Deleting | A deleted note can be undone for a short time. |
 | Saving | Automatic, on the computer only. |
@@ -55,13 +57,14 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 
 | Part | Job |
 |---|---|
-| `src/` | The note interface |
+| `src/` | The note interface, and the Help and About window |
 | `src-tauri/src/notes` | Note data and the rules for changing it |
 | `src-tauri/src/storage` | Loading, saving and backups |
 | `src-tauri/src/desktop/windows` | Keeping notes on the Windows desktop |
 | `src-tauri/src/desktop/macos` | Keeping notes on the macOS desktop |
 | `src-tauri/src/placement` | Finding a visible position for a note |
 | `src-tauri/src/windows` | Opening, showing and hiding note windows |
+| `src-tauri/src/info` | Opening Help and About, and the few web pages and files they link to |
 | `src-tauri/src/tray` | Tray and menu bar icon |
 | `src-tauri/src/startup` | Starting at login |
 | `scripts/desktop-check.ps1` | The desktop checks that run on GitHub's Windows machines |
@@ -100,7 +103,7 @@ If a saved position is no longer on any screen, for example after unplugging a m
 
 ## Privacy and security
 
-The app makes no network requests. Note text is always shown as text and never run as code. The interface can only call the few functions it needs.
+The app makes no network requests. Help and About can open five fixed web addresses, in the browser and only when a button is clicked. Note text is always shown as text and never run as code. The interface can only call the few functions it needs.
 
 ## Build steps
 
