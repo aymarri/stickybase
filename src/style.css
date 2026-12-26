@@ -133,7 +133,8 @@ textarea:focus-visible {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 10px 12px 14px;
+  /* The space on the left holds the handles for dragging. */
+  padding: 10px 12px 14px 22px;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
@@ -168,11 +169,43 @@ textarea::placeholder {
   color: var(--soft);
 }
 
-textarea[hidden] {
-  display: none;
+[hidden] {
+  display: none !important;
 }
 
-.title:has(+ [hidden]) {
+.heading {
+  position: relative;
+}
+
+/* On top of the end of the line, so that the text keeps the whole width. */
+.heading .hide {
+  position: absolute;
+  top: 0;
+  right: -6px;
+  width: 24px;
+  height: 100%;
+  max-height: 26px;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  color: var(--soft);
+  opacity: 0;
+}
+
+.for-subheading .hide {
+  max-height: calc(100% - 8px);
+}
+
+#note:hover .heading:is(:hover, :focus-within) .hide,
+.heading .hide:focus-visible {
+  opacity: 1;
+}
+
+.heading .hide:hover {
+  color: var(--ink);
+}
+
+.for-title:has(+ [hidden]) {
   margin-bottom: 8px;
 }
 
@@ -186,12 +219,22 @@ textarea[hidden] {
   align-items: flex-start;
   gap: 8px;
   position: relative;
-  margin: 0 -12px;
-  padding: 3px 12px;
+  margin: 0 -12px 0 -22px;
+  padding: 3px 12px 3px 22px;
 }
 
+/* The item moves as it is dragged, so its outline is where it will land. */
 .item.dragging {
+  z-index: 1;
   background: var(--press);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  border-radius: 5px;
+}
+
+.sorting,
+.sorting * {
+  cursor: grabbing !important;
 }
 
 .item input {
@@ -238,10 +281,22 @@ textarea[hidden] {
 
 .item .grip {
   position: absolute;
-  left: -1px;
-  width: 13px;
+  left: 1px;
+  width: 20px;
   cursor: grab;
   touch-action: none;
+}
+
+.item .grip svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.6;
+}
+
+/* Faint on every item while the note is in use, so that people can see that items move. */
+#note:hover .grip,
+#note:not(.away):focus-within .grip {
+  opacity: 0.45;
 }
 
 .item .remove {
@@ -249,14 +304,16 @@ textarea[hidden] {
   margin-right: -6px;
 }
 
-.item:hover :is(.grip, .remove),
+#note .item:hover :is(.grip, .remove),
 .item :is(.grip, .remove):focus-visible,
 .item.dragging .grip {
-  opacity: 1;
+  opacity: 1 !important;
+  color: var(--ink);
 }
 
 .adders {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin: 4px 0 0 -4px;
 }

@@ -20,12 +20,20 @@ export interface Actions {
   help(): void;
 }
 
+/** A line above the items that can be hidden. Its text is kept while it is hidden. */
+interface Heading {
+  box: HTMLTextAreaElement;
+  row: HTMLElement;
+  /** Shown only while the heading is hidden. */
+  show: HTMLButtonElement;
+}
+
 const SAVE_DELAY = 250;
 const UNDO_SECONDS = 10;
 
 export class NoteEditor {
-  private readonly title: HTMLTextAreaElement;
-  private readonly subheading: HTMLTextAreaElement;
+  private readonly title: Heading;
+  private readonly subheading: Heading;
   private readonly items: ItemList;
   private readonly lock: HTMLButtonElement;
   private readonly styleButton: HTMLButtonElement;
@@ -47,20 +55,20 @@ export class NoteEditor {
     if (view.blocked) {
       root.replaceChildren(this.bar(), el("p", { class: "blocked", role: "alert" }, view.notice ?? ""));
       this.lock = this.styleButton = el("button");
-      this.title = this.subheading = el("textarea");
+      this.title = this.subheading = this.heading("", "");
       this.items = new ItemList([], () => {});
       this.applyStyle();
       return;
     }
 
-    this.title = this.heading("title", "Title", content.title);
-    this.subheading = this.heading("subheading", "Subheading", content.subheading);
-    this.title.hidden = content.hideTitle;
-    this.subheading.hidden = content.hideSubheading;
+    this.title = this.heading("Title", content.title);
+    this.subheading = this.heading("Subheading", content.subheading);
+    this.setHidden(this.title, content.hideTitle);
+    this.setHidden(this.subheading, content.hideSubheading);
     this.items = new ItemList(content.items, () => this.changed());
     const button = (name: string, picture: Parameters<typeof icon>[0], click: () => void) =>
       el("button", { type: "button", title: name, "aria-label": name, click }, icon(picture));
-    this.styleButton = button("Colour and font", "style", () => this.togglePanel());
+    this.styleButton = button("Look and layout", "style", () => this.togglePanel());
     this.styleButton.setAttribute("aria-expanded", "false");
     this.lock = button("", "unlocked", () => {
       this.locked = !this.locked;
@@ -78,14 +86,16 @@ export class NoteEditor {
       el(
         "div",
         { class: "body" },
-        this.title,
-        this.subheading,
+        this.title.row,
+        this.subheading.row,
         this.items.root,
         el(
           "div",
           { class: "adders" },
           el("button", { type: "button", click: () => this.items.add("tick") }, icon("plus"), "Item"),
           el("button", { type: "button", click: () => this.items.add("text") }, icon("plus"), "Text"),
+          this.title.show,
+          this.subheading.show,
         ),
       ),
       this.status,
@@ -115,10 +125,10 @@ export class NoteEditor {
 
   read(): Content {
     return {
-      title: this.title.value,
-      subheading: this.subheading.value,
-      hideTitle: Boolean(this.title.hidden),
-      hideSubheading: Boolean(this.subheading.hidden),
+      title: this.title.box.value,
+      subheading: this.subheading.box.value,
+      hideTitle: Boolean(this.title.box.hidden),
+      hideSubheading: Boolean(this.subheading.box.hidden),
       items: this.items.read(),
       style: this.style,
       locked: this.locked,
@@ -126,7 +136,7 @@ export class NoteEditor {
   }
 
   fitAll(): void {
-    [this.title, this.subheading].forEach(fit);
+    [this.title.box, this.subheading.box].forEach(fit);
     this.items.fitAll();
   }
 
@@ -195,7 +205,8 @@ export class NoteEditor {
     else this.actions.nudge(x, y, 0, 0);
   }
 
-  private heading(name: string, label: string, value: string): HTMLTextAreaElement {
+  private heading(label: string, value: string): Heading {
+    const name = label.toLowerCase();
     const box = el("textarea", {
       class: name,
       rows: "1",
@@ -216,21 +227,59 @@ export class NoteEditor {
       },
     });
     box.value = value;
-    return box;
+    const hide = el(
+      "button",
+      {
+        type: "button",
+        class: "hide",
+        title: `Hide ${name}. Your text is kept.`,
+        "aria-label": `Hide ${name}`,
+        click: () => {
+          const boxes = this.textBoxes();
+          const next = boxes[boxes.indexOf(box) + 1];
+          this.toggleHeading(heading, true);
+          next?.focus();
+        },
+      },
+      icon("hide"),
+    );
+    const show = el(
+      "button",
+      {
+        type: "button",
+        title: `Show the ${name} again`,
+        "aria-label": `Show ${name}`,
+        click: () => {
+          this.toggleHeading(heading, false);
+          box.focus();
+        },
+      },
+      icon("plus"),
+      label,
+    );
+    const heading: Heading = { box, show, row: el("div", { class: `heading for-${name}` }, box, hide) };
+    return heading;
+  }
+
+  private setHidden({ box, row, show }: Heading, hidden: boolean): void {
+    box.hidden = row.hidden = hidden;
+    show.hidden = !hidden;
   }
 
   /** The items are below the headings, so hiding both puts the first item at the very top. */
-  private headingSwitch(name: string, box: HTMLTextAreaElement): HTMLElement {
-    const tick = el("input", {
-      type: "checkbox",
-      change: () => {
-        box.hidden = !tick.checked;
-        // Its height could not be measured while it was hidden.
-        this.fitAll();
-        this.changed();
-      },
+  private toggleHeading(heading: Heading, hidden: boolean): void {
+    this.setHidden(heading, hidden);
+    this.panel?.querySelectorAll<HTMLInputElement>(".headings input").forEach((tick, i) => {
+      tick.checked = ![this.title, this.subheading][i]!.box.hidden;
     });
-    tick.checked = !box.hidden;
+    // Its height could not be measured while it was hidden.
+    this.fitAll();
+    this.changed();
+  }
+
+  private headingSwitch(name: string, heading: Heading): HTMLElement {
+    const tick = el("input", { type: "checkbox", change: () => this.toggleHeading(heading, !tick.checked) });
+    tick.checked = !heading.box.hidden;
     return el("label", {}, tick, name);
   }
 
@@ -283,7 +332,7 @@ export class NoteEditor {
       [this.headingSwitch("Title", this.title), this.headingSwitch("Subheading", this.subheading)],
     );
     this.root.append(this.panel);
-    this.panel.querySelector<HTMLElement>(".swatch")?.focus();
+    this.panel.querySelector<HTMLElement>(".headings input")?.focus();
   }
 
   private async delete(): Promise<void> {

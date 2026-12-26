@@ -1,7 +1,7 @@
 import { el, icon } from "./dom";
 import { BUNDLED_FONTS, COLOURS, type Style } from "./model";
 
-/** Colour, font, text size and which headings to show. */
+/** Which headings to show, colour, font and text size. */
 export function stylePanel(
   style: Style,
   changed: (style: Style) => void,
@@ -70,24 +70,25 @@ export function stylePanel(
     "section",
     {
       class: "panel",
-      "aria-label": "Note style",
+      "aria-label": "Look and layout",
       keydown: (e: KeyboardEvent) => {
         if (e.key === "Escape") close();
       },
     },
     el(
       "button",
-      { type: "button", class: "done", title: "Close", "aria-label": "Close style", click: close },
+      { type: "button", class: "done", title: "Close", "aria-label": "Close look and layout", click: close },
       icon("close"),
     ),
-    el("div", { class: "swatches" }, ...swatches, custom),
-    el("label", { class: "field" }, el("span", {}, "Font"), font),
-    el("label", { class: "field" }, el("span", {}, "Size"), size),
+    // First, so that it is in view on a short note too.
     el(
       "div",
       { class: "field", role: "group", "aria-label": "Show" },
       el("span", {}, "Show"),
       el("div", { class: "headings" }, ...headings),
     ),
+    el("div", { class: "swatches" }, ...swatches, custom),
+    el("label", { class: "field" }, el("span", {}, "Font"), font),
+    el("label", { class: "field" }, el("span", {}, "Size"), size),
   );
 }

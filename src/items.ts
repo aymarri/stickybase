@@ -146,11 +146,15 @@ export class ItemList {
     const grip = e.currentTarget as HTMLElement;
     grip.setPointerCapture(e.pointerId);
     row.classList.add("dragging");
+    this.root.classList.add("sorting");
     let moved = false;
     const move = (e: PointerEvent) => {
+      // Above the page, for example over the bar, always means the very top of the list,
+      // even when the list is scrolled down.
+      const above = e.clientY < this.root.parentElement!.getBoundingClientRect().top;
       const before = [...this.root.children].find((other) => {
         const box = other.getBoundingClientRect();
-        return other !== row && e.clientY < box.top + box.height / 2;
+        return other !== row && (above || e.clientY < box.top + box.height / 2);
       });
       if (before === undefined ? this.root.lastElementChild === row : row.nextElementSibling === before) return;
       // Moving the row in the page would end the pointer capture, so its neighbours move instead.
@@ -166,6 +170,7 @@ export class ItemList {
     };
     const stop = () => {
       row.classList.remove("dragging");
+      this.root.classList.remove("sorting");
       grip.removeEventListener("pointermove", move);
       grip.removeEventListener("lostpointercapture", stop);
       if (moved) this.changed();

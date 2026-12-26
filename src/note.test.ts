@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COLOURS, type Content, type NoteView } from "./model";
 import { isBrowserKey } from "./browser-keys";
 import { contrast, inkFor } from "./colour";
@@ -154,9 +154,62 @@ describe("hiding the headings", () => {
   const visible = () =>
     [...root.querySelectorAll<HTMLTextAreaElement>(".body textarea:not([hidden])")].map((t) => t.value);
 
+  it("each heading has its own button that hides it and keeps its text", () => {
+    open();
+    button("Hide title").click();
+    expect(visible()[0]).toBe("Saturday errands");
+    button("Hide subheading").click();
+    expect(visible()[0]).toBe("Buy milk");
+    vi.runAllTimers();
+    expect(saved()).toMatchObject({
+      title: "Today", hideTitle: true, subheading: "Saturday errands", hideSubheading: true,
+    });
+  });
+
+  it("offers to show only what is hidden, next to the buttons that add items", () => {
+    open({ hideTitle: true });
+    expect([button("Show title").hidden, button("Show subheading").hidden]).toEqual([false, true]);
+    button("Show title").click();
+    expect(button("Show title").hidden).toBe(true);
+    expect(document.activeElement).toBe(box("title"));
+    expect(visible().slice(0, 3)).toEqual(["Today", "Saturday errands", "Buy milk"]);
+  });
+
+  it("the keyboard goes to the next line when its own line is hidden", () => {
+    open();
+    button("Hide title").click();
+    expect(document.activeElement).toBe(box("subheading"));
+    button("Hide subheading").click();
+    expect(document.activeElement).toBe(boxes()[0]);
+  });
+
+  it("works when the note is locked", () => {
+    const editor = open({ locked: true });
+    button("Hide title").click();
+    expect(editor.read()).toMatchObject({ hideTitle: true, locked: true });
+    button("Show title").click();
+    expect(editor.read().hideTitle).toBe(false);
+  });
+
+  it("the ticks in the panel follow the buttons", () => {
+    open();
+    button("Look and layout").click();
+    button("Hide title").click();
+    const ticks = () => [...root.querySelectorAll<HTMLInputElement>(".headings input")].map((t) => t.checked);
+    expect(ticks()).toEqual([false, true]);
+    button("Show title").click();
+    expect(ticks()).toEqual([true, true]);
+  });
+
+  it("the panel starts with the headings, so that they are in view on a short note", () => {
+    open();
+    button("Look and layout").click();
+    expect(root.querySelector(".panel .field, .panel .swatches")!.querySelector(".headings")).not.toBeNull();
+  });
+
   it("puts the first item at the very top, and below them again when shown", () => {
     open();
-    button("Colour and font").click();
+    button("Look and layout").click();
     toggle("Title");
     toggle("Subheading");
     expect(visible()[0]).toBe("Buy milk");
@@ -170,7 +223,7 @@ describe("hiding the headings", () => {
 
   it("saves the choice and keeps the hidden text", () => {
     open();
-    button("Colour and font").click();
+    button("Look and layout").click();
     toggle("Title");
     vi.runAllTimers();
     expect(saved()).toMatchObject({ title: "Today", hideTitle: true, hideSubheading: false });
@@ -179,7 +232,7 @@ describe("hiding the headings", () => {
   it("opens hidden, with the switches matching", () => {
     open({ hideSubheading: true });
     expect([box("title").hidden, box("subheading").hidden]).toEqual([false, true]);
-    button("Colour and font").click();
+    button("Look and layout").click();
     const ticks = [...root.querySelectorAll<HTMLInputElement>(".headings input")].map((t) => t.checked);
     expect(ticks).toEqual([true, false]);
   });
@@ -190,6 +243,79 @@ describe("hiding the headings", () => {
     expect(document.activeElement).toBe(boxes()[0]);
     open({ hideTitle: true, hideSubheading: true }).focusFirst();
     expect(document.activeElement).toBe(boxes()[0]);
+  });
+});
+
+describe("dragging items", () => {
+  const HEIGHT = 20;
+  /** jsdom has no layout. The bar is at 0 to 28, then any headings, then the items. */
+  function layOut(scrolled = 0): void {
+    const headings = () => root.querySelectorAll(".heading:not([hidden])").length * HEIGHT;
+    const at = (top: number, height: number) => ({ top, height, bottom: top + height }) as DOMRect;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this.classList.contains("body")) return at(28, 300);
+      const index = [...(this.parentElement?.children ?? [])].indexOf(this);
+      return this.classList.contains("item") ? at(28 + headings() - scrolled + index * HEIGHT, HEIGHT) : at(0, 0);
+    });
+  }
+  const pointer = (type: string, on: Element, clientY = 0) =>
+    on.dispatchEvent(Object.assign(new MouseEvent(type, { button: 0, clientY, bubbles: true, cancelable: true }), { pointerId: 1 }));
+  function drag(row: number, ...stops: number[]): void {
+    const grip = root.querySelectorAll(".grip")[row]!;
+    pointer("pointerdown", grip);
+    for (const y of stops) pointer("pointermove", grip, y);
+    pointer("lostpointercapture", grip);
+  }
+  const order = (editor: NoteEditor) => editor.read().items.map((i) => i.text);
+
+  beforeEach(() => {
+    Element.prototype.setPointerCapture = vi.fn();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("with both headings hidden, the last item can go to the very top and is saved there", () => {
+    const editor = open({ hideTitle: true, hideSubheading: true });
+    layOut();
+    drag(2, 40, 30);
+    expect(order(editor)).toEqual(["Ask about fees", "Buy milk", "Call the bank"]);
+    vi.runAllTimers();
+    expect(saved().items[0]!.text).toBe("Ask about fees");
+  });
+
+  it("a drag that ends over the bar, or above the note, lands at the very top", () => {
+    for (const y of [10, -50]) {
+      const editor = open({ hideTitle: true, hideSubheading: true });
+      layOut();
+      drag(2, y);
+      expect(order(editor)[0], String(y)).toBe("Ask about fees");
+    }
+  });
+
+  it("also when the list is scrolled down", () => {
+    const items = Array.from({ length: 30 }, (_, i) => ({ kind: "tick" as const, text: String(i), done: false }));
+    const editor = open({ hideTitle: true, hideSubheading: true, items });
+    layOut(300);
+    drag(20, 10);
+    expect(order(editor).slice(0, 3)).toEqual(["20", "0", "1"]);
+  });
+
+  it("stops below the headings that are showing", () => {
+    const editor = open({ hideTitle: true });
+    layOut();
+    drag(2, 10);
+    expect(order(editor)[0]).toBe("Ask about fees");
+    const lines = [...root.querySelectorAll<HTMLTextAreaElement>(".body textarea:not([hidden])")].map((t) => t.value);
+    expect(lines.slice(0, 2)).toEqual(["Saturday errands", "Ask about fees"]);
+  });
+
+  it("marks the item while it is being dragged", () => {
+    open();
+    layOut();
+    const grip = root.querySelector(".grip")!;
+    pointer("pointerdown", grip);
+    expect(root.querySelector(".item")!.classList.contains("dragging")).toBe(true);
+    pointer("lostpointercapture", grip);
+    expect(root.querySelector(".dragging, .sorting")).toBeNull();
   });
 });
 
@@ -240,7 +366,7 @@ describe("keyboard", () => {
 describe("style", () => {
   it("changes colour, font and size", async () => {
     const editor = open();
-    button("Colour and font").click();
+    button("Look and layout").click();
     button("Slate").click();
     await vi.waitFor(() => expect(root.querySelector("option[value=Arial]")).not.toBeNull());
     const font = root.querySelector("select")!;
@@ -254,7 +380,7 @@ describe("style", () => {
 
   it("keeps a font that is not installed on this computer", async () => {
     const editor = open({ style: { background: "#ffe27a", font: "Gone Sans", fontSize: 15 } });
-    button("Colour and font").click();
+    button("Look and layout").click();
     await vi.waitFor(() => expect(root.querySelector("option[value=Arial]")).not.toBeNull());
     expect(root.querySelector("select")!.value).toBe("Gone Sans");
     expect(editor.read().style.font).toBe("Gone Sans");
