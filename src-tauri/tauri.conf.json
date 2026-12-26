@@ -17,7 +17,7 @@
   "plugins": {
     "updater": {
       "endpoints": ["https://github.com/aymarri/stickybase/releases/latest/download/latest.json"],
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlDMzgyNEZCQzkwNjc1RUQKUldUdGRRYkoreVE0blBWbDJzbTlVS2ZjV21nZENTVkhiSlpyb3JnR3J5Zmx6cVRQd0hTcncyZmMK",
       "requireSignedVersion": true
     }
   },
