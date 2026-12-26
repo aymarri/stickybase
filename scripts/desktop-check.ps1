@@ -176,7 +176,7 @@ Check "behind apps after Explorer restarts" ([W]::At($mid[0], $mid[1]) -eq $app)
 Check "visible after Explorer restarts and Win+D" (Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6) ([W]::Cls([W]::At($mid[0], $mid[1])))
 Shot "after Explorer restart"
 
-function Drag($x, $y, $dx, $dy) {
+function Drag([int]$x, [int]$y, [int]$dx, [int]$dy) {
   [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
   [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 300
   1..10 | ForEach-Object { [void][W]::SetCursorPos($x + $dx * $_ / 10, $y + $dy * $_ / 10); Start-Sleep -Milliseconds 30 }
@@ -184,7 +184,7 @@ function Drag($x, $y, $dx, $dy) {
 }
 function Edges($h) { $c = [W]::Client($h); "$($c.L) $($c.T) $($c.R) $($c.B)" }
 # The buttons are at the right of the bar: new, style, lock, delete.
-function Press-Button($h, $fromRight) { $c = [W]::Client($h); Click ($c.R - [int]($fromRight * $s)) ($c.T + [int](14 * $s)) }
+function Press-Button([IntPtr]$h, [int]$fromRight) { $c = [W]::Client($h); Click ($c.R - [int]($fromRight * $s)) ($c.T + [int](14 * $s)) }
 
 Drag ($r.L + [int](30 * $s)) ($r.T + [int](14 * $s)) -200 100
 $m = [W]::Client($note)
