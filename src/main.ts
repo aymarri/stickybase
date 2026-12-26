@@ -25,7 +25,14 @@ if (view) {
     width = root.clientWidth;
     editor.fitAll();
   }).observe(root);
-  window.addEventListener("blur", () => editor.flush());
+  // A note that is not in use hides its buttons, even if the cursor is still in it.
+  const away = (is: boolean) => root.classList.toggle("away", is);
+  away(!document.hasFocus());
+  window.addEventListener("focus", () => away(false));
+  window.addEventListener("blur", () => {
+    away(true);
+    editor.flush();
+  });
   window.addEventListener("pagehide", () => editor.flush());
   if (!view.blocked && editor.isBlank()) editor.focusTitle();
   await here.listen<boolean>("saved", (e) => editor.showSaved(e.payload));

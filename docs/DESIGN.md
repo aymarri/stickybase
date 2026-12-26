@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 26 December 2026. Status: awaiting approval. App code starts after this plan is approved.
+Date: 26 December 2026. Status: steps 1 to 3 are written and waiting for a test on the project owner's PC. The macOS code is written but untested.
 
 ## Purpose
 
@@ -60,7 +60,10 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 | `src-tauri/src/storage` | Loading, saving and backups |
 | `src-tauri/src/desktop/windows` | Keeping notes on the Windows desktop |
 | `src-tauri/src/desktop/macos` | Keeping notes on the macOS desktop |
-| `src-tauri/src/tray` | Tray and menu bar icon |
+| `src-tauri/src/placement` | Finding a visible position for a note |
+| `src-tauri/src/windows` | Opening, showing and hiding note windows |
+| `src-tauri/src/tray` | Tray and menu bar icon, start at login |
+| `scripts/desktop-check.ps1` | The desktop checks that run on GitHub's Windows machines |
 
 The rest of the app asks `desktop` to place a note and does not know how each system does it. Each note is its own window. Only one copy of the app can run at a time.
 
@@ -70,12 +73,19 @@ Notes sit above the desktop icons, so tickboxes can be clicked, and below every 
 
 ### Windows
 
-Sending a window to the bottom is not enough. On recent Windows 11 versions, Show Desktop (Win+D) can raise the desktop [above ordinary windows](https://github.com/OyangDer/still-today/pull/1), which hides the note. Two methods are known:
+Sending a window to the bottom is not enough. On recent Windows 11 versions, Show Desktop (Win+D) raises the desktop [above ordinary windows](https://github.com/OyangDer/still-today/pull/1), which hides the note.
 
-1. **Lift during Show Desktop.** Keep the note at the bottom, detect when the desktop is raised, lift the note while it is, then send it back.
-2. **Attach to the desktop.** Make the note a child of the window that holds the desktop icons. [desktop-todo-widget](https://github.com/alanfloyd-dev/desktop-todo-widget/blob/HEAD/docs/desktop-mode.md) documents this method. It relies on undocumented parts of Windows, and must recover when Explorer restarts.
+Stickybase keeps every note directly above the window that holds the desktop icons, wherever that window is:
 
-Step 1 of the build tries method 1 first, because the note stays an ordinary window. Method 2 is the fallback. Windows 10 handles Show Desktop differently and needs its own test.
+- Normally the desktop is at the very bottom, so the note is below every app.
+- During Show Desktop the desktop moves up. The note moves up with it and stays just above it.
+- An app opened at that point goes above both.
+
+On Windows build 26100, the raised desktop turned out to be an ordinary window. That means the note never has to be "always on top", even briefly, so it has no way to get stuck in front of an app.
+
+The app checks the order when another window comes to the front, several times a second for a moment after that, and once a second otherwise.
+
+If this fails on a real PC, the fallback is to make the note a child of the window that holds the desktop icons. [desktop-todo-widget](https://github.com/alanfloyd-dev/desktop-todo-widget/blob/HEAD/docs/desktop-mode.md) documents that method. It relies on undocumented parts of Windows, and must recover when Explorer restarts. Windows 10 handles Show Desktop differently and needs its own test.
 
 ### macOS
 
@@ -108,6 +118,8 @@ A bare note with one tickbox, to prove the hard part. It passes on Windows 11 wh
 
 If neither method passes, the build stops and this plan is revised.
 
+The bare note was built together with steps 2 and 3, so the first test is of the full note.
+
 ### 2. Core
 
 Note data, saving, backups, multiple notes, tray icon and startup setting.
@@ -132,7 +144,7 @@ Installers built by GitHub Actions, screenshots, a user guide and a contributing
 
 Automated tests cover note data, saving, recovery from damaged files and the note interface. GitHub Actions builds and tests on Windows and macOS for every change.
 
-Automated tests cannot confirm that a note looks right on a real desktop. That needs a person:
+GitHub Actions also installs the app on Windows 11 and Windows Server 2025 machines, uses it with real clicks and key presses, and checks which window is in front after each step. Those machines have one screen and never reboot, so a person still has to try it on a real desktop:
 
 | System | Tester |
 |---|---|

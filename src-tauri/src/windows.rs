@@ -75,6 +75,8 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
         .minimizable(false)
         .resizable(!note.content.locked)
         .skip_taskbar(true)
+        // On macOS, one click ticks a box instead of only selecting the window.
+        .accept_first_mouse(true)
         .focused(false)
         .visible(false)
         .build()?;

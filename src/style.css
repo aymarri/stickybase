@@ -11,7 +11,7 @@
   --ink: #241f14;
   --font: "Nunito", system-ui, sans-serif;
   --size: 15px;
-  --soft: color-mix(in srgb, var(--ink) 62%, var(--paper));
+  --soft: color-mix(in srgb, var(--ink) 72%, var(--paper));
   --line: color-mix(in srgb, var(--ink) 22%, var(--paper));
   --press: color-mix(in srgb, var(--ink) 10%, var(--paper));
 }
@@ -108,7 +108,7 @@ textarea:focus-visible {
 }
 
 #note:hover .bar button,
-#note:focus-within .bar button {
+#note:not(.away):focus-within .bar button {
   opacity: 0.8;
 }
 
@@ -339,13 +339,20 @@ textarea::placeholder {
   box-shadow: 0 0 0 1px var(--ink);
 }
 
+/* The ring of colours marks this one as "pick your own". */
 .panel input[type="color"] {
   padding: 0;
-  background: none;
+  border: 0;
+  background: conic-gradient(#e5484d, #f5a524, #46a758, #3e8ed0, #8e4ec6, #e5484d);
+}
+
+.panel input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
 }
 
 .panel input[type="color"]::-webkit-color-swatch-wrapper {
-  padding: 2px;
+  padding: 5px;
 }
 
 .field {
