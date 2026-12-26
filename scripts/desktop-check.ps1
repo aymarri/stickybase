@@ -19,6 +19,10 @@ public static class W {
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
+  [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
+  public static RECT Client(IntPtr h) { RECT r; GetClientRect(h, out r); var p = new POINT(); ClientToScreen(h, ref p); r.L = p.X; r.T = p.Y; r.R += p.X; r.B += p.Y; return r; }
+  public static int Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return (int)p; }
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
@@ -62,6 +66,11 @@ function Shot([string]$name) {
     $image = New-Object Drawing.Bitmap $b.Width, $b.Height
     [Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
     $image.Save((Join-Path $Out ("{0:00} {1}.png" -f $script:shot, $name)))
+    # A small copy goes in the log, for when the full one cannot be downloaded.
+    $small = New-Object Drawing.Bitmap $image, 640, ([int](640 * $b.Height / $b.Width))
+    $memory = New-Object IO.MemoryStream
+    $small.Save($memory, [Drawing.Imaging.ImageFormat]::Jpeg)
+    Write-Host "SHOT $($script:shot) $([Convert]::ToBase64String($memory.ToArray()))"
   } catch { Write-Host "  no screenshot: $_" }
 }
 function Windows-Of([string]$name) { $ids = @(Get-Process $name -ErrorAction SilentlyContinue | ForEach-Object Id); if ($ids) { [W]::Of([int[]]$ids) } }
@@ -73,19 +82,37 @@ function Saved { try { Get-Content "$env:APPDATA\io.github.aymarri.stickybase\no
 $v = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
 "Windows build $($v.CurrentBuild).$($v.UBR), $env:PROCESSOR_ARCHITECTURE"
 
+# Build machines start with terminals open, and Windows 11 shows its welcome screen on
+# top of everything. Neither belongs in this test.
+$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+1..5 | ForEach-Object {
+  $over = [W]::At($screen.Width / 2, $screen.Height / 2)
+  $owner = Get-Process -Id ([W]::Pid($over)) -ErrorAction SilentlyContinue
+  if ($owner -and $owner.Name -ne "explorer") {
+    "  clearing $([W]::Cls($over)) of $($owner.Name)"
+    if ([W]::Cls($over) -eq "Windows.UI.Core.CoreWindow") { Stop-Process $owner -Force -ErrorAction SilentlyContinue }
+    else { [void][W]::ShowWindow($over, 6) }
+    Start-Sleep 1
+  }
+}
+$others = @(Get-Process | Where-Object Name -notin "explorer", "stickybase" | ForEach-Object Id)
+foreach ($h in [W]::Of([int[]]$others)) { [void][W]::ShowWindow($h, 6) }
+Start-Sleep 1
+
 Start-Process $Installer -ArgumentList "/S" -Wait
 $exe = "$env:LOCALAPPDATA\Stickybase\stickybase.exe"
 Check "installs for this user" (Test-Path $exe)
 Start-Process $exe
 Check "a note appears by itself" (Wait-For { Note } 30)
 Start-Sleep 3
-$note = Note; $r = Rect $note; $s = [W]::GetDpiForWindow($note) / 96
+$note = Note; $r = [W]::Client($note); $s = [W]::GetDpiForWindow($note) / 96
 $mid = @([int](($r.L + $r.R) / 2), [int](($r.T + $r.B) / 2))
 "  note at $($r.L),$($r.T) size $($r.R - $r.L)x$($r.B - $r.T) scale $s class $([W]::Cls($note))"
 $ex = [W]::GetWindowLong($note, -20)
 Check "no taskbar or Alt+Tab entry" ((($ex -band 0x80) -ne 0) -and (($ex -band 0x40000) -eq 0)) ("style {0:x}" -f $ex)
 Check "not always on top" (($ex -band 8) -eq 0)
 Shot "first run"
+Check "nothing covers it to begin with" ([W]::At($mid[0], $mid[1]) -eq $note) ([W]::Cls([W]::At($mid[0], $mid[1])))
 
 # An app over the right half of the note leaves the left half to click on.
 Start-Process notepad
@@ -147,7 +174,7 @@ $x = $r.L + [int](30 * $s); $y = $r.T + [int](14 * $s)
 [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 300
 1..10 | ForEach-Object { [void][W]::SetCursorPos($x - 20 * $_, $y + 10 * $_); Start-Sleep -Milliseconds 30 }
 [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep 1
-$m = Rect $note
+$m = [W]::Client($note)
 Check "can be dragged" ([math]::Abs($m.L - $r.L + 200) -le 5 -and [math]::Abs($m.T - $r.T - 100) -le 5) "now $($m.L),$($m.T)"
 
 Start-Process $exe; Start-Sleep 2
@@ -160,13 +187,13 @@ Stop-Process -Name stickybase -Force; Start-Sleep 1
 Start-Process ("$run".Trim().Trim('"'))
 Check "comes back when started again" (Wait-For { Note } 20)
 Start-Sleep 3
-$note = Note; $again = Rect $note
+$note = Note; $again = [W]::Client($note)
 Check "in the same place and size" ("$($again.L) $($again.T) $($again.R) $($again.B)" -eq "$($m.L) $($m.T) $($m.R) $($m.B)") "was $($m.L),$($m.T),$($m.R),$($m.B) now $($again.L),$($again.T),$($again.R),$($again.B)"
 Check "with the same text" ((Saved).notes[0].title -eq "Desktop check")
 Shot "started again"
 
-$memory = (Get-Process stickybase).WorkingSet64 / 1MB
-"  app process uses $([int]$memory) MB, without its web view"
+$used = (Get-Process stickybase).WorkingSet64 / 1MB
+"  app process uses $([int]$used) MB, without its web view"
 Stop-Process -Name stickybase -Force; Start-Sleep 1
 Start-Process "$env:LOCALAPPDATA\Stickybase\uninstall.exe" -ArgumentList "/S" -Wait; Start-Sleep 3
 $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Stickybase

@@ -62,7 +62,8 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 | `src-tauri/src/desktop/macos` | Keeping notes on the macOS desktop |
 | `src-tauri/src/placement` | Finding a visible position for a note |
 | `src-tauri/src/windows` | Opening, showing and hiding note windows |
-| `src-tauri/src/tray` | Tray and menu bar icon, start at login |
+| `src-tauri/src/tray` | Tray and menu bar icon |
+| `src-tauri/src/startup` | Starting at login |
 | `scripts/desktop-check.ps1` | The desktop checks that run on GitHub's Windows machines |
 
 The rest of the app asks `desktop` to place a note and does not know how each system does it. Each note is its own window. Only one copy of the app can run at a time.
