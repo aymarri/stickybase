@@ -82,19 +82,20 @@ function Saved { try { Get-Content "$env:APPDATA\io.github.aymarri.stickybase\no
 $v = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
 "Windows build $($v.CurrentBuild).$($v.UBR), $env:PROCESSOR_ARCHITECTURE"
 
-# Build machines start with terminals open, and Windows 11 shows its welcome screen on
-# top of everything. Neither belongs in this test.
+# Windows 11 build machines show the welcome screen, or the Start menu, on top of everything.
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-1..5 | ForEach-Object {
-  $over = [W]::At($screen.Width / 2, $screen.Height / 2)
-  $owner = Get-Process -Id ([W]::Pid($over)) -ErrorAction SilentlyContinue
-  if ($owner -and $owner.Name -ne "explorer") {
-    "  clearing $([W]::Cls($over)) of $($owner.Name)"
-    if ([W]::Cls($over) -eq "Windows.UI.Core.CoreWindow") { Stop-Process $owner -Force -ErrorAction SilentlyContinue }
-    else { [void][W]::ShowWindow($over, 6) }
+function Close-Welcome {
+  1..5 | ForEach-Object {
+    $over = [W]::At($screen.Width / 2, $screen.Height / 2)
+    if ([W]::Cls($over) -ne "Windows.UI.Core.CoreWindow") { return }
+    $owner = Get-Process -Id ([W]::Pid($over)) -ErrorAction SilentlyContinue
+    Write-Host "  clearing $($owner.Name)"
+    $owner | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep 1
   }
 }
+Close-Welcome
+# They also start with terminals open.
 $others = @(Get-Process | Where-Object Name -notin "explorer", "stickybase" | ForEach-Object Id)
 foreach ($h in [W]::Of([int[]]$others)) { [void][W]::ShowWindow($h, 6) }
 Start-Sleep 1
@@ -163,6 +164,7 @@ Check "behind apps after Win+D twice" ([W]::At($mid[0], $mid[1]) -eq $app) ([W]:
 Stop-Process -Name explorer -Force
 if (-not (Wait-For { Get-Process explorer -ErrorAction SilentlyContinue } 5)) { Start-Process explorer }
 Start-Sleep 6
+Close-Welcome
 Check "behind apps after Explorer restarts" ([W]::At($mid[0], $mid[1]) -eq $app) ([W]::Cls([W]::At($mid[0], $mid[1])))
 [W]::WinD()
 Check "visible after Explorer restarts and Win+D" (Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6) ([W]::Cls([W]::At($mid[0], $mid[1])))
