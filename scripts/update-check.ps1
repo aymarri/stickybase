@@ -113,7 +113,9 @@ function Update-Now([string]$label) {
   $process = @(Get-Process stickybase)[0].Id
   Check "$label, the app closes" (Wait-For { -not (Get-Process -Id $process -ErrorAction SilentlyContinue) } 60)
   Shot "installing"
-  $opened = Wait-For { (Installed) -like "$Version*" -and (Note) } 60
+  # Only look at the program file once the installer is done. Reading its version keeps it
+  # open for a moment, and an installer that comes across that stops with an error.
+  $opened = (Wait-For { (Note) -and -not (Get-Process "Stickybase-*" -ErrorAction SilentlyContinue) } 60) -and (Installed) -like "$Version*"
   Check "$label, the new version opens by itself" $opened (Installed)
   if (-not $opened) {
     # What the installer is waiting for, if it is still there.
