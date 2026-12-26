@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "info",
+  "description": "What the Help and About window may ask the app to do",
+  "windows": ["info"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

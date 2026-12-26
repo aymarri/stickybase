@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Stickybase help</title>
+    <link rel="stylesheet" href="/src/info.css" />
+  </head>
+  <body>
+    <nav aria-label="Pages">
+      <a href="#help">Help</a>
+      <a href="#about">About</a>
+      <a href="#licences">Licences</a>
+    </nav>
+    <main tabindex="-1">
+      <section id="help">
+        <h1>Help</h1>
+
+        <h2>The basics</h2>
+        <dl class="basics">
+          <dt>Move a note</dt>
+          <dd>Drag the strip along its top.</dd>
+          <dt>Resize it</dt>
+          <dd>Drag an edge or a corner.</dd>
+          <dt>Add an item</dt>
+          <dd>Press Enter in the item above, or click <b>Item</b>. <b>Text</b> adds a line without a tickbox.</dd>
+          <dt>Reorder items</dt>
+          <dd>Point at an item and drag the dots on its left.</dd>
+          <dt>Change the look</dt>
+          <dd>Click the palette for colour, font and text size.</dd>
+          <dt>Keep it in place</dt>
+          <dd>Click the padlock. You can still tick and type.</dd>
+          <dt>Delete a note</dt>
+          <dd>Click the bin. You have 10 seconds to click <b>Undo</b>.</dd>
+        </dl>
+        <p>The buttons on a note appear when you point at it or type in it.</p>
+
+        <h2>Questions</h2>
+        <details>
+          <summary>Where did my note go?</summary>
+          <p>It is probably behind an app, which is where notes live. <span class="win">Press <kbd>Win</kbd> + <kbd>D</kbd> to see the desktop.</span></p>
+          <p>If it is not there, open the Stickybase icon's menu. Choose <b>Show notes</b> if notes are hidden, or <b>Bring back deleted note</b> if you deleted it. Deleted notes can be brought back until you quit Stickybase.</p>
+        </details>
+        <details class="win">
+          <summary>I can't see the Stickybase icon near the clock</summary>
+          <p>Windows hides new icons. Click the small arrow (<b>^</b>) next to the clock, then drag the yellow note icon onto the taskbar to keep it visible.</p>
+        </details>
+        <details>
+          <summary>Can a note stay in front of my apps?</summary>
+          <p>No. Notes always stay behind apps, so they never cover your work.</p>
+        </details>
+        <details>
+          <summary>My note won't move or resize</summary>
+          <p>It is locked. Click the padlock at the top of the note to unlock it.</p>
+        </details>
+        <details>
+          <summary>How do I stop it starting when I log in?</summary>
+          <p>Open the Stickybase icon's menu and untick <b>Start at login</b>.</p>
+        </details>
+        <details>
+          <summary>How do I update Stickybase?</summary>
+          <p>Choose <b>Quit Stickybase</b> from the icon's menu, download the new version and install it over the old one. There is no need to uninstall first, and your notes stay. Stickybase never checks for updates by itself.</p>
+          <p><button type="button" data-page="releases">See all versions</button></p>
+        </details>
+        <details>
+          <summary>How do I back up my notes, or move them to another computer?</summary>
+          <p>Quit Stickybase first. Your notes are in one file, <code>notes.json</code>. Copy it somewhere safe, or into the same folder on the other computer.</p>
+          <p><button type="button" data-do="open_notes_folder">Open the notes folder</button></p>
+        </details>
+        <details>
+          <summary>Can anyone else see my notes?</summary>
+          <p>Stickybase does not send them anywhere. It has no account, tracking or sync. The file is not encrypted, so anyone who can use your computer account can read it. Don't keep passwords in a note.</p>
+        </details>
+        <details>
+          <summary>Are there reminders, or sync between computers?</summary>
+          <p>Not in this version.</p>
+        </details>
+
+        <h2>Keyboard</h2>
+        <table>
+          <tbody>
+            <tr><td>New note</td><td><kbd class="mod">Ctrl</kbd> + <kbd>N</kbd></td></tr>
+            <tr><td>Next note</td><td><kbd>Ctrl</kbd> + <kbd>Tab</kbd></td></tr>
+            <tr><td>Open this help</td><td><kbd>F1</kbd></td></tr>
+            <tr><td>Move an item up or down</td><td><kbd class="alt">Alt</kbd> + <kbd>↑</kbd> or <kbd>↓</kbd></td></tr>
+            <tr><td>New line inside an item</td><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td></tr>
+            <tr><td>Remove an empty item</td><td><kbd>Backspace</kbd></td></tr>
+            <tr><td>Move the note</td><td><kbd>Shift</kbd> + <kbd>Tab</kbd> to the top strip, then arrow keys</td></tr>
+            <tr><td>Resize the note</td><td>On the top strip, <kbd>Shift</kbd> + arrow keys</td></tr>
+          </tbody>
+        </table>
+        <p>Notes are not in <span class="win">Alt+Tab</span><span class="mac">Cmd+Tab</span>. To reach one with the keyboard, start Stickybase again<span class="win"> from the Start menu</span>.</p>
+
+        <h2>Something isn't working</h2>
+        <p>If a note is in the wrong place, make a report while you can see the problem. It lists the kinds of windows that are open and the programs they belong to. It does not include window titles or anything from your notes.</p>
+        <p class="actions">
+          <button type="button" data-do="save_report">Make a report</button>
+          <button type="button" data-page="problem">Tell us on GitHub</button>
+          <button type="button" data-page="guide">Read the full guide</button>
+        </p>
+      </section>
+
+      <section id="about">
+        <img src="/src-tauri/icons/128x128@2x.png" alt="" width="96" height="96" />
+        <h1>Stickybase</h1>
+        <p>Version <span id="version"></span></p>
+        <p>Sticky notes that live on your desktop, behind your apps.</p>
+        <p>Your notes stay on this computer. Stickybase never goes online by itself. The buttons here open your web browser.</p>
+        <p class="actions">
+          <button type="button" data-page="source">Source code</button>
+          <button type="button" data-page="releases">All versions</button>
+          <button type="button" data-page="licence">Licence</button>
+        </p>
+        <p class="small">Copyright © 2026 Stickybase contributors. Stickybase is free software under the GNU Affero General Public License, version 3 only. You may use, share and change it under that licence. It comes with no warranty.</p>
+      </section>
+
+      <section id="licences">
+        <h1>Licences</h1>
+        <p>Stickybase includes these fonts and libraries. Thank you to the people who made them.</p>
+        <pre id="notices" tabindex="0">Loading</pre>
+      </section>
+      <p id="problem" role="alert"></p>
+    </main>
+    <script type="module" src="/src/info.ts"></script>
+  </body>
+</html>

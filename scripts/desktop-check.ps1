@@ -45,6 +45,20 @@ public static class W {
       if (set.Contains(p) && IsWindowVisible(h) && r.R - r.L > 100 && r.B - r.T > 100) found.Add(h); return true; }, IntPtr.Zero);
     return found.ToArray(); }
   public static IntPtr At(int x, int y) { return GetAncestor(WindowFromPoint(new POINT { X = x, Y = y }), 2); }
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public static void Close(IntPtr h) { PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d, int mode, byte[] m);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettingsW(byte[] m, uint f);
+  [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+  // DEVMODE as bytes: size at 68, fields at 72, width at 172, height at 176.
+  public static bool Resolution(int w, int h) {
+    var m = new byte[220]; BitConverter.GetBytes((short)220).CopyTo(m, 68);
+    if (!EnumDisplaySettingsW(null, -1, m)) return false;
+    BitConverter.GetBytes(0x180000).CopyTo(m, 72); BitConverter.GetBytes(w).CopyTo(m, 172); BitConverter.GetBytes(h).CopyTo(m, 176);
+    return ChangeDisplaySettingsW(m, 0) == 0 && GetSystemMetrics(0) == w; }
+  [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, int p, IntPtr v, uint f);
+  // Steps above the recommended scale. Not documented, but it is what the Settings app uses.
+  public static bool Scale(int steps) { return SystemParametersInfoW(0x9F, steps, IntPtr.Zero, 1); }
   public static void WinD() { keybd_event(0x5B,0,0,IntPtr.Zero); keybd_event(0x44,0,0,IntPtr.Zero); keybd_event(0x44,0,2,IntPtr.Zero); keybd_event(0x5B,0,2,IntPtr.Zero); }
 }
 '@
@@ -233,6 +247,52 @@ Check "a deleted note leaves the file" (Wait-For { @((Saved).notes).Count -eq 0 
 Shot "deleted"
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
 Check "undo brings it back" (Wait-For { (Saved).notes[0].title -eq "Desktop check" } 5)
+# Keyboard only.
+Clear-Screen
+$c = [W]::Client($note)
+Click ($c.L + 40) ($c.T + 50)
+[System.Windows.Forms.SendKeys]::SendWait("{F1}")
+Check "F1 opens help" (Wait-For { @(Windows-Of stickybase).Count -eq 2 } 10)
+Start-Sleep 2
+$help = @(Windows-Of stickybase | Where-Object { $_ -ne $note })[0]
+if ($help) {
+  Check "help is an ordinary window in front" ((([W]::GetWindowLong($help, -20) -band 0x80) -eq 0) -and [W]::GetForegroundWindow() -eq $help)
+  Shot "help"
+  [W]::Close($help)
+}
+Check "help closes and the note stays" ((Wait-For { @(Windows-Of stickybase).Count -eq 1 } 5) -and [W]::IsWindowVisible($note))
+Click ($c.L + 40) ($c.T + 50)
+[System.Windows.Forms.SendKeys]::SendWait("+{TAB 5}"); Start-Sleep -Milliseconds 300
+[System.Windows.Forms.SendKeys]::SendWait("{LEFT 3}"); Start-Sleep 1
+$moved = [W]::Client($note)
+Check "arrow keys move it" ($moved.L -eq $c.L - 30 -and $moved.T -eq $c.T) (Edges $note)
+[System.Windows.Forms.SendKeys]::SendWait("+{RIGHT 2}"); Start-Sleep 1
+$grown = [W]::Client($note)
+Check "Shift and arrow keys resize it" (($grown.R - $grown.L) -eq ($moved.R - $moved.L + 20)) (Edges $note)
+[System.Windows.Forms.SendKeys]::SendWait("^n")
+Check "Ctrl+N makes a note" (Wait-For { @(Windows-Of stickybase).Count -eq 2 } 10); Start-Sleep 2
+[System.Windows.Forms.SendKeys]::SendWait("^n")
+[void](Wait-For { @(Windows-Of stickybase).Count -eq 3 } 10); Start-Sleep 2
+[System.Windows.Forms.SendKeys]::SendWait("^{TAB}"); Start-Sleep 1
+Check "Ctrl+Tab goes to the next note" ([W]::GetForegroundWindow() -eq $note)
+
+# Memory as Task Manager shows it, for the app and its web view.
+function Usage {
+  $all = @(Get-CimInstance Win32_Process -Filter "Name='stickybase.exe' OR Name='msedgewebview2.exe'" |
+    Where-Object { $_.Name -eq "stickybase.exe" -or $_.CommandLine -like "*io.github.aymarri.stickybase*" } | ForEach-Object ProcessId)
+  $memory = (Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $_.IDProcess -in $all } | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB
+  $cpu = (Get-Process -Id $all -ErrorAction SilentlyContinue | ForEach-Object { $_.TotalProcessorTime.TotalMilliseconds } | Measure-Object -Sum).Sum
+  [pscustomobject]@{ Processes = $all.Count; Memory = [int]$memory; Cpu = $cpu }
+}
+Start-Sleep 5
+"  USAGE 3 notes: $((Usage).Memory) MB in $((Usage).Processes) processes"
+foreach ($extra in @(Windows-Of stickybase | Where-Object { $_ -ne $note })) { Press-Button $extra 16; Start-Sleep 1 }
+Check "blank notes are gone again" (Wait-For { @(Windows-Of stickybase).Count -eq 1 } 5)
+[void][W]::SetCursorPos(5, 400); Start-Sleep 5
+$one = Usage; Start-Sleep 15; $later = Usage
+"  USAGE 1 note: $($later.Memory) MB in $($later.Processes) processes, $([int]($later.Cpu - $one.Cpu)) ms of processor time in 15 seconds"
+
+Clear-Screen
 Press-Button $note 42
 Check "locked before restarting" (Wait-For { (Saved).notes[0].locked } 5)
 $m = [W]::Client($note)
@@ -253,8 +313,49 @@ Check "with the same text" ((Saved).notes[0].title -eq "Desktop check")
 Check "still locked" ((Saved).notes[0].locked -and [W]::IsWindowVisible($note))
 Shot "started again"
 
-$used = (Get-Process stickybase).WorkingSet64 / 1MB
-"  app process uses $([int]$used) MB, without its web view"
+
+# Starting it again is how to reach a note from the keyboard.
+Start-Process charmap; [void](Wait-For { Windows-Of charmap }); Start-Sleep 1
+Start-Process $exe
+Check "starting it again gives a note the keyboard" (Wait-For { [W]::GetForegroundWindow() -eq $note } 5) ([W]::Cls([W]::GetForegroundWindow()))
+Stop-Process -Name charmap -Force
+
+# A larger screen, then higher scaling, then a screen too small to hold the note.
+Press-Button $note 42
+[void](Wait-For { -not (Saved).notes[0].locked } 5)
+if ([W]::Resolution(1920, 1080)) {
+  Start-Sleep 3; Clear-Screen
+  $c = [W]::Client($note)
+  Drag ($c.L + 30) ($c.T + 14) (1500 - $c.L) (300 - $c.T)
+  $far = [W]::Client($note)
+  Check "moves on a larger screen" ($far.L -gt 1400) (Edges $note)
+  $wide = (Saved).notes[0].frame.width; $tall = (Saved).notes[0].frame.height
+  if ([W]::Scale(1)) {
+    Start-Sleep 5; Clear-Screen
+    $scale = [W]::GetDpiForWindow($note) / 96; $c = [W]::Client($note)
+    if ($scale -gt 1) {
+      "  scale is now $scale"
+      Check "grows with the display scale" ([math]::Abs(($c.R - $c.L) / $scale - $wide) -le 2 -and [math]::Abs(($c.B - $c.T) / $scale - $tall) -le 2) "$(Edges $note), was $wide x $tall"
+      Check "keeps its saved size" ([math]::Abs((Saved).notes[0].frame.width - $wide) -le 1)
+      Check "still visible and behind apps" ([W]::IsWindowVisible($note) -and ([W]::GetWindowLong($note, -20) -band 8) -eq 0)
+      $s = $scale
+      Click ($c.L + [int](21 * $s)) ($c.T + [int](106 * $s))
+      Check "can be ticked when scaled" (Wait-For { (Saved).notes[0].items[0].done } 5)
+      Shot "scaled"
+      Stop-Process -Name stickybase -Force; Start-Sleep 1; Start-Process $exe
+      [void](Wait-For { Note } 20); Start-Sleep 3
+      $before = Edges $note; $note = Note; $c2 = [W]::Client($note)
+      Check "same place and size after a restart when scaled" ("$($c2.L) $($c2.T) $($c2.R) $($c2.B)" -eq "$($c.L) $($c.T) $($c.R) $($c.B)") "$($c.L) $($c.T) $($c.R) $($c.B) to $(Edges $note)"
+    } else { "SKIP  this machine did not change its display scale" }
+    [void][W]::Scale(0); Start-Sleep 3
+  } else { "SKIP  this machine cannot change its display scale" }
+  if ([W]::Resolution(1024, 768)) {
+    Start-Sleep 3
+    $c = [W]::Client($note)
+    Check "comes back when its part of the screen is gone" ($c.L -ge -5 -and $c.L -lt 965 -and $c.T -ge 0 -and $c.T -lt 740) (Edges $note)
+  }
+} else { "SKIP  this machine cannot change its screen size" }
+
 Stop-Process -Name stickybase -Force; Start-Sleep 1
 Start-Process "$env:LOCALAPPDATA\Stickybase\uninstall.exe" -ArgumentList "/S" -Wait; Start-Sleep 3
 $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Stickybase

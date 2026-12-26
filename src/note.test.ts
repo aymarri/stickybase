@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COLOURS, type Content, type NoteView } from "./model";
+import { isBrowserKey } from "./browser-keys";
 import { contrast, inkFor } from "./colour";
 import { NoteEditor, type Actions } from "./note";
 
@@ -43,6 +44,9 @@ beforeEach(() => {
     fonts: vi.fn<Actions["fonts"]>().mockResolvedValue(["Arial", "Nunito"]),
     drag: vi.fn(),
     resize: vi.fn(),
+    nudge: vi.fn(),
+    nextNote: vi.fn(),
+    help: vi.fn(),
   };
 });
 
@@ -136,6 +140,50 @@ describe("position and size", () => {
     expect(actions.drag).not.toHaveBeenCalled();
     expect(actions.resize).not.toHaveBeenCalled();
     expect(editor.read().locked).toBe(true);
+  });
+});
+
+describe("keyboard", () => {
+  const mover = () => root.querySelector(".mover")!;
+
+  it("arrow keys on the bar move the note, and Shift resizes it", () => {
+    open();
+    press(mover(), "ArrowLeft");
+    press(mover(), "ArrowDown", { shiftKey: true });
+    expect(actions.nudge.mock.calls).toEqual([[-10, 0, 0, 0], [0, 0, 0, 10]]);
+  });
+
+  it("does neither when locked", () => {
+    open({ locked: true });
+    press(mover(), "ArrowLeft");
+    expect(actions.nudge).not.toHaveBeenCalled();
+  });
+
+  it("the empty part of the bar can still be dragged", () => {
+    open();
+    mover().dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true }));
+    expect(actions.drag).toHaveBeenCalledTimes(1);
+  });
+
+  it("has shortcuts for a new note, the next note and help", () => {
+    const editor = open();
+    const key = (key: string, more = {}) => editor.onKey(new KeyboardEvent("keydown", { key, ...more }));
+    expect(key("n", { ctrlKey: true })).toBe(true);
+    expect(key("Tab", { ctrlKey: true })).toBe(true);
+    expect(key("F1")).toBe(true);
+    expect(key("n")).toBe(false);
+    expect(key("Tab")).toBe(false);
+    for (const action of [actions.newNote, actions.nextNote, actions.help]) expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks browser keys but not editing keys", () => {
+    const blocked = (key: string, more = {}) => isBrowserKey(new KeyboardEvent("keydown", { key, ...more }));
+    for (const key of ["r", "p", "f", "P"]) expect(blocked(key, { ctrlKey: true }), key).toBe(true);
+    expect(blocked("F5")).toBe(true);
+    for (const key of ["c", "v", "x", "z", "a", "y"]) expect(blocked(key, { ctrlKey: true }), key).toBe(false);
+    for (const key of ["r", "p", "Enter"]) expect(blocked(key), key).toBe(false);
+    // AltGr types characters on many keyboards, and arrives as Ctrl and Alt together.
+    expect(blocked("s", { ctrlKey: true, altKey: true })).toBe(false);
   });
 });
 

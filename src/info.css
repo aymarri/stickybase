@@ -1,0 +1,190 @@
+@import "@fontsource/nunito/400.css";
+@import "@fontsource/nunito/700.css";
+
+:root {
+  color-scheme: light dark;
+  --paper: #fffdf6;
+  --bar: #ffe27a;
+  --bar-ink: #241f14;
+  --ink: #241f14;
+  --soft: #665f4d;
+  --line: #e4dcc3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #23211b;
+    --ink: #f5f1e4;
+    --soft: #bdb59f;
+    --line: #474233;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font: 15px/1.5 "Nunito", system-ui, sans-serif;
+}
+
+nav {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 8px 20px;
+  background: var(--bar);
+  color: var(--bar-ink);
+}
+
+nav a {
+  padding: 4px 12px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+nav a:hover {
+  background: rgb(36 31 20 / 0.1);
+}
+
+nav a[aria-current] {
+  background: var(--bar-ink);
+  color: var(--bar);
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 32px 32px;
+  outline: none;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+h2 {
+  margin: 28px 0 8px;
+  font-size: 18px;
+}
+
+p {
+  margin: 8px 0;
+}
+
+.basics {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 20px;
+  margin: 0 0 12px;
+}
+
+dt {
+  font-weight: 700;
+}
+
+dd {
+  margin: 0;
+}
+
+details {
+  border-top: 1px solid var(--line);
+}
+
+details:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+
+summary {
+  padding: 9px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+details > p {
+  margin: 0 0 12px 17px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+td {
+  padding: 6px 12px 6px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+
+kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--bar);
+  color: var(--bar-ink);
+  font: inherit;
+}
+
+button:hover {
+  filter: brightness(0.94);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+main > section {
+  scroll-margin-top: 40px;
+}
+
+#about img {
+  display: block;
+  margin: 8px 0 12px;
+}
+
+.small {
+  margin-top: 28px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  user-select: text;
+}
+
+#problem:empty,
+[hidden],
+.on-win .mac,
+.on-mac .win {
+  display: none;
+}

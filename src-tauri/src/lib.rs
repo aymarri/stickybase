@@ -1,5 +1,6 @@
 mod commands;
 mod desktop;
+mod info;
 mod notes;
 mod placement;
 mod startup;
@@ -15,7 +16,8 @@ pub fn run() {
     let app = tauri::Builder::default()
         // First, so that a second copy stops before it does anything else.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            windows::show_all(app);
+            // Starting it again is also the way to reach the notes by keyboard.
+            windows::show_and_focus(app);
         }))
         .invoke_handler(tauri::generate_handler![
             commands::load_note,
@@ -25,6 +27,13 @@ pub fn run() {
             commands::undo_delete,
             commands::close_note,
             commands::list_fonts,
+            commands::nudge,
+            commands::next_note,
+            commands::open_help,
+            info::app_info,
+            info::open_page,
+            info::open_notes_folder,
+            info::save_report,
         ])
         .on_window_event(windows::on_event)
         .setup(|app| {

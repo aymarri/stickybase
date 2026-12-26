@@ -14,6 +14,10 @@ export interface Actions {
   fonts(): Promise<string[]>;
   drag(): void;
   resize(corner: string): void;
+  /** Moves and grows the note, for the keyboard. */
+  nudge(x: number, y: number, wider: number, taller: number): void;
+  nextNote(): void;
+  help(): void;
 }
 
 const SAVE_DELAY = 250;
@@ -97,6 +101,16 @@ export class NoteEditor {
     if (view.notice) this.say(view.notice);
   }
 
+  /** Keys that work anywhere in the note. Returns true when it used the key. */
+  onKey(e: KeyboardEvent): boolean {
+    if (e.key === "F1") this.actions.help();
+    else if (e.key === "Tab" && e.ctrlKey) this.actions.nextNote();
+    else if (e.key.toLowerCase() === "n" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey)
+      this.actions.newNote();
+    else return false;
+    return true;
+  }
+
   read(): Content {
     return {
       title: this.title.value,
@@ -148,13 +162,28 @@ export class NoteEditor {
       {
         class: "bar",
         mousedown: (e: MouseEvent) => {
-          if (e.button !== 0 || this.locked || (e.target as Element).closest("button")) return;
+          if (e.button !== 0 || this.locked || (e.target as Element).closest("button:not(.mover)")) return;
           e.preventDefault();
           this.actions.drag();
         },
       },
+      el("button", {
+        type: "button",
+        class: "mover",
+        "aria-label": "Move note. Arrow keys move it, Shift and arrow keys resize it.",
+        keydown: (e: KeyboardEvent) => this.onMoverKey(e),
+      }),
       ...buttons,
     );
+  }
+
+  private onMoverKey(e: KeyboardEvent): void {
+    const step = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
+    if (!step || this.locked) return;
+    e.preventDefault();
+    const [x, y] = step as [number, number];
+    if (e.shiftKey) this.actions.nudge(0, 0, x, y);
+    else this.actions.nudge(x, y, 0, 0);
   }
 
   private heading(name: string, label: string, value: string): HTMLTextAreaElement {

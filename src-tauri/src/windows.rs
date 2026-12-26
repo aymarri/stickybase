@@ -57,6 +57,7 @@ pub fn undo_delete(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     };
     show_all(app);
+    crate::tray::refresh(app);
     // The window may still be open, offering the same undo.
     if app.get_webview_window(&label(note.id)).is_some() {
         return app.emit_to(label(note.id), "restored", ());
@@ -116,6 +117,57 @@ pub fn show_all(app: &AppHandle) {
     set_hidden(app, false);
 }
 
+/// The open note windows, oldest note first.
+fn notes(app: &AppHandle) -> Vec<(u64, WebviewWindow)> {
+    let windows = app.webview_windows().into_iter();
+    let mut notes: Vec<_> = windows
+        .filter_map(|(label, window)| Some((id_of(&label)?, window)))
+        .collect();
+    notes.sort_by_key(|(id, _)| *id);
+    notes
+}
+
+pub fn show_and_focus(app: &AppHandle) {
+    show_all(app);
+    let app = app.clone();
+    let _ = app
+        .clone()
+        .run_on_main_thread(move || focus_after(&app, None));
+}
+
+/// Gives the keyboard to the note after this one, or to the first.
+pub fn focus_after(app: &AppHandle, id: Option<u64>) {
+    let notes = notes(app);
+    let next = notes.iter().find(|(n, _)| Some(*n) > id).or(notes.first());
+    if let Some((_, window)) = next {
+        let _ = desktop::show(window, true);
+    }
+}
+
+/// Moves and grows a note, in logical pixels.
+pub fn nudge(window: &WebviewWindow, by: (i32, i32), grow: (i32, i32)) {
+    let (Ok(at), Ok(scale), Some(size)) = (
+        window.outer_position(),
+        window.scale_factor(),
+        logical_size(window),
+    ) else {
+        return;
+    };
+    let px = |v: i32| (f64::from(v) * scale).round() as i32;
+    if by != (0, 0) {
+        let to = (at.x + px(by.0), at.y + px(by.1));
+        // Never let a note be pushed off every screen.
+        if place(Some(to), size, &screens(window.app_handle()), &[]) == to {
+            let _ = window.set_position(PhysicalPosition::new(to.0, to.1));
+        }
+    }
+    if grow != (0, 0) {
+        let width = (size.0 + f64::from(grow.0)).max(MIN_WIDTH);
+        let height = (size.1 + f64::from(grow.1)).max(MIN_HEIGHT);
+        let _ = window.set_size(LogicalSize::new(width, height));
+    }
+}
+
 pub fn toggle_hidden(app: &AppHandle) {
     let hidden = app.state::<App>().lock().hidden;
     set_hidden(app, !hidden);
@@ -132,11 +184,11 @@ fn set_hidden(app: &AppHandle, hidden: bool) {
             }
             inner.hidden = hidden;
         }
-        for window in handle.webview_windows().values() {
+        for (_, window) in notes(&handle) {
             let _ = if hidden {
-                desktop::hide(window)
+                desktop::hide(&window)
             } else {
-                desktop::show(window, false)
+                desktop::show(&window, false)
             };
         }
         crate::tray::refresh(&handle);
@@ -150,8 +202,8 @@ pub fn bring_back_unreachable(app: &AppHandle) {
         return;
     }
     let mut taken = Vec::new();
-    for window in app.webview_windows().values() {
-        let (Some(at), Some(size)) = (window.outer_position().ok(), logical_size(window)) else {
+    for (_, window) in notes(app) {
+        let (Some(at), Some(size)) = (window.outer_position().ok(), logical_size(&window)) else {
             continue;
         };
         let to = place(Some((at.x, at.y)), size, &screens, &taken);
@@ -165,7 +217,9 @@ pub fn bring_back_unreachable(app: &AppHandle) {
 pub fn on_event(window: &Window, event: &WindowEvent) {
     match event {
         // Alt+F4 must not lose a note. Notes are deleted with their own button.
-        WindowEvent::CloseRequested { api, .. } => api.prevent_close(),
+        WindowEvent::CloseRequested { api, .. } if id_of(window.label()).is_some() => {
+            api.prevent_close();
+        }
         WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
             let app = window.app_handle();
             if let (Some(id), Some(w)) = (

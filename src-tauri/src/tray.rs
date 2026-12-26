@@ -1,18 +1,23 @@
 //! The tray icon on Windows and the menu bar icon on macOS.
 
-use crate::{desktop, startup, state::App, windows};
-use std::sync::Mutex;
+use crate::{info, startup, state::App, windows};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
     AppHandle, Manager, Wry,
 };
 
-struct Items(Mutex<(MenuItem<Wry>, CheckMenuItem<Wry>)>);
+struct Items {
+    toggle: MenuItem<Wry>,
+    undo: MenuItem<Wry>,
+    at_login: CheckMenuItem<Wry>,
+}
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let item = |id, text| MenuItem::with_id(app, id, text, true, None::<&str>);
     let toggle = item("toggle", "Hide notes")?;
+    // Nothing has been deleted yet.
+    let undo = MenuItem::with_id(app, "undo", "Bring back deleted note", false, None::<&str>)?;
     let at_login = CheckMenuItem::with_id(
         app,
         "startup",
@@ -27,15 +32,21 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         &[
             &item("new", "New note")?,
             &toggle,
-            &item("undo", "Bring back deleted note")?,
+            &undo,
             &line()?,
             &at_login,
-            &item("report", "Save a desktop report")?,
+            &line()?,
+            &item("help", "Help")?,
+            &item("about", "About Stickybase")?,
             &line()?,
             &item("quit", "Quit Stickybase")?,
         ],
     )?;
-    app.manage(Items(Mutex::new((toggle, at_login))));
+    app.manage(Items {
+        toggle,
+        undo,
+        at_login,
+    });
 
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("Stickybase")
@@ -67,7 +78,12 @@ fn on_click(app: &AppHandle, id: &str) {
             startup::set(!startup::is_on());
             refresh(app);
         }
-        "report" => save_report(app),
+        "help" | "about" => {
+            let (app, page) = (app.clone(), id.to_owned());
+            tauri::async_runtime::spawn(async move {
+                let _ = info::open(&app, &page);
+            });
+        }
         "quit" => app.exit(0),
         _ => {}
     }
@@ -75,34 +91,16 @@ fn on_click(app: &AppHandle, id: &str) {
 
 /// Makes the menu match what is really set.
 pub fn refresh(app: &AppHandle) {
-    let hidden = app.state::<App>().lock().hidden;
+    let (hidden, can_undo) = {
+        let state = app.state::<App>();
+        let inner = state.lock();
+        (inner.hidden, !inner.board.deleted.is_empty())
+    };
     let Some(items) = app.try_state::<Items>() else {
         return;
     };
-    if let Ok(items) = items.0.lock() {
-        let text = if hidden { "Show notes" } else { "Hide notes" };
-        let _ = items.0.set_text(text);
-        let _ = items.1.set_checked(startup::is_on());
-    };
-}
-
-/// Writes a text file that helps to explain why a note is in the wrong place, and shows it.
-fn save_report(app: &AppHandle) {
-    let state = app.state::<App>();
-    let path = state.folder().join("desktop-report.txt");
-    let text = format!(
-        "Stickybase {}\n\n{}",
-        app.package_info().version,
-        desktop::report()
-    );
-    let saved = std::fs::create_dir_all(state.folder()).and_then(|()| std::fs::write(&path, text));
-    #[cfg(windows)]
-    let _ = saved.and_then(|()| std::process::Command::new("notepad.exe").arg(&path).spawn());
-    #[cfg(not(windows))]
-    let _ = saved.and_then(|()| {
-        std::process::Command::new("open")
-            .arg("-t")
-            .arg(&path)
-            .spawn()
-    });
+    let text = if hidden { "Show notes" } else { "Hide notes" };
+    let _ = items.toggle.set_text(text);
+    let _ = items.undo.set_enabled(can_undo);
+    let _ = items.at_login.set_checked(startup::is_on());
 }

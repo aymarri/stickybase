@@ -91,6 +91,18 @@ textarea:focus-visible {
   cursor: grab;
 }
 
+/* The empty part of the bar. It is a button so that the keyboard can reach it. */
+.bar .mover {
+  flex: 1;
+  height: 100%;
+  opacity: 1 !important;
+  background: none !important;
+}
+
+.bar .mover:focus-visible {
+  outline-offset: -3px;
+}
+
 .locked .bar {
   cursor: default;
 }

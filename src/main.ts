@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { NoteView } from "./model";
+import { blockBrowserKeys } from "./browser-keys";
 import { NoteEditor } from "./note";
 
 const here = getCurrentWindow();
@@ -16,7 +17,13 @@ if (view) {
     close: () => void invoke("close_note"),
     fonts: () => invoke("list_fonts"),
     drag: () => void here.startDragging(),
+    nudge: (x, y, wider, taller) => void invoke("nudge", { x, y, wider, taller }),
+    nextNote: () => void invoke("next_note"),
+    help: () => void invoke("open_help"),
     resize: (corner) => void here.startResizeDragging(corner as "SouthEast"),
+  });
+  window.addEventListener("keydown", (e) => {
+    if (editor.onKey(e)) e.preventDefault();
   });
   let width = 0;
   new ResizeObserver(() => {
@@ -38,6 +45,8 @@ if (view) {
   await here.listen<boolean>("saved", (e) => editor.showSaved(e.payload));
   await here.listen("restored", () => editor.restored());
 }
+
+blockBrowserKeys();
 
 // The web view's own menu offers things like Reload, which make no sense on a note.
 document.addEventListener("contextmenu", (e) => {
