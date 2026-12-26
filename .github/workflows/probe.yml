@@ -8,9 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [update, file]
-        try: [1, 2, 3, 4, 5, 6]
-        exclude: [{kind: file, try: 5}, {kind: file, try: 6}]
+        try: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: windows-11-arm
     timeout-minutes: 25
     steps:
@@ -21,11 +19,7 @@ jobs:
         with:
           name: update-test
           path: update-test
-          run-id: ${{ matrix.kind == 'file' && matrix.try > 2 && 51991955776 || 51988235939 }}
+          run-id: 51988235939
           github-token: ${{ github.token }}
-      - if: matrix.kind == 'update'
-        shell: pwsh
-        run: ./scripts/update-check.ps1 -Old (Get-Item update-test/old.exe).FullName -New (Get-Item update-test/new.exe).FullName -Signature update-test/new.exe.sig -Version 0.2.0 -Repeat 14
-      - if: matrix.kind == 'file'
-        shell: pwsh
-        run: ./scripts/file-probe.ps1 -New (Get-Item update-test/new.exe).FullName
+      - shell: pwsh
+        run: ./scripts/menu-probe.ps1 -Old (Get-Item update-test/old.exe).FullName

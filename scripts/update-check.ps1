@@ -27,6 +27,20 @@ function Says([string]$words, [int]$seconds = 20) {
   $ok
 }
 
+# The icon's menu, opened by telling the app about a click that no person made. Now and then
+# Windows closes such a menu at once, so this tries again and says so.
+function Open-Updates([string]$picture = "") {
+  foreach ($try in 1..3) {
+    [void][W]::SetCursorPos(400, 400)
+    if (-not [W]::RightClickIcon()) { return $false }
+    Start-Sleep 1
+    if ($picture) { Shot $picture }
+    if ((Click-Part $null "Check for updates" "MenuItem") -and (Wait-For { About } 10)) { return $true }
+    Write-Host "  the menu did not work, try $try"
+  }
+  $false
+}
+
 # What a person on 0.1.0 has, then the new one installed over it.
 Invoke-WebRequest "https://github.com/aymarri/stickybase/releases/download/v0.1.0/Stickybase-Windows-Setup.exe" -OutFile "$env:TEMP\first.exe"
 Start-Process "$env:TEMP\first.exe" -ArgumentList "/S" -Wait
@@ -46,11 +60,7 @@ Check "and start at login" ((At-Login) -eq $login) (At-Login)
 
 # The icon's menu, with nothing answering yet.
 Clear-Screen
-[void][W]::SetCursorPos(400, 400)
-Check "the icon has a menu" ([W]::RightClickIcon())
-Start-Sleep 1; Shot "menu"
-[void](Click-Part $null "Check for updates" "MenuItem")
-Check "Check for updates opens the page" (Wait-For { About } 15)
+Check "Check for updates in the icon's menu opens the page" (Open-Updates "menu")
 Check "without a connection it says so" (Says "could not reach GitHub" 40)
 Shot "no connection"
 
@@ -108,7 +118,12 @@ Check "and the app is still open and the same" ((Installed) -like "0.1.9*" -and 
 function Update-Now([string]$label) {
   $before = Notes; $login = At-Login
   Ask "Update and restart"
-  Check "$label, it shows the download" (Says "Downloading the update" 5)
+  $shown = Says "Downloading the update" 5
+  if (-not $shown -and (Says "Update and restart" 1)) {
+    Write-Host "  the click was lost, clicking again"
+    Ask "Update and restart"; $shown = Says "Downloading the update" 5
+  }
+  Check "$label, it shows the download" $shown
   Shot "downloading"
   $process = @(Get-Process stickybase)[0].Id
   Check "$label, the app closes" (Wait-For { -not (Get-Process -Id $process -ErrorAction SilentlyContinue) } 60)
@@ -146,8 +161,7 @@ foreach ($round in 1..$Repeat) {
   Start-App; $note = Note
   Remove-ItemProperty $run -Name Stickybase -ErrorAction SilentlyContinue
   if ($round -eq 1) { Clear-Screen }
-  [void][W]::SetCursorPos(400, 400); [void][W]::RightClickIcon(); Start-Sleep 1
-  [void](Click-Part $null "Check for updates" "MenuItem")
+  [void](Open-Updates)
   Check "the menu looks for updates straight away" (Says "Version $Version is available" 30)
   Update-Now "not starting at login"
 }

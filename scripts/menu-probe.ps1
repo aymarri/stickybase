@@ -23,13 +23,23 @@ Clear-Screen
 Start-Process $Old -ArgumentList "/S" -Wait
 $exe = "$env:LOCALAPPDATA\Stickybase\stickybase.exe"
 function About { @(Windows-Of stickybase | Where-Object { $_ -ne $script:note })[0] }
+function RightClick($at) { [void][W]::SetCursorPos($at[0], $at[1]); Start-Sleep -Milliseconds 200; [W]::mouse_event(8,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(16,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 700 }
+# As a person does it: the arrow by the clock, the icon, the menu.
 function Menu([string]$name) {
-  [void][W]::SetCursorPos(400, 400); [void][W]::RightClickIcon(); Start-Sleep 1
+  $icon = { @(Parts $null "Stickybase" "Button" | Where-Object { -not $_.Current.IsOffscreen })[0] }
+  if (-not (& $icon)) {
+    $arrow = @(Parts $null "Show Hidden Icons" "Button")[0]
+    if (-not $arrow) { return "no arrow" }
+    $at = Middle $arrow; Click $at[0] $at[1]
+  }
+  $script:i = $null
+  if (-not (Wait-For { $script:i = & $icon; $script:i } 5)) { return "no icon" }
+  RightClick (Middle $script:i)
+  if ($script:n -eq 1) { Shot "real menu" }
   $script:part = $null
   if (-not (Wait-For { $script:part = @(Parts $null $name "MenuItem")[0]; $script:part } 5)) { return "no menu" }
-  $at = Middle $script:part
-  "at $at over $([W]::Cls([W]::At($at[0], $at[1])))"
-  Click $at[0] $at[1]
+  $at = Middle $script:part; Click $at[0] $at[1]
+  "clicked"
 }
 $bad = 0; $end = (Get-Date).AddMinutes(11); $n = 0
 while ((Get-Date) -lt $end) {
