@@ -214,6 +214,11 @@ Press-Button $note 94
 Check "a new note opens" (Wait-For { @(Windows-Of stickybase).Count -eq 2 } 10)
 Start-Sleep 2
 $second = @(Windows-Of stickybase | Where-Object { $_ -ne $note })[0]
+Check "a new note has the keyboard" ($second -and [W]::GetForegroundWindow() -eq $second) ([W]::Cls([W]::GetForegroundWindow()))
+[System.Windows.Forms.SendKeys]::SendWait("x")
+Check "typing goes into the new note" (Wait-For { (Saved).notes[1].title -eq "x" } 5)
+[System.Windows.Forms.SendKeys]::SendWait("{BACKSPACE}")
+[void](Wait-For { (Saved).notes[1].title -eq "" } 5)
 if ($second) { Press-Button $second 16 }
 Check "a blank note is deleted at once" (Wait-For { @(Windows-Of stickybase).Count -eq 1 } 5)
 Press-Button $note 16

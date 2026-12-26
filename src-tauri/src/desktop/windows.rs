@@ -104,12 +104,14 @@ pub fn set_locked(window: &WebviewWindow, locked: bool) -> tauri::Result<()> {
 }
 
 pub fn show(window: &WebviewWindow, focus: bool) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?;
     unsafe {
-        let _ = ShowWindow(window.hwnd()?, SW_SHOWNOACTIVATE);
+        let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     }
     burst();
     if focus {
-        window.set_focus()?;
+        // Tauri's `set_focus` does nothing here, because it thinks the note is hidden.
+        let _ = unsafe { SetForegroundWindow(hwnd) };
     }
     Ok(())
 }
