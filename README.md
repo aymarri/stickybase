@@ -118,8 +118,6 @@ The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, backups, moving 
 
 Your notes are saved in a file on your computer. Stickybase has no account, tracking or sync. It goes online only when you click **Check for updates** or **Update and restart**. It then asks GitHub for the newest version and sends nothing about you or your notes. As with any website, GitHub can see your internet address. The buttons in Help that lead to a web page open it in your browser.
 
-The file is not encrypted, so don't keep passwords in a note.
-
 ## What has been tested
 
 | System | Result |
