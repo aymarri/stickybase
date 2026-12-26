@@ -1,6 +1,7 @@
 //! The only functions a note window can call. Each one acts on the window's own note.
 
 use crate::{
+    desktop,
     notes::Content,
     state::App,
     windows::{self, id_of},
@@ -43,7 +44,7 @@ pub fn save_note(window: WebviewWindow, app: State<'_, App>, content: Content) {
     let was_locked = app.note(id).map(|n| n.content.locked);
     let locked = content.locked;
     if app.change(|board| board.set_content(id, content)) && was_locked != Some(locked) {
-        let _ = window.set_resizable(!locked);
+        let _ = desktop::set_locked(&window, locked);
     }
 }
 

@@ -6,6 +6,10 @@ pub fn attach(_window: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
+pub fn set_locked(window: &WebviewWindow, locked: bool) -> tauri::Result<()> {
+    window.set_resizable(!locked)
+}
+
 pub fn show(window: &WebviewWindow, _focus: bool) -> tauri::Result<()> {
     window.show()
 }

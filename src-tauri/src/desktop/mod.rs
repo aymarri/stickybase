@@ -12,4 +12,4 @@ mod system;
 #[path = "plain.rs"]
 mod system;
 
-pub use system::{attach, hide, report, show, start};
+pub use system::{attach, hide, report, set_locked, show, start};

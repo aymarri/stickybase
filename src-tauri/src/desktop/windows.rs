@@ -46,6 +46,7 @@ static APP: OnceLock<(AppHandle, ScreensChanged)> = OnceLock::new();
 // All of this is used on the main thread only.
 thread_local! {
     static NOTES: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
+    static LOCKED: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
     static BURST: Cell<(usize, u32)> = const { Cell::new((0, 0)) };
     static LOG: RefCell<VecDeque<String>> = const { RefCell::new(VecDeque::new()) };
     static STARTED: Instant = Instant::now();
@@ -83,6 +84,22 @@ pub fn attach(window: &WebviewWindow) -> tauri::Result<()> {
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, tool_window(style as u32) as isize);
     }
     NOTES.with_borrow_mut(|n| n.push(hwnd));
+    Ok(())
+}
+
+/// Stops a note from being moved or resized.
+///
+/// This does not use Tauri's `set_resizable`. Notes are shown without Tauri knowing,
+/// because its own way of showing a window takes the keyboard from the current app.
+/// Changing a window setting through Tauri would then hide the note.
+pub fn set_locked(window: &WebviewWindow, locked: bool) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?;
+    LOCKED.with_borrow_mut(|l| {
+        l.retain(|h| *h != hwnd);
+        if locked {
+            l.push(hwnd);
+        }
+    });
     Ok(())
 }
 
@@ -131,6 +148,12 @@ unsafe extern "system" fn subclass(
         WM_SYSCOMMAND if matches!((wparam.0 & 0xFFF0) as u32, SC_MINIMIZE | SC_MAXIMIZE) => {
             return LRESULT(0);
         }
+        WM_SYSCOMMAND
+            if matches!((wparam.0 & 0xFFF0) as u32, SC_MOVE | SC_SIZE)
+                && LOCKED.with_borrow(|l| l.contains(&hwnd)) =>
+        {
+            return LRESULT(0);
+        }
         WM_DISPLAYCHANGE => {
             if let Some((app, screens_changed)) = APP.get() {
                 screens_changed(app);
@@ -138,6 +161,7 @@ unsafe extern "system" fn subclass(
         }
         WM_NCDESTROY => {
             NOTES.with_borrow_mut(|n| n.retain(|h| *h != hwnd));
+            LOCKED.with_borrow_mut(|l| l.retain(|h| *h != hwnd));
             let _ = RemoveWindowSubclass(hwnd, Some(subclass), SUBCLASS);
         }
         _ => {}

@@ -176,14 +176,54 @@ Check "behind apps after Explorer restarts" ([W]::At($mid[0], $mid[1]) -eq $app)
 Check "visible after Explorer restarts and Win+D" (Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6) ([W]::Cls([W]::At($mid[0], $mid[1])))
 Shot "after Explorer restart"
 
-# Drag it by the bar at the top.
-$x = $r.L + [int](30 * $s); $y = $r.T + [int](14 * $s)
-[void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
-[W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 300
-1..10 | ForEach-Object { [void][W]::SetCursorPos($x - 20 * $_, $y + 10 * $_); Start-Sleep -Milliseconds 30 }
-[W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep 1
+function Drag($x, $y, $dx, $dy) {
+  [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
+  [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 300
+  1..10 | ForEach-Object { [void][W]::SetCursorPos($x + $dx * $_ / 10, $y + $dy * $_ / 10); Start-Sleep -Milliseconds 30 }
+  [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep 1
+}
+function Edges($h) { $c = [W]::Client($h); "$($c.L) $($c.T) $($c.R) $($c.B)" }
+# The buttons are at the right of the bar: new, style, lock, delete.
+function Press-Button($h, $fromRight) { $c = [W]::Client($h); Click ($c.R - [int]($fromRight * $s)) ($c.T + [int](14 * $s)) }
+
+Drag ($r.L + [int](30 * $s)) ($r.T + [int](14 * $s)) -200 100
 $m = [W]::Client($note)
 Check "can be dragged" ([math]::Abs($m.L - $r.L + 200) -le 5 -and [math]::Abs($m.T - $r.T - 100) -le 5) "now $($m.L),$($m.T)"
+Drag ($m.R - 5) ($m.B - 5) 60 40
+$big = [W]::Client($note)
+Check "can be resized by its corner" ([math]::Abs($big.R - $m.R - 60) -le 8 -and [math]::Abs($big.B - $m.B - 40) -le 8) (Edges $note)
+
+Press-Button $note 42
+Check "the padlock is saved" (Wait-For { (Saved).notes[0].locked } 5)
+Start-Sleep 1
+$at = @([int](($big.L + $big.R) / 2), [int](($big.T + $big.B) / 2))
+Check "the note is still there after locking" ([W]::IsWindowVisible($note) -and [W]::At($at[0], $at[1]) -eq $note)
+$before = Edges $note
+Drag ($big.L + 30) ($big.T + 14) -100 50
+Drag ($big.R - 5) ($big.B - 5) 40 40
+Drag ($big.R + 2) ($big.T + 100) 40 0
+Check "a locked note does not move or resize" ((Edges $note) -eq $before) "$before to $(Edges $note)"
+Shot "locked"
+Press-Button $note 42
+Check "it unlocks again" (Wait-For { -not (Saved).notes[0].locked } 5)
+Check "and is still there" ([W]::IsWindowVisible($note))
+Drag ($big.L + 30) ($big.T + 14) -40 20
+Check "and moves again" ((Edges $note) -ne $before)
+
+Press-Button $note 94
+Check "a new note opens" (Wait-For { @(Windows-Of stickybase).Count -eq 2 } 10)
+Start-Sleep 2
+$second = @(Windows-Of stickybase | Where-Object { $_ -ne $note })[0]
+if ($second) { Press-Button $second 16 }
+Check "a blank note is deleted at once" (Wait-For { @(Windows-Of stickybase).Count -eq 1 } 5)
+Press-Button $note 16
+Check "a deleted note leaves the file" (Wait-For { @((Saved).notes).Count -eq 0 } 5)
+Shot "deleted"
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+Check "undo brings it back" (Wait-For { (Saved).notes[0].title -eq "Desktop check" } 5)
+Press-Button $note 42
+Check "locked before restarting" (Wait-For { (Saved).notes[0].locked } 5)
+$m = [W]::Client($note)
 
 Start-Process $exe; Start-Sleep 2
 Check "a second copy does not start" (@(Get-Process stickybase).Count -eq 1)
@@ -198,6 +238,7 @@ Start-Sleep 3
 $note = Note; $again = [W]::Client($note)
 Check "in the same place and size" ("$($again.L) $($again.T) $($again.R) $($again.B)" -eq "$($m.L) $($m.T) $($m.R) $($m.B)") "was $($m.L),$($m.T),$($m.R),$($m.B) now $($again.L),$($again.T),$($again.R),$($again.B)"
 Check "with the same text" ((Saved).notes[0].title -eq "Desktop check")
+Check "still locked" ((Saved).notes[0].locked -and [W]::IsWindowVisible($note))
 Shot "started again"
 
 $used = (Get-Process stickybase).WorkingSet64 / 1MB

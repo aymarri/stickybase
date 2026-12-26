@@ -28,6 +28,10 @@ pub fn attach(window: &WebviewWindow) -> tauri::Result<()> {
     })
 }
 
+pub fn set_locked(window: &WebviewWindow, locked: bool) -> tauri::Result<()> {
+    window.set_resizable(!locked)
+}
+
 pub fn show(window: &WebviewWindow, focus: bool) -> tauri::Result<()> {
     with(window, |w| w.orderFrontRegardless())?;
     if focus {

@@ -73,7 +73,6 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
         .decorations(false)
         .maximizable(false)
         .minimizable(false)
-        .resizable(!note.content.locked)
         .skip_taskbar(true)
         // On macOS, one click ticks a box instead of only selecting the window.
         .accept_first_mouse(true)
@@ -82,7 +81,7 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
         .build()?;
 
     let app = app.clone();
-    let (id, frame) = (note.id, note.frame);
+    let (id, frame, locked) = (note.id, note.frame, note.content.locked);
     window.clone().run_on_main_thread(move || {
         let state = app.state::<App>();
         let others: Vec<_> = {
@@ -100,6 +99,7 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
         // After the position, because the screen decides the scale.
         let _ = window.set_size(LogicalSize::new(frame.width, frame.height));
         let _ = desktop::attach(&window);
+        let _ = desktop::set_locked(&window, locked);
         let hidden = {
             let mut inner = state.lock();
             inner.placed.insert(id);
