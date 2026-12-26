@@ -138,8 +138,14 @@ Check "typing goes into the new note" (Wait-For { (Saved).notes[1].title -eq "x"
 [void](Wait-For { (Saved).notes[1].title -eq "" } 5)
 if ($second) { Press-Button $second 16 }
 Check "a blank note is deleted at once" (Wait-For { @(Windows-Of stickybase).Count -eq 1 } 5)
-Press-Button $note 16
-Check "a deleted note leaves the file" (Wait-For { @((Saved).notes).Count -eq 0 } 5)
+# These machines open windows of their own at times, and a click can get lost to one.
+foreach ($try in 1..2) {
+  Press-Button $note 16
+  $gone = Wait-For { @((Saved).notes).Count -eq 0 } 5
+  if ($gone) { break }
+  "  the click did not delete the note, try $try"
+}
+Check "a deleted note leaves the file" $gone
 Shot "deleted"
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
 Check "undo brings it back" (Wait-For { (Saved).notes[0].title -eq "Desktop check" } 5)
