@@ -266,6 +266,15 @@ textarea::placeholder {
   color: var(--ink);
 }
 
+/* A note with a title that is not in use shows only what was written on it. */
+.away:not(:hover):has(.title:not(:placeholder-shown)) .adders {
+  opacity: 0;
+}
+
+.away:not(:hover):has(.title:not(:placeholder-shown)) textarea::placeholder {
+  color: transparent;
+}
+
 .corner {
   position: absolute;
   right: 0;

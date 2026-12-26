@@ -55,7 +55,7 @@ pub enum Page {
 pub fn open_page(page: Page) -> Result<(), String> {
     let path = match page {
         Page::Source => "",
-        Page::Problem => "/issues/new",
+        Page::Problem => "/issues/new/choose",
         Page::Guide => "/blob/main/docs/USER-GUIDE.md",
         Page::Releases => "/releases",
         Page::Licence => "/blob/main/LICENSE",

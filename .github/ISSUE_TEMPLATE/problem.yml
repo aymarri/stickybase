@@ -1,0 +1,34 @@
+name: Something is wrong
+description: A note is in the wrong place, something does not work, or text was lost
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you did, what you expected and what you saw. A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: Windows 11 24H2, or macOS 15.2 on an M2
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Stickybase version
+      description: Right-click the Stickybase icon and choose About Stickybase.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Desktop report
+      description: >
+        Only needed when a note is in the wrong place. While you can see the problem, choose Help from
+        the Stickybase icon, click "Make a report" and paste the text here. This page is public, so read it first.
+        It names the programs you have open.
+      render: text
