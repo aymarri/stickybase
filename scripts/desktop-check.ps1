@@ -153,10 +153,17 @@ Check "undo brings it back" (Wait-For { (Saved).notes[0].title -eq "Desktop chec
 # Hiding the headings, and dragging an item to where the title was.
 Clear-Screen
 $c = [W]::Client($note)
-Click ($c.L + [int](120 * $s)) ($c.T + [int](106 * $s))
-[System.Windows.Forms.SendKeys]::SendWait("one{ENTER}two{ENTER}three")
 function Order { (@((Saved).notes[0].items) | ForEach-Object text) -join "," }
-Check "items are typed" (Wait-For { (Order) -eq "one,two,three" } 5) (Order)
+# Typing can get lost in the same way as a click. Only try again if none of it arrived.
+foreach ($try in 1..2) {
+  Click ($c.L + [int](120 * $s)) ($c.T + [int](106 * $s))
+  [System.Windows.Forms.SendKeys]::SendWait("one{ENTER}two{ENTER}three")
+  $typed = Wait-For { (Order) -eq "one,two,three" } 5
+  if ($typed -or (Order)) { break }
+  "  the typing did not arrive, try $try. In front: $([W]::Cls([W]::GetForegroundWindow()))"
+  Clear-Screen
+}
+Check "items are typed" $typed (Order)
 $text = (Saved).notes[0].title
 [void](Click-Part $note "Hide title" "Button")
 Check "the button on the title hides it and keeps its text" (Wait-For { $n = (Saved).notes[0]; $n.hideTitle -and $n.title -and $n.title -eq $text } 5)
