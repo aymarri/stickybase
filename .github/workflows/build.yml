@@ -140,7 +140,7 @@ jobs:
       - shell: pwsh
         run: |
           $version = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "(.*)"')[0].Matches.Groups[1].Value
-          ./scripts/update-check.ps1 -Old (Get-Item update-test/old.exe).FullName -New (Get-Item update-test/new.exe).FullName -Signature update-test/new.exe.sig -Version $version
+          ./scripts/update-check.ps1 -Old (Get-Item update-test/old.exe).FullName -New (Get-Item update-test/new.exe).FullName -Signature update-test/new.exe.sig -Version $version -Repeat 5
       - if: always()
         uses: actions/upload-artifact@v6
         with:
