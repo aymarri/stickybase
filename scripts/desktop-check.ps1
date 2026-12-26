@@ -18,6 +18,7 @@ public static class W {
   public struct POINT { public int X, Y; }
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
@@ -74,6 +75,8 @@ function Shot([string]$name) {
   } catch { Write-Host "  no screenshot: $_" }
 }
 function Windows-Of([string]$name) { $ids = @(Get-Process $name -ErrorAction SilentlyContinue | ForEach-Object Id); if ($ids) { [W]::Of([int[]]$ids) } }
+# What is in front at a point, and whether the app meant to be there was minimised.
+function Front($x, $y) { "$([W]::Cls([W]::At($x, $y))), app minimised: $([W]::IsIconic($app))" }
 function Note { @(Windows-Of stickybase)[0] }
 function Rect($h) { $r = New-Object W+RECT; [void][W]::GetWindowRect($h, [ref]$r); $r }
 function Click($x, $y) { [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 150; [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 400 }
@@ -87,8 +90,6 @@ $v = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
 # at the top right, where the note goes.
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 function Clear-Screen([switch]$KeepApps) {
-  # An offer to install Linux, which opens at login on these machines.
-  Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue
   $quiet = 0
   for ($try = 0; $try -lt 20 -and $quiet -lt 3; $try++) {
     $quiet++
@@ -105,6 +106,8 @@ function Clear-Screen([switch]$KeepApps) {
     Start-Sleep -Milliseconds 700
   }
 }
+# An offer to install Linux opens at any time on the Windows 11 machines, over the note.
+[void](Start-Job { while ($true) { Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } })
 Clear-Screen
 
 Start-Process $Installer -ArgumentList "/S" -Wait
@@ -165,15 +168,15 @@ $new = @(Windows-Of charmap)[0]; $c = Rect $new
 Check "an app opened from the desktop covers it" ([W]::At($mid[0], $mid[1]) -eq $new) ([W]::Cls([W]::At($mid[0], $mid[1])))
 Stop-Process -Name charmap -Force; Start-Sleep 1
 [void][W]::ShowWindow($app, 3); Start-Sleep 2
-Check "goes back behind apps" ([W]::At($mid[0], $mid[1]) -eq $app) ([W]::Cls([W]::At($mid[0], $mid[1])))
+Check "goes back behind apps" ([W]::At($mid[0], $mid[1]) -eq $app) (Front $mid[0] $mid[1])
 [W]::WinD(); Start-Sleep 2; [W]::WinD(); Start-Sleep 2
-Check "behind apps after Win+D twice" ([W]::At($mid[0], $mid[1]) -eq $app) ([W]::Cls([W]::At($mid[0], $mid[1])))
+Check "behind apps after Win+D twice" ([W]::At($mid[0], $mid[1]) -eq $app) (Front $mid[0] $mid[1])
 
 Stop-Process -Name explorer -Force
 if (-not (Wait-For { Get-Process explorer -ErrorAction SilentlyContinue } 5)) { Start-Process explorer }
 Start-Sleep 6
 Clear-Screen -KeepApps
-Check "behind apps after Explorer restarts" ([W]::At($mid[0], $mid[1]) -eq $app) ([W]::Cls([W]::At($mid[0], $mid[1])))
+Check "behind apps after Explorer restarts" ([W]::At($mid[0], $mid[1]) -eq $app) (Front $mid[0] $mid[1])
 [W]::WinD()
 Check "visible after Explorer restarts and Win+D" (Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6) ([W]::Cls([W]::At($mid[0], $mid[1])))
 Shot "after Explorer restart"
