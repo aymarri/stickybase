@@ -87,6 +87,8 @@ $v = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
 # at the top right, where the note goes.
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 function Clear-Screen([switch]$KeepApps) {
+  # An offer to install Linux, which opens at login on these machines.
+  Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue
   $quiet = 0
   for ($try = 0; $try -lt 20 -and $quiet -lt 3; $try++) {
     $quiet++
@@ -193,6 +195,7 @@ Drag ($m.R - 5) ($m.B - 5) 60 40
 $big = [W]::Client($note)
 Check "can be resized by its corner" ([math]::Abs($big.R - $m.R - 60) -le 8 -and [math]::Abs($big.B - $m.B - 40) -le 8) (Edges $note)
 
+Clear-Screen
 Press-Button $note 42
 Check "the padlock is saved" (Wait-For { (Saved).notes[0].locked } 5)
 Start-Sleep 1
@@ -210,6 +213,7 @@ Check "and is still there" ([W]::IsWindowVisible($note))
 Drag ($big.L + 30) ($big.T + 14) -40 20
 Check "and moves again" ((Edges $note) -ne $before)
 
+Clear-Screen
 Press-Button $note 94
 Check "a new note opens" (Wait-For { @(Windows-Of stickybase).Count -eq 2 } 10)
 Start-Sleep 2
