@@ -13,6 +13,8 @@ $note = @(Windows-Of stickybase)[0]
 Start-Process notepad; [void](Wait-For { Windows-Of notepad }); Start-Sleep 2
 $pad = @(Windows-Of notepad)[0]
 $c = [W]::Client($note); $x = [int](($c.L + $c.R) / 2); $y = [int](($c.T + $c.B) / 2)
+$job = Start-Job { while ($true) { Stop-Process -Name WWAHost, StartMenuExperienceHost, wsl, WindowsTerminal -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 300 } }
+Start-Sleep 5
 $clicks = 0; $covered = 0
 foreach ($round in 1..15) {
   [void][W]::ShowWindow($pad, 3); Start-Sleep -Milliseconds 700
