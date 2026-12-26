@@ -18,6 +18,21 @@ public static class P {
       o.Add(c + " '" + t + "' visible " + IsWindowVisible(h) + " answers " + ok); } return true; }, IntPtr.Zero); return o.ToArray(); }
 }
 '@
+Add-Type @'
+using System; using System.Text; using System.Collections.Generic; using System.Diagnostics; using System.Threading; using System.Runtime.InteropServices;
+public static class F {
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+  static List<string> log = new List<string>();
+  public static void Start() { var t = new Thread(() => { IntPtr last = (IntPtr)(-1);
+    while (true) { var h = GetForegroundWindow(); if (h != last) { last = h; uint p; GetWindowThreadProcessId(h, out p); var c = new StringBuilder(99); GetClassNameW(h, c, 99);
+      string n = "?"; try { n = Process.GetProcessById((int)p).ProcessName; } catch {}
+      lock (log) log.Add(DateTime.Now.ToString("HH:mm:ss.fff") + " " + n + " " + c); } Thread.Sleep(3); } }); t.IsBackground = true; t.Start(); }
+  public static string[] Take() { lock (log) { var a = log.ToArray(); log.Clear(); return a; } }
+}
+'@
+[F]::Start()
 [void](Start-Job { while ($true) { Stop-Process -Name wsl, WWAHost -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } })
 Clear-Screen
 Start-Process $Old -ArgumentList "/S" -Wait
@@ -45,9 +60,11 @@ $bad = 0; $end = (Get-Date).AddMinutes(11); $n = 0
 while ((Get-Date) -lt $end) {
   $n++
   Start-Process $exe; [void](Wait-For { Note } 30); Start-Sleep 3; $note = Note
-  $where = Menu "Check for updates"
+  [void][F]::Take(); $from = Get-Date -Format "HH:mm:ss.fff"
+  $where = Menu "Check for updates"; $to = Get-Date -Format "HH:mm:ss.fff"; $front = [F]::Take()
+  if ($n -le 2) { "GOOD? $n $from to $to"; $front | ForEach-Object { "  front $_" } }
   if (-not (Wait-For { About } 12)) {
-    $bad++; "BAD $n  $where"; Shot "bad"
+    $bad++; "BAD $n  $where $from to $to"; $front | ForEach-Object { "  front $_" }; Shot "bad"
     [P]::All(@(Get-Process stickybase)[0].Id) | ForEach-Object { "  $_" }
     "  second try: $(Menu 'Check for updates')"
     "  opened now: $(Wait-For { About } 12)"

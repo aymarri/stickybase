@@ -242,10 +242,15 @@ Measured on 26 December 2026 on GitHub's Windows 11 (build 26200) and Windows Se
 | Computer restart | Passes on the laptop |
 | Screen made smaller, so that the note is outside it | The note moves back into view |
 | Keyboard only: reach a note, move, resize, add, switch, open Help | Passes on both machines |
-| Memory, app and web view together, private working set | 54 to 78 MB with one note, 88 to 122 MB with three |
+| Memory, app and web view together, private working set | 54 to 78 MB with one note, 84 to 122 MB with three |
 | Processor time when idle, one note | 0 to 172 ms in 15 seconds |
 | Display scale changed from 100% to 150% and back | The note resizes within a second or so, keeps its distance from the screen edge, and is the same after a restart |
-| Hiding and showing the title | Passes on both machines, and the text is kept |
+| Hiding and showing the title and the subheading | Passes on both machines, also after a restart, and the text is kept |
+| With both hidden, dragging an item to the very top with a real mouse | Passes on both machines, also when it is dropped on the bar |
+| Installing 0.2.0 by hand over 0.1.0 | Passes on both machines. The notes and "Start at login" are kept |
+| Updating from inside the app, with "Start at login" on and off | Passes on both machines. The new version opens by itself with the same notes |
+| No connection, no newer version, an older version, a changed file | Each shows its own message, and nothing is installed |
+| 87 updates in a row on Windows 11, with the test leaving the program file alone | The installer never stopped. It does stop if another program is reading that file at the same moment, and then offers Retry |
 | Several monitors, screen readers | Not tested |
 
 Windows 10 and macOS builds are labelled as beta until someone has run the desktop checks on them.
