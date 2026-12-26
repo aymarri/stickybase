@@ -91,6 +91,8 @@ The app checks the order when another window comes to the front, several times a
 
 If this fails on a real PC, the fallback is to make the note a child of the window that holds the desktop icons. [desktop-todo-widget](https://github.com/alanfloyd-dev/desktop-todo-widget/blob/HEAD/docs/desktop-mode.md) documents that method. It relies on undocumented parts of Windows, and must recover when Explorer restarts. Windows 10 handles Show Desktop differently and needs its own test.
 
+Windows tells ordinary windows when the display scale changes, but tells a note only when it moves, and does not resize a window that a program is moving. So once a second the app compares each note's scale with its screen's, and resizes the note itself.
+
 ### macOS
 
 The note's window level is set just above the desktop icons, and it is marked as stationary so Mission Control leaves it in place. This still has to be proven on a real Mac, including typing in a note and clicking the wallpaper to show the desktop.
@@ -168,8 +170,10 @@ Measured on 26 December 2026 on GitHub's Windows 11 (build 26200) and Windows Se
 | Computer restart | Passes on the laptop |
 | Screen made smaller, so that the note is outside it | The note moves back into view |
 | Keyboard only: reach a note, move, resize, add, switch, open Help | Passes on both machines |
-| Memory, app and web view together, private working set | 54 to 78 MB with one note, 92 to 109 MB with three |
-| Processor time when idle, one note | 0 to 31 ms in 15 seconds |
+| Memory, app and web view together, private working set | 54 to 78 MB with one note, 88 to 122 MB with three |
+| Processor time when idle, one note | 0 to 172 ms in 15 seconds |
+| Display scale changed from 100% to 150% and back | The note resizes within a second or so, keeps its distance from the screen edge, and is the same after a restart |
+| Hiding and showing the title | Passes on both machines, and the text is kept |
 | Several monitors, screen readers | Not tested |
 
 Windows 10 and macOS builds are labelled as beta until someone has run the desktop checks on them.

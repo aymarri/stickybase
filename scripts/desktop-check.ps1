@@ -200,7 +200,14 @@ Check "still visible 3 seconds later" ([W]::At($mid[0], $mid[1]) -eq $note)
 Shot "after Win+D"
 Click $tick[0] $tick[1]
 Check "can be ticked while the desktop is shown" (Wait-For { -not (Saved).notes[0].items[0].done } 5)
-Check "still visible after that click" ([W]::At($mid[0], $mid[1]) -eq $note)
+$over = [W]::At($mid[0], $mid[1])
+if ($over -ne $note) {
+  "  covered by $([W]::Cls($over)) of $((Get-Process | Where-Object MainWindowHandle -eq $over).ProcessName), note visible: $([W]::IsWindowVisible($note))"
+  Shot "covered after a click"
+  $from = Get-Date
+  "  came back: $(Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 5) after $([int]((Get-Date) - $from).TotalMilliseconds) ms"
+}
+Check "still visible after that click" ($over -eq $note) ([W]::Cls($over))
 
 Start-Process charmap
 [void](Wait-For { Windows-Of charmap }); Start-Sleep 1
