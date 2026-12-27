@@ -80,7 +80,7 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
         builder = builder.additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion");
     }
     if probe == "region" {
-        builder = builder.initialization_script("addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.bar .mover { app-region: drag }'; document.head.append(s); });");
+        builder = builder.initialization_script("const s = new CSSStyleSheet(); s.replaceSync('.bar .mover { app-region: drag }'); document.adoptedStyleSheets = [s];");
     }
     let window = builder
         .title("Stickybase")
