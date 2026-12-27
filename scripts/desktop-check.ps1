@@ -416,9 +416,9 @@ Check "a second copy does not start" (@(Get-Process stickybase).Count -eq 1)
 
 # Stands in for logging in again: stop the app, then run what Windows would run.
 $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Stickybase
-Check "set to start at login" ("$run" -like "*stickybase.exe*") "$run"
+Check "set to start at login" ("$run" -like "*stickybase.exe* --at-login") "$run"
 Stop-Process -Name stickybase -Force; Start-Sleep 1
-Start-Process ("$run".Trim().Trim('"'))
+if ("$run" -match '^"(.+)" (.+)$') { Start-Process $Matches[1] $Matches[2] }
 Check "comes back when started again" (Wait-For { Note } 20)
 Start-Sleep 3
 $note = Note; $again = [W]::Client($note)
@@ -430,6 +430,9 @@ Shot "started again"
 
 # Starting it again is how to reach a note from the keyboard.
 Start-Process charmap; [void](Wait-For { Windows-Of charmap }); Start-Sleep 1
+$other = [W]::GetForegroundWindow()
+Start-Process $exe "--at-login"; Start-Sleep 3
+Check "Windows starting it late at login leaves the keyboard alone" ([W]::GetForegroundWindow() -eq $other -and $other -ne $note -and @(Get-Process stickybase).Count -eq 1) ([W]::Cls([W]::GetForegroundWindow()))
 Start-Process $exe
 Check "starting it again gives a note the keyboard" (Wait-For { [W]::GetForegroundWindow() -eq $note } 5) ([W]::Cls([W]::GetForegroundWindow()))
 Stop-Process -Name charmap -Force

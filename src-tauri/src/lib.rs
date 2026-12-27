@@ -20,9 +20,13 @@ use tauri::{Manager, RunEvent};
 pub fn run() {
     let app = tauri::Builder::default()
         // First, so that a second copy stops before it does anything else.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            // Starting it again is also the way to reach the notes by keyboard.
-            windows::show_and_focus(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            // Windows starts apps up to a minute after someone logs in. Whoever opened Stickybase
+            // before that is already typing somewhere, so this must not take the keyboard.
+            if !startup::is_at_login(&args) {
+                // Starting it again is also the way to reach the notes by keyboard.
+                windows::show_and_focus(app);
+            }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())

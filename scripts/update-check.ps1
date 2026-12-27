@@ -14,7 +14,8 @@ Clear-Screen
 
 $exe = "$env:LOCALAPPDATA\Stickybase\stickybase.exe"
 $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
-function At-Login { "$((Get-ItemProperty $run -ErrorAction SilentlyContinue).Stickybase)" }
+# Older versions did not add the last part.
+function At-Login { "$((Get-ItemProperty $run -ErrorAction SilentlyContinue).Stickybase)" -replace " --at-login$" }
 function Installed { if (Test-Path $exe) { (Get-Item $exe).VersionInfo.ProductVersion } }
 function Notes { (Saved).notes | ConvertTo-Json -Depth 9 -Compress }
 function Stop-App { Stop-Process -Name stickybase -Force -ErrorAction SilentlyContinue; Start-Sleep 1 }

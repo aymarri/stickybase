@@ -82,7 +82,7 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 | `scripts/desktop-tools.ps1` | What both of those share |
 | `scripts/release-files.sh` | Signs a release for the updater and writes `latest.json` |
 
-The rest of the app asks `desktop` to place a note and does not know how each system does it. Each note is its own window. Only one copy of the app can run at a time.
+The rest of the app asks `desktop` to place a note and does not know how each system does it. Each note is its own window. Only one copy of the app can run at a time. Starting it again gives the first note the keyboard, except when the system does that at login. Windows can do so up to a minute after someone logs in, when they may already be typing in another app.
 
 ## Staying on the desktop
 
@@ -288,7 +288,7 @@ Measured on 26 and 27 December 2026 on GitHub's Windows 11 (build 26200) and Win
 | Going back to a daily copy, and undoing that | Passes on both machines, while the note stays open |
 | Keyboard only: reach a note, move, resize, add, switch, open Help | Passes on both machines |
 | Memory, app and web view together, private working set | About 50 to 84 MB with one note, 80 to 122 MB with three |
-| Find or add over another app, with typing straight after the keys | Works in all of 103 tries on Windows Server 2025 |
+| Find or add over another app, with typing straight after the keys | Works in all of 206 tries on Windows Server 2025 |
 | Going to a note, from another app or with the desktop shown | Works in all of 51 tries on both machines. The note can be seen within 0.13 s and has the keyboard within 0.16 s |
 | Searching 10,000 items, in Chromium | 9 to 63 ms for each letter |
 | Memory of Find or add, once it has been opened | About 25 to 35 MB |
