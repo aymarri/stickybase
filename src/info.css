@@ -213,6 +213,10 @@ button.link {
   gap: 8px;
 }
 
+h1 + .switch {
+  margin-top: 14px;
+}
+
 input[type="checkbox"] {
   flex: none;
   width: 17px;
@@ -281,7 +285,7 @@ input[type="checkbox"] {
 
 .field input {
   min-width: 0;
-  accent-color: var(--bar);
+  accent-color: var(--ink);
 }
 
 .copies {

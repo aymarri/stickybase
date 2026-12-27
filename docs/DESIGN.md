@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 26 December 2026. Status: version 0.1.0 is published, and 0.2.0 is being tested on Windows 11. Windows 10 and macOS are beta because nobody has tried them on a real computer yet.
+Date: 27 December 2026. Status: version 0.2.0 is published, and 1.0.0 is being tested. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
 
 ## Purpose
 
@@ -10,25 +10,29 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 
 ## Scope
 
-### Version 1
+### What it does
 
 | Area | Behaviour |
 |---|---|
 | Notes | Any number. Each has its own position, size and style. |
 | Content | Title, subheading, plain text lines and tickbox items. Items can be added, edited, ticked, deleted and dragged into a new order. The title and subheading can each be hidden, which keeps their text and moves the items up. With both hidden, an item can be dragged to the very top. |
+| Undo | Every change to a note's text and list can be undone and done again, with the keyboard or with two buttons in the bar. |
+| Finished items | They can be removed or unticked all at once. A switch on each note moves them to the bottom by themselves. It is off unless someone turns it on. |
+| Links | An item with a web address has a button that opens it in the browser. |
 | Moving and resizing | Drag the top of the note to move it, or an edge or corner to resize it. A lock prevents accidental changes to position and size. Ticking still works when locked. |
 | Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
 | Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size. |
 | Startup | Starts at login. This can be turned off. |
-| Tray or menu bar icon | New note, show or hide notes, bring back a deleted note, start at login, help, about, check for updates, quit. |
+| Tray or menu bar icon | New note, show or hide notes, bring back a deleted note, start at login, settings, help, about, check for updates, quit. |
+| Settings | A page next to Help and About: start at login, the look of new notes, going back to an earlier day, and removing deleted notes and old copies for good. |
 | Help and About | An ordinary window with common questions, keyboard shortcuts, the version, updates and the licences. |
 | Updates | Only when someone clicks **Check for updates**. On Windows the app then downloads and installs the new version. On a Mac it opens the releases page. |
 | Keyboard | Everything can be done without a mouse, including moving and resizing. |
 | Taskbar or Dock | No entry. |
-| Deleting | A deleted note can be undone for a short time. |
-| Saving | Automatic, on the computer only. |
+| Deleting | A deleted note can be undone for a short time in its place, and brought back from the icon's menu for 30 days. |
+| Saving | Automatic, on the computer only, with daily copies. |
 
-### Not in version 1
+### Not planned for now
 
 Reminders, recurring tasks, cloud sync, accounts, images, Markdown and Linux. The app also never checks for updates by itself.
 
@@ -58,13 +62,14 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 
 | Part | Job |
 |---|---|
-| `src/` | The note interface, and the Help and About window |
+| `src/` | The note interface, and the window with Help, Settings and About |
 | `src-tauri/src/notes` | Note data and the rules for changing it |
-| `src-tauri/src/storage` | Loading, saving and backups |
+| `src-tauri/src/storage` | Loading, saving, backups and daily copies |
 | `src-tauri/src/desktop/windows` | Keeping notes on the Windows desktop |
 | `src-tauri/src/desktop/macos` | Keeping notes on the macOS desktop |
-| `src-tauri/src/placement` | Finding a visible position for a note |
+| `src-tauri/src/placement` | Finding a visible position for a note, and its own screen again |
 | `src-tauri/src/windows` | Opening, showing and hiding note windows |
+| `src-tauri/src/settings` | What the Settings page can do |
 | `src-tauri/src/info` | Opening Help and About, and the few web pages and files they link to |
 | `src-tauri/src/update` | Looking for a new version and installing it |
 | `src-tauri/src/tray` | Tray and menu bar icon |
@@ -106,11 +111,29 @@ The note's window level is set just above the desktop icons, and it is marked as
 
 Notes are stored in one JSON file in the app's data folder. It carries a version number so later releases can upgrade it. A save writes a new file and then swaps it in, and the previous good copy is kept as a backup. If the main file cannot be read, the app loads the backup and tells the user.
 
-If a saved position is no longer on any screen, for example after unplugging a monitor, the note moves onto a visible one.
+Before the first change of each day, the app copies the notes file to `backups/notes-<date>.json` and keeps the newest seven. They are counted, not dated, so someone who comes back after a month still has seven. If both main files are damaged, the app opens the newest copy that it can read.
+
+Going back to a copy replaces every note. The notes from before that moment are first saved as `backups/before-<date and time>.json`, and the newest five of those are kept, so going back can be undone. Each note window has a number for the version it is showing. A window that is still sending typing from before the change has an old number, and the app ignores it.
+
+The last 10 deleted notes stay in the notes file for 30 days. A note that was blank when it was deleted is not kept.
+
+## Undo
+
+Each note remembers its last 50 changes in memory. A change holds the text and list from before and after it, so one method covers typing, ticking, dragging, pasting and clearing. Typing in one place counts as one change until there is a pause of a second. The browser's own undo only knows about typing in one box, so it is switched off.
+
+Colour, font, size and position are not part of undo, because they can be set back directly.
+
+## Several screens
+
+For each note the app saves its home, which is the place where a person last put it, and the screen that was on. When that screen goes away, the note moves onto one that is left, and the saved home doesn't change. When the screen is back, the note goes home. The app waits until the screens have been quiet for a moment, because Windows reports several changes when one is plugged in.
+
+Only a person can change the home, by dragging, resizing or using the arrow keys on the top strip. On Windows, moving a note to another screen with <kbd>Win</kbd> + <kbd>Shift</kbd> + an arrow key doesn't change it.
 
 ## Privacy and security
 
-The app goes online only when someone clicks **Check for updates** or **Update and restart**. It then fetches `latest.json` and the installer from this project's GitHub releases, and sends nothing about the person or their notes. This happens in Rust, so the pages themselves have no permission to go online. Help and About can open six fixed web addresses, in the browser and only when a button is clicked. Note text is always shown as text and never run as code. The interface can only call the few functions it needs.
+The app goes online only when someone clicks **Check for updates** or **Update and restart**. It then fetches `latest.json` and the installer from this project's GitHub releases, and sends nothing about the person or their notes. This happens in Rust, so the pages themselves have no permission to go online. Help and About can open six fixed web addresses, in the browser and only when a button is clicked. A link in a note opens in the browser in the same way. The app accepts only `http` and `https` addresses, and refuses one with a user name in it, because that can make an address look like another website. Note text is always shown as text and never run as code.
+
+Deleted text stays in the notes file and the daily copies for a while. **Remove deleted notes and old copies** in Settings deletes it. The files are not encrypted. The interface can only call the few functions it needs.
 
 ## Updates
 
@@ -226,7 +249,7 @@ GitHub Actions also installs the app on Windows 11 and Windows Server 2025 machi
 | System | Tester |
 |---|---|
 | Windows 11 | Project owner |
-| Windows 10 | Needed |
+| Windows 10 | Tested on a real computer |
 | macOS | Needed |
 
 ### Results so far
@@ -253,7 +276,7 @@ Measured on 26 December 2026 on GitHub's Windows 11 (build 26200) and Windows Se
 | 87 updates in a row on Windows 11, with the test leaving the program file alone | The installer never stopped. It does stop if another program is reading that file at the same moment, and then offers Retry |
 | Several monitors, screen readers | Not tested |
 
-Windows 10 and macOS builds are labelled as beta until someone has run the desktop checks on them.
+The macOS build is labelled as beta until someone has run the desktop checks on a real Mac.
 
 ## Risks
 

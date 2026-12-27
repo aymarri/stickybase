@@ -8,7 +8,7 @@ const base = "http://localhost:4173";
 
 const item = (text, done = false, kind = "tick") => ({ kind, text, done });
 const note = (title, subheading, items, background, font, fontSize = 15, hidden = false) => ({
-  title, subheading, items, style: { background, font, fontSize }, locked: false, hideTitle: hidden, hideSubheading: hidden || !subheading,
+  title, subheading, items, style: { background, font, fontSize }, locked: false, finishedLast: false, hideTitle: hidden, hideSubheading: hidden || !subheading,
 });
 const notes = {
   today: note("Today", "Saturday errands",
@@ -30,9 +30,19 @@ const notes = {
     await page.addInitScript(([content, version]) => {
       let id = 0;
       const answers = {
-        load_note: { content, notice: null, blocked: false },
+        load_note: { content, notice: null, blocked: false, generation: 1 },
         app_info: { version, system: "windows" },
         list_fonts: ["Arial", "Georgia"],
+        load_settings: {
+          startAtLogin: true,
+          newNotes: { background: "#ffe27a", font: "Nunito", fontSize: 15, finishedLast: false },
+          copies: [
+            { name: "notes-2026-12-27.json", day: "2026-12-27", time: null, notes: ["Today", "Lisbon", "This week"] },
+            { name: "notes-2026-12-24.json", day: "2026-12-24", time: null, notes: ["Today", "Lisbon"] },
+            { name: "notes-2026-12-22.json", day: "2026-12-22", time: null, notes: ["Today"] },
+          ],
+          deleted: 2,
+        },
       };
       window.__TAURI_INTERNALS__ = {
         metadata: { currentWindow: { label: "note-1" }, currentWebview: { label: "note-1", windowLabel: "note-1" } },
@@ -87,6 +97,8 @@ const notes = {
   }
 
   const hover = await open("/index.html", small, notes.today);
+  // A change, so that the undo button is there.
+  await hover.click(".item:nth-child(3) input");
   await hover.hover(".item:nth-child(3)");
   await onWallpaper(hover, "note.jpg");
 
@@ -107,5 +119,9 @@ const notes = {
 
   const help = await open("/info.html#help", { width: 560, height: 640 }, null);
   await help.screenshot({ path: path.join(out, "help.png") });
+
+  const settings = await open("/info.html#settings", { width: 560, height: 820 }, null);
+  await settings.waitForTimeout(300);
+  await settings.screenshot({ path: path.join(out, "settings.png") });
   await browser.close();
 })();
