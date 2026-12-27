@@ -40,7 +40,22 @@ public static class W {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowW(string c, string t);
   // What Windows sends the app when someone right-clicks its icon next to the clock.
   public static bool RightClickIcon() { var h = FindWindowW("tray_icon_app", null); return h != IntPtr.Zero && PostMessage(h, 6002, IntPtr.Zero, (IntPtr)0x204) && PostMessage(h, 6002, IntPtr.Zero, (IntPtr)0x205); }
-  public static IntPtr Menu() { return FindWindowW("#32768", null); }
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string c, string t);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr menu);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetMenuStringW(IntPtr menu, uint item, StringBuilder s, int max, uint f);
+  [DllImport("user32.dll")] static extern bool GetMenuItemRect(IntPtr h, IntPtr menu, uint item, out RECT r);
+  // The items of the menu that is open: "name|x|y" for each, with the middle of the item.
+  public static string[] MenuItems() {
+    var found = new List<string>(); var h = IntPtr.Zero;
+    while ((h = FindWindowExW(IntPtr.Zero, h, "#32768", null)) != IntPtr.Zero) {
+      if (!IsWindowVisible(h)) continue;
+      var menu = SendMessageW(h, 0x1E1, IntPtr.Zero, IntPtr.Zero);
+      for (int i = 0; i < GetMenuItemCount(menu); i++) {
+        var s = new StringBuilder(256); RECT r; GetMenuStringW(menu, (uint)i, s, 256, 0x400);
+        if (!GetMenuItemRect(IntPtr.Zero, menu, (uint)i, out r)) GetMenuItemRect(h, menu, (uint)i, out r);
+        if (s.Length > 0) found.Add(s + "|" + (r.L + r.R) / 2 + "|" + (r.T + r.B) / 2); } }
+    return found.ToArray(); }
   public static void Close(IntPtr h) { PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d, int mode, byte[] m);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettingsW(byte[] m, uint f);
@@ -175,13 +190,20 @@ function Click-Part($h, [string]$name, [string]$kind = "") {
 # The icon's menu, opened by telling the app about a click that no person made. Now and then
 # Windows closes such a menu at once, so this tries again and says so.
 function Pick-From-Menu([string]$name, [scriptblock]$worked, [string]$picture = "") {
+  # Windows' own list of the items, because a screen reader's view of a menu is not always there.
   foreach ($try in 1..3) {
     [void][W]::SetCursorPos(400, 400)
     if (-not [W]::RightClickIcon()) { return $false }
     Start-Sleep 1
     if ($picture) { Shot $picture }
-    if ((Click-Part ([W]::Menu()) $name "MenuItem") -and (Wait-For $worked 10)) { return $true }
-    Write-Host "  the menu did not work, try $try"
+    $items = [W]::MenuItems()
+    $item = @($items | Where-Object { $_ -like "$name|*" })[0]
+    if ($item) {
+      $at = $item -split "\|"
+      Click ([int]$at[1]) ([int]$at[2])
+      if (Wait-For $worked 10) { return $true }
+    }
+    Write-Host "  the menu did not work, try $try. It has: $($items -join ', ')"
   }
   $false
 }
