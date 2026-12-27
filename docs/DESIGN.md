@@ -97,7 +97,7 @@ Stickybase keeps every note directly above the window that holds the desktop ico
 
 On Windows build 26100, the raised desktop turned out to be an ordinary window. That means the note never has to be "always on top", even briefly, so it has no way to get stuck in front of an app.
 
-The app checks the order when another window comes to the front, several times a second for a moment after that, and once a second otherwise.
+The app checks the order when another window comes to the front or is minimised, several times a second for a moment after that, and once a second otherwise. It needs both signs, because Windows doesn't report a new front window when the desktop was already in front.
 
 If this fails on a real PC, the fallback is to make the note a child of the window that holds the desktop icons. [desktop-todo-widget](https://github.com/alanfloyd-dev/desktop-todo-widget/blob/HEAD/docs/desktop-mode.md) documents that method. It relies on undocumented parts of Windows, and must recover when Explorer restarts. Windows 10 handles Show Desktop differently and needs its own test.
 
@@ -260,6 +260,7 @@ Measured on 26 and 27 December 2026 on GitHub's Windows 11 (build 26200) and Win
 |---|---|
 | Behind normal and maximised apps, and after Win+D | Passes on both machines and the laptop |
 | Time to reappear after Win+D | 6 to 124 ms |
+| The same when the desktop was already in front, after Explorer restarts | Under 200 ms in all of 72 tries on Windows 11. Version 0.2.0 took up to a second in 17 of 70 |
 | 90 clicks on a note while the desktop is shown, on each machine | Nothing ever covered the note |
 | Explorer restart | Passes on both machines |
 | Computer restart | Passes on the laptop |
