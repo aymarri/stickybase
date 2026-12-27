@@ -40,6 +40,7 @@ public static class W {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowW(string c, string t);
   // What Windows sends the app when someone right-clicks its icon next to the clock.
   public static bool RightClickIcon() { var h = FindWindowW("tray_icon_app", null); return h != IntPtr.Zero && PostMessage(h, 6002, IntPtr.Zero, (IntPtr)0x204) && PostMessage(h, 6002, IntPtr.Zero, (IntPtr)0x205); }
+  public static IntPtr Menu() { return FindWindowW("#32768", null); }
   public static void Close(IntPtr h) { PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d, int mode, byte[] m);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettingsW(byte[] m, uint f);
@@ -158,14 +159,15 @@ function Parts($h, [string]$name, [string]$kind = "") {
     $from = if ($h) { [Windows.Automation.AutomationElement]::FromHandle($h) } else { [Windows.Automation.AutomationElement]::RootElement }
     $named = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), $name
     @($from.FindAll([Windows.Automation.TreeScope]::Descendants, $named) | Where-Object { -not $kind -or $_.Current.ControlType.ProgrammaticName -eq "ControlType.$kind" })
-  } catch { @() }
+    $script:trouble = ""
+  } catch { $script:trouble = " Error: $_"; @() }
 }
 function Middle($part) { $b = $part.Current.BoundingRectangle; @([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)) }
 # A real click on the thing with this name.
 function Click-Part($h, [string]$name, [string]$kind = "") {
   $script:part = $null
   $found = Wait-For { $script:part = @(Parts $h $name $kind)[0]; $script:part } 10
-  if (-not $found) { Write-Host "  did not find '$name'. There is: $(Page-Text $h)"; return $false }
+  if (-not $found) { Write-Host "  did not find '$name'. There is: $(Page-Text $h)$script:trouble"; return $false }
   $at = Middle $script:part
   Click $at[0] $at[1]
   return $true
@@ -178,7 +180,7 @@ function Pick-From-Menu([string]$name, [scriptblock]$worked, [string]$picture = 
     if (-not [W]::RightClickIcon()) { return $false }
     Start-Sleep 1
     if ($picture) { Shot $picture }
-    if ((Click-Part $null $name "MenuItem") -and (Wait-For $worked 10)) { return $true }
+    if ((Click-Part ([W]::Menu()) $name "MenuItem") -and (Wait-For $worked 10)) { return $true }
     Write-Host "  the menu did not work, try $try"
   }
   $false
