@@ -13,7 +13,8 @@ mod system;
 mod system;
 
 pub use system::{
-    attach, hide, letter_of, person_is_moving, report, screen_id, set_locked, show, start, uncover,
+    attach, hide, letter_of, person_is_moving, report, screen_id, set_locked, show, start,
+    take_keyboard, uncover,
 };
 use tauri::{AppHandle, WebviewWindow};
 

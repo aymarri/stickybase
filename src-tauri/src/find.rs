@@ -17,7 +17,10 @@ use std::{
     },
     time::Duration,
 };
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
 
 const LABEL: &str = "find";
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -25,24 +28,44 @@ const GONE: &str = "That note is no longer there.";
 const NO_ANSWER: &str = "The note did not answer, so nothing was changed. Try again.";
 const UNSURE: &str = "The note took too long to answer. Look at it before you try again.";
 
+/// What the page is told when its window opens again.
+#[derive(Serialize, Clone)]
+struct Opened<'a> {
+    field: &'a str,
+    /// It was closed, so nothing that was typed there is still needed.
+    fresh: bool,
+}
+
 /// Opens the window with the cursor in the field "find" or "add", or switches to it.
+///
+/// Loading its page takes up to half a second, and letters that are typed meanwhile are lost.
+/// So closing it only hides it, and from the second time on it is there at once.
 /// Must not be called from a menu or a command that is not async: that freezes on Windows.
 pub fn open(app: &AppHandle, field: &str) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(LABEL) {
-        app.emit_to(LABEL, "field", field)?;
+        let fresh = !window.is_visible()?;
+        app.emit_to(LABEL, "open", Opened { field, fresh })?;
+        window.show()?;
         window.unminimize()?;
         return window.set_focus();
     }
     let url = WebviewUrl::App(format!("find.html#{field}").into());
-    WebviewWindowBuilder::new(app, LABEL, url)
+    let window = WebviewWindowBuilder::new(app, LABEL, url)
         .title("Find or add")
         .inner_size(460.0, 480.0)
         .min_inner_size(320.0, 260.0)
         .maximizable(false)
         .center()
-        .build()?
-        // Windows may leave the keyboard with the app where the keys were pressed.
-        .set_focus()
+        .build()?;
+    let hidden = window.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = hidden.hide();
+        }
+    });
+    // Windows may leave the keyboard with the app where the keys were pressed.
+    window.set_focus()
 }
 
 /// Something that a note has to do to itself. The names match `Change` in src/model.ts.
@@ -260,7 +283,6 @@ pub async fn find_go(
     tauri::async_runtime::spawn_blocking(move || {
         windows::go_to(&handle, &target, &window);
         let _ = handle.emit_to(target.label(), "found", item);
-        let _ = window.destroy();
     })
     .await
     .map_err(|e| e.to_string())

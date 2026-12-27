@@ -86,6 +86,13 @@ export class FindPage {
     );
   }
 
+  /** Forgets what was typed, but not the note that was picked. */
+  reset(): void {
+    this.text.value = this.query.value = "";
+    this.say("");
+    this.show();
+  }
+
   focus(field: "find" | "add"): void {
     const box = field === "add" ? this.text : this.query;
     box.focus();

@@ -11,12 +11,22 @@ const page = new FindPage(document.getElementById("page")!, {
   tick: (note, item, done) => invoke("find_tick", { note, item, done }),
   add: (note, text) => invoke("find_add", { note, text }),
   go: (note, item) => invoke("find_go", { note, item }),
-  close: () => void getCurrentWindow().close(),
+  close: () => {
+    void getCurrentWindow().close();
+    // Ready for what is typed the next time, before the page hears that it is open.
+    page.reset();
+    page.focus("add");
+  },
 });
 
 const goTo = (field: string) => page.focus(field === "#add" || field === "add" ? "add" : "find");
 goTo(location.hash);
-await listen<string>("field", (e) => goTo(e.payload));
+// Closing the window only hides it, so it can open again at once.
+await listen<{ field: string; fresh: boolean }>("open", ({ payload: { field, fresh } }) => {
+  if (fresh) page.reset();
+  goTo(field);
+  void page.refresh();
+});
 // Every change to a note is saved a moment later.
 await listen("saved", () => void page.refresh());
 await page.refresh();

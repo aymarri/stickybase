@@ -155,6 +155,17 @@ it("Escape closes it, but not while a word is being composed", () => {
   expect(actions.close).toHaveBeenCalled();
 });
 
+it("starts empty when it opens again, with the same note", () => {
+  text().value = "half";
+  note().value = "1";
+  note().dispatchEvent(new Event("change"));
+  search("milk");
+  page.reset();
+  expect(text().value).toBe("");
+  expect(rows()).toEqual([]);
+  expect(note().value).toBe("1");
+});
+
 it("can't be used when the notes could not be opened", async () => {
   actions.load.mockResolvedValue(found({ notes: [], blocked: true }));
   await page.refresh();

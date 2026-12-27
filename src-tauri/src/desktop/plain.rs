@@ -27,7 +27,12 @@ pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     window.hide()
 }
 
-pub fn uncover(_note: &WebviewWindow, _asker: &WebviewWindow, _checks: u32) -> bool {
+pub fn uncover(_note: &WebviewWindow, _checks: u32) -> bool {
+    true
+}
+
+pub fn take_keyboard(note: &WebviewWindow) -> bool {
+    let _ = show(note, true);
     true
 }
 

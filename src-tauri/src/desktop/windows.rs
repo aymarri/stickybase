@@ -35,8 +35,9 @@ use windows::{
             Accessibility::{SetWinEventHook, HWINEVENTHOOK},
             HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI},
             Input::KeyboardAndMouse::{
-                GetKeyboardLayoutList, MapVirtualKeyExW, ToUnicodeEx, HKL, MAPVK_VK_TO_VSC,
-                VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU, VK_SHIFT,
+                GetKeyboardLayoutList, MapVirtualKeyExW, SendInput, ToUnicodeEx, HKL, INPUT,
+                INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+                MAPVK_VK_TO_VSC, VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU, VK_SHIFT,
             },
             Shell::{
                 DefSubclassProc, IShellDispatch4, RemoveWindowSubclass, SetWindowSubclass, Shell,
@@ -180,13 +181,12 @@ pub fn show(window: &WebviewWindow, focus: bool) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Makes sure that a note can be seen, step by step. Gives true once it can. `asker` is about
-/// to close, so it does not count.
-pub fn uncover(note: &WebviewWindow, asker: &WebviewWindow, checks: u32) -> bool {
-    let (Ok(note), Ok(asker)) = (note.hwnd(), asker.hwnd()) else {
+/// Makes sure that a note can be seen, step by step. Gives true once it can.
+pub fn uncover(note: &WebviewWindow, checks: u32) -> bool {
+    let Ok(note) = note.hwnd() else {
         return true;
     };
-    if !is_covered(note, asker) {
+    if !is_covered(note) {
         return true;
     }
     // The first is the same as Win+D, so pressing that brings everything back. It can also
@@ -203,6 +203,37 @@ pub fn uncover(note: &WebviewWindow, asker: &WebviewWindow, checks: u32) -> bool
     false
 }
 
+/// Gives a note the keyboard. Says whether it already had it.
+pub fn take_keyboard(note: &WebviewWindow) -> bool {
+    let Ok(note) = note.hwnd() else {
+        return true;
+    };
+    unsafe {
+        if GetForegroundWindow() == note {
+            return true;
+        }
+        let _ = SetForegroundWindow(note);
+        if GetForegroundWindow() != note {
+            // Windows refuses this to an app that is not in front, which is the desktop now.
+            // Its documentation says that it allows it after someone presses Alt.
+            let alt = |flags| INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VK_MENU,
+                        dwFlags: flags,
+                        ..Default::default()
+                    },
+                },
+            };
+            let press = [alt(KEYBD_EVENT_FLAGS(0)), alt(KEYEVENTF_KEYUP)];
+            SendInput(&press, size_of::<INPUT>() as i32);
+            let _ = SetForegroundWindow(note);
+        }
+    }
+    false
+}
+
 fn shell(ask: impl FnOnce(&IShellDispatch4) -> Result<()>) -> Result<()> {
     // Tauri has already started COM on this thread.
     let shell: IShellDispatch4 = unsafe { CoCreateInstance(&Shell, None, CLSCTX_INPROC_SERVER)? };
@@ -210,15 +241,14 @@ fn shell(ask: impl FnOnce(&IShellDispatch4) -> Result<()>) -> Result<()> {
 }
 
 /// Whether another app, or the desktop itself, hides a part of the note.
-fn is_covered(note: HWND, asker: HWND) -> bool {
+fn is_covered(note: HWND) -> bool {
     let Some(at) = rect(note) else {
         return false;
     };
     above(note).any(|h| {
         // Windows let clicks through when they only draw something on top of everything.
         let style = unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } as u32;
-        h != asker
-            && can_be_seen(h)
+        can_be_seen(h)
             && style & WS_EX_TRANSPARENT.0 == 0
             && class_name(h) != "Shell_TrayWnd"
             && !NOTES.with_borrow(|n| n.contains(&h))

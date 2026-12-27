@@ -12,6 +12,10 @@ use tauri::{
     WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 
+/// How often to check that a note got the keyboard, and how often in a row it must have it.
+const FOCUS_CHECKS: u32 = 30;
+const FOCUS_QUIET: u32 = 5;
+
 pub fn id_of(label: &str) -> Option<u64> {
     label.strip_prefix("note-")?.parse().ok()
 }
@@ -158,20 +162,31 @@ pub fn focus_after(app: &AppHandle, id: Option<u64>) {
 }
 
 /// Shows a note that may be behind other windows, and gives it the keyboard. `asker` is the
-/// window where that was asked, and is about to close.
+/// window where that was asked, which closes.
 /// Takes a moment, so it must not be called on the main thread.
 pub fn go_to(app: &AppHandle, note: &WebviewWindow, asker: &WebviewWindow) {
     show_all(app);
+    // First, so that showing the desktop does not minimise it and bring it back later.
+    let _ = asker.hide();
     for checks in 0..desktop::UNCOVER_CHECKS {
-        let (note, asker) = (note.clone(), asker.clone());
-        let free = on_main_thread(app, move || desktop::uncover(&note, &asker, checks));
+        let note = note.clone();
+        let free = on_main_thread(app, move || desktop::uncover(&note, checks));
         if free != Some(false) {
             break;
         }
         thread::sleep(Duration::from_millis(100));
     }
-    let note = note.clone();
-    on_main_thread(app, move || drop(desktop::show(&note, true)));
+    // The desktop takes the keyboard itself, at some moment after it is shown.
+    let mut quiet = 0;
+    for _ in 0..FOCUS_CHECKS {
+        let note = note.clone();
+        let has_it = on_main_thread(app, move || desktop::take_keyboard(&note));
+        quiet = if has_it == Some(false) { 0 } else { quiet + 1 };
+        if quiet == FOCUS_QUIET {
+            break;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
 }
 
 /// Waits for the answer. None when the app is closing.

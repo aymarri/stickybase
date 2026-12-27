@@ -83,10 +83,16 @@ pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
 }
 
 /// Hides the other apps, which is always enough.
-pub fn uncover(_note: &WebviewWindow, _asker: &WebviewWindow, _checks: u32) -> bool {
+pub fn uncover(_note: &WebviewWindow, _checks: u32) -> bool {
     if let Some(main) = MainThreadMarker::new() {
         NSApplication::sharedApplication(main).hideOtherApplications(None);
     }
+    true
+}
+
+/// Gives a note the keyboard.
+pub fn take_keyboard(note: &WebviewWindow) -> bool {
+    let _ = show(note, true);
     true
 }
 
