@@ -55,7 +55,7 @@ if ($Variant -eq "keys") {
     $t = [Diagnostics.Stopwatch]::StartNew(); [G]::Hotkey($hold)
     $front = -1; while ($t.ElapsedMilliseconds -lt 4000) { $f = Find-Window; if ($f -and [W]::GetForegroundWindow() -eq $f) { $front = $t.ElapsedMilliseconds; break }; Start-Sleep -Milliseconds 5 }
     Start-Sleep -Milliseconds $gap
-    Keys "item$round{ENTER}"; $added = Wait-For { (Items) -contains "item$round" } 4
+    Keys "item$round{ENTER}"; $who = @(); $added = Wait-For { $w = Front-Class; if ($who[-1] -ne $w) { $script:who += $w }; (Items) -contains "item$round" } 4
     $part = (Items | Where-Object { "item$round".EndsWith($_) -and $_ }) -join ","
     Keys "{ESC}"; $closed = Wait-For { -not (Find-Window) } 3
     if (-not $closed) { [W]::Close((Find-Window)); Start-Sleep 1 }
@@ -63,7 +63,7 @@ if ($Variant -eq "keys") {
     Keys "z"; Start-Sleep -Milliseconds 300; $text = In-App; $typed++
     $ok = $front -ge 0 -and $added -and $closed -and $back -and $text -match "^z{$typed}$"
     if (-not $ok) { $bad++ }; if ($text -match "^z*$") { $typed = $text.Length }
-    "round ${round}: ok $ok, hold $hold, gap $gap, front $front ms, added $added $part, closed $closed, back $back ($before, $after), app has '$($text -replace '^z+$', "$($text.Length) z")'"
+    "round ${round}: ok $ok, hold $hold, gap $gap, front $front ms, added $added $part, closed $closed, back $back ($before, $after), app has '$($text -replace '^z+$', "$($text.Length) z")', in front: $($who -join ' > ')"
     if (-not $ok -and $bad -lt 4) { Shot "keys" }
   }
 }
