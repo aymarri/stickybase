@@ -10,8 +10,6 @@ $Out = (Resolve-Path $Out).Path
 
 . "$PSScriptRoot/desktop-tools.ps1"
 
-# An offer to install Linux opens at any time on the Windows 11 machines, over the note.
-[void](Start-Job { while ($true) { Stop-Process -Name wsl, WWAHost -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } })
 Clear-Screen
 
 Start-Process $Installer -ArgumentList "/S" -Wait
@@ -79,7 +77,9 @@ $new = @(Windows-Of charmap)[0]; $c = Rect $new
 Check "an app opened from the desktop covers it" ([W]::At($mid[0], $mid[1]) -eq $new) ([W]::Cls([W]::At($mid[0], $mid[1])))
 Stop-Process -Name charmap -Force; Start-Sleep 1
 [void][W]::ShowWindow($app, 3); Start-Sleep 2
-Check "goes back behind apps" ([W]::At($mid[0], $mid[1]) -eq $app) (Front $mid[0] $mid[1])
+# The machine's own terminal can come forward here too. The note must be behind that as well.
+$over = [W]::At($mid[0], $mid[1])
+Check "goes back behind apps" ($over -ne $note -and [W]::Cls($over) -notin "Progman", "WorkerW" -and -not [W]::IsIconic($app)) (Front $mid[0] $mid[1])
 # If Windows opens something of its own in between, the second press hides the desktop's
 # apps again instead of returning them, and there is no app to be behind.
 foreach ($try in 1..3) {
@@ -136,16 +136,20 @@ Check "a new note has the keyboard" ($second -and [W]::GetForegroundWindow() -eq
 Check "typing goes into the new note" (Wait-For { (Saved).notes[1].title -eq "x" } 5)
 [System.Windows.Forms.SendKeys]::SendWait("{BACKSPACE}")
 [void](Wait-For { (Saved).notes[1].title -eq "" } 5)
-if ($second) { Press-Button $second 16 }
-Check "a blank note is deleted at once" (Wait-For { @(Windows-Of stickybase).Count -eq 1 } 5)
-# These machines open windows of their own at times, and a click can get lost to one.
-foreach ($try in 1..2) {
-  Press-Button $note 16
-  $gone = Wait-For { @((Saved).notes).Count -eq 0 } 5
-  if ($gone) { break }
-  "  the click did not delete the note, try $try"
+# These machines open windows of their own at times, and a click can get lost to one. A note
+# that stays would lie over the first one and spoil everything after it. So this tries once
+# more, and says and shows what was in the way.
+function Delete-Note($h, [scriptblock]$worked) {
+  foreach ($try in 1..2) {
+    if ($h) { Press-Button $h 16 }
+    if (Wait-For $worked 5) { return $true }
+    Write-Host "  the click did not delete the note, try $try. In front: $([W]::Cls([W]::GetForegroundWindow()))"
+    Shot "delete click lost"
+  }
+  $false
 }
-Check "a deleted note leaves the file" $gone
+Check "a blank note is deleted at once" (Delete-Note $second { @(Windows-Of stickybase).Count -eq 1 })
+Check "a deleted note leaves the file" (Delete-Note $note { @((Saved).notes).Count -eq 0 })
 Shot "deleted"
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
 Check "undo brings it back" (Wait-For { (Saved).notes[0].title -eq "Desktop check" } 5)
@@ -197,6 +201,157 @@ Check "both can be shown again" (Wait-For { $n = (Saved).notes[0]; -not $n.hideT
 Check "with the same text and order" ((Saved).notes[0].title -eq $text -and (Order) -eq "two,three,one") (Order)
 Shot "headings shown again"
 [void](Click-Part $note "Look and layout" "Button")
+
+# Undo, the arrow keys, finished items and links.
+Clear-Screen
+function States { (@((Saved).notes[0].items) | ForEach-Object { "$(if ($_.done) { '*' })$($_.text)" }) -join "," }
+function Has([string]$items) { Wait-For { (States) -eq $items } 5 }
+function Keys([string]$keys) { [System.Windows.Forms.SendKeys]::SendWait($keys); Start-Sleep -Milliseconds 300 }
+function Click-Last([string]$name, [string]$kind) {
+  $found = @(Parts $note $name $kind)[-1]
+  if ($found) { $at = Middle $found; Click $at[0] $at[1] } else { Write-Host "  did not find '$name'" }
+}
+[void](Click-Part $note "Delete item" "Button")
+Check "the cross deletes an item" (Has "three,one") (States)
+Shot "item deleted"
+Click-Last "Undo" "Button"
+Check "Undo in the message puts it back in its place" (Has "two,three,one") (States)
+Keys "^y"; Check "Ctrl+Y deletes it again" (Has "three,one") (States)
+Keys "^z"; Check "Ctrl+Z puts it back" (Has "two,three,one") (States)
+Keys "{HOME}{DOWN}x"; Check "the down arrow goes to the next item" (Has "two,xthree,one") (States)
+Keys "{BACKSPACE}{BACKSPACE}"; Check "Backspace at the start joins two items" (Has "twothree,one") (States)
+[void](Click-Part $note "Undo" "Button")
+Check "the arrow at the top takes that back" (Has "two,three,one") (States)
+[void](Click-Part $note "Look and layout" "Button")
+[void](Click-Part $note "Move finished items to the bottom" "CheckBox")
+Shot "finished to the bottom"
+[void](Click-Part $note "Look and layout" "Button")
+[void](Click-Part $note "Done" "CheckBox")
+Check "a ticked item moves to the bottom" (Has "three,one,*two") (States)
+[void](Click-Part $note "Done" "CheckBox")
+Check "so does the next one" (Has "one,*two,*three") (States)
+[void](Click-Part $note "Clear finished" "Button")
+Check "finished items can be cleared" (Has "one") (States)
+Click-Last "Undo" "Button"
+Check "and brought back" (Has "one,*two,*three") (States)
+Shot "finished items"
+[void](Click-Part $note "Untick all" "Button")
+Check "all can be unticked" (Has "one,two,three") (States)
+[void](Click-Part $note "Look and layout" "Button")
+[void](Click-Part $note "Move finished items to the bottom" "CheckBox")
+[void](Click-Part $note "Look and layout" "Button")
+[void](Click-Part $note "Item" "Edit")
+Keys "{END} www.example.com"
+Check "an address gets a button" (Wait-For { @(Parts $note "Open https://www.example.com/" "Button").Count -eq 1 } 5)
+Shot "link"
+[void](Click-Part $note "Open https://www.example.com/" "Button")
+Check "that opens the browser" (Wait-For { (Windows-Of msedge) -or (Windows-Of chrome) -or (Windows-Of firefox) } 30)
+Start-Sleep 2; Stop-Process -Name msedge, chrome, firefox -Force -ErrorAction SilentlyContinue; Clear-Screen
+[void](Click-Part $note "Item" "Edit")
+foreach ($try in 1..4) { if ((States) -eq "one,two,three") { break }; Keys "^z"; Start-Sleep 1 }
+Check "the address can be undone too" (Has "one,two,three") (States)
+
+# A deleted note, after quitting.
+$all = @((Saved).notes)[0] | ConvertTo-Json -Depth 9 -Compress
+Press-Button $note 16
+Check "the note is deleted" (Wait-For { @((Saved).notes).Count -eq 0 } 5)
+Check "it quits from the icon's menu" (Pick-From-Menu "Quit Stickybase" { -not (Get-Process stickybase -ErrorAction SilentlyContinue) })
+Start-Process $exe; Start-Sleep 5
+Check "a deleted note stays away after a restart" (-not (Note))
+Check "and can still be brought back" (Pick-From-Menu "Bring back deleted note" { Note } "menu")
+Start-Sleep 3; $note = Note
+Check "with everything on it, in the same place" ((@((Saved).notes)[0] | ConvertTo-Json -Depth 9 -Compress) -eq $all -and (Edges $note) -eq "$($c.L) $($c.T) $($c.R) $($c.B)") "$(Edges $note), $((Saved).notes | ConvertTo-Json -Depth 9 -Compress)"
+
+# Going back to the copy that was made before today's first change after a restart.
+function Page { @(Windows-Of stickybase | Where-Object { $_ -ne $note })[0] }
+function Use-Copy([string]$like) {
+  $names = Wait-For { $script:copy = @([regex]::Matches((Page-Text (Page)), "Use these notes: [^|]*") | ForEach-Object { $_.Value.Trim() } | Where-Object { $_ -like $like })[0]; $script:copy } 10
+  if (-not $names) { Write-Host "  there is no copy like $like in: $(Page-Text (Page))"; return }
+  "  $($script:copy)"
+  [void](Click-Part (Page) $script:copy "Button")
+  Shot "going back"
+  [void](Click-Part (Page) "Replace my notes" "Button")
+}
+$now = States
+Check "Settings opens from the icon's menu" (Pick-From-Menu "Settings" { Page })
+Start-Sleep 2; Shot "settings"
+$folder = "$env:APPDATA\io.github.aymarri.stickybase\backups"
+$daily = @(Get-ChildItem $folder -Filter "notes-*.json")
+Check "there is a daily copy" ($daily.Count -eq 1) "$($daily.Name)"
+$then = (@((Get-Content $daily[0].FullName -Raw | ConvertFrom-Json).notes[0].items) | ForEach-Object { "$(if ($_.done) { '*' })$($_.text)" }) -join ","
+"  now $now, in the copy $then"
+Use-Copy "Use these notes: *day *"
+Check "the notes from the copy come back" ((Has $then) -and $then -ne $now) (States)
+Check "in the same window" ([W]::IsWindowVisible($note) -and (Wait-For { @(Parts $note "Item" "Edit").Count -eq @($then -split ",").Count } 5))
+$page = Page; [void][W]::ShowWindow($page, 6); Start-Sleep 1
+[void](Click-Part $note "Item" "Edit"); Keys "{END}!"
+Check "and typing in it is saved" (Wait-For { (States) -like "*!*" } 5) (States)
+[void][W]::ShowWindow($page, 9); Start-Sleep 1
+Use-Copy "*Before you went back*"
+Check "going back can be undone" (Has $now) (States)
+[void](Click-Part (Page) "Remove deleted notes and old copies" "Button")
+[void](Click-Part (Page) "Remove for good" "Button")
+Check "old copies can be removed" (Wait-For { @(Get-ChildItem $folder).Count -eq 0 } 5) "$(Get-ChildItem $folder)"
+Check "and the notes stay" ((States) -eq $now) (States)
+Shot "copies removed"
+[W]::Close((Page)); Start-Sleep 1
+
+# Find or add, from inside another app.
+function Front-Is($h) { Wait-For { $h -and [W]::GetForegroundWindow() -eq $h } 5 }
+Clear-Screen
+Start-Process notepad; [void](Wait-For { Windows-Of notepad }); Start-Sleep 1
+$app = @(Windows-Of notepad)[0]
+[void][W]::ShowWindow($app, 3); Start-Sleep 1
+$c = [W]::Client($note); $mid = @([int](($c.L + $c.R) / 2), [int](($c.T + $c.B) / 2))
+$from = Get-Date; [System.Windows.Forms.SendKeys]::SendWait("^%n")
+Check "Ctrl+Alt+N opens Find or add over another app" (Wait-For { Page } 10)
+Check "and gives it the keyboard" (Front-Is (Page)) ([W]::Cls([W]::GetForegroundWindow()))
+"  took $([int]((Get-Date) - $from).TotalMilliseconds) ms"
+Start-Sleep 1; Shot "find or add"
+Keys "from "
+Start-Process charmap; [void](Wait-For { Front-Is (Windows-Of charmap) }); Start-Sleep 1
+Stop-Process -Name charmap -Force; Start-Sleep 1
+Keys "find{ENTER}"
+Check "an item can be added there, also when another window came in between" (Has "$now,from find") (States)
+Keys "{ESC}"
+Check "Escape closes it, and the app is in front again" ((Wait-For { -not (Page) } 5) -and (Front-Is $app)) ([W]::Cls([W]::GetForegroundWindow()))
+Keys "^%n"; [void](Wait-For { Page } 10); [void](Front-Is (Page)); Start-Sleep 1
+Keys "^f"; Keys "FROM"
+[void](Click-Part (Page) "from find" "CheckBox")
+Check "an item can be found and ticked there" (Has "$now,*from find") (States)
+Shot "found"
+[void](Click-Part (Page) "Show Desktop check on your desktop" "Button")
+Check "it shows the note on the desktop" (Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6) (Front $mid[0] $mid[1])
+Check "with the keyboard in it" (Front-Is $note) ([W]::Cls([W]::GetForegroundWindow()))
+Shot "shown on the desktop"
+Check "and closes" (Wait-For { -not (Page) } 5)
+Keys "^z"
+Check "the note can undo that tick" (Has "$now,from find") (States)
+Keys "^f"
+Check "Ctrl+F on a note opens it too" ((Wait-For { Page } 10) -and (Front-Is (Page)))
+Start-Sleep 1; Keys "from"
+[void](Click-Part (Page) "from find" "Button")
+Check "with the desktop already shown, it stays shown" ((Front-Is $note) -and [W]::IsIconic($app) -and [W]::At($mid[0], $mid[1]) -eq $note) (Front $mid[0] $mid[1])
+Keys "!"
+Check "the keyboard is in the item" (Has "$now,from find!") (States)
+Keys "^z"; Start-Sleep 1; Keys "^z"
+Check "the note can undo what was added" (Has $now) (States)
+[W]::WinD(); Start-Sleep 2
+"  Win+D brings the app back: $(-not [W]::IsIconic($app))"
+[void](Pick-From-Menu "Settings" { Page }); Start-Sleep 2
+[void](Click-Part (Page) "Turn off" "Button")
+Check "the keys can be turned off" (Wait-For { $null -eq (Saved).findKeys } 5) "$((Saved).findKeys)"
+$settings = Page; Keys "^%n"; Start-Sleep 2
+Check "and then do nothing" (@(Windows-Of stickybase).Count -eq 2 -and [W]::GetForegroundWindow() -eq $settings)
+# Where these keys type a letter, people need them for that.
+$languages = Get-WinUserLanguageList; $more = Get-WinUserLanguageList; $more.Add("pl"); Set-WinUserLanguageList $more -Force; Start-Sleep 2
+[void](Click-Part (Page) "Choose keys" "Button"); Keys "^%n"
+Check "keys that type a letter on a Polish keyboard are refused" (Wait-For { (Page-Text (Page)) -match "On one of your keyboards these keys type .\u0144" } 5) (Page-Text (Page))
+Shot "keys refused"
+Set-WinUserLanguageList $languages -Force; Start-Sleep 2; Keys "^%n"
+Check "and be chosen again" (Wait-For { (Saved).findKeys -eq "Control+Alt+KeyN" } 5) "$((Saved).findKeys)"
+Shot "keys chosen"
+[W]::Close((Page)); [void](Wait-For { -not (Page) } 5)
 
 # Keyboard only.
 Clear-Screen
@@ -261,9 +416,9 @@ Check "a second copy does not start" (@(Get-Process stickybase).Count -eq 1)
 
 # Stands in for logging in again: stop the app, then run what Windows would run.
 $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Stickybase
-Check "set to start at login" ("$run" -like "*stickybase.exe*") "$run"
+Check "set to start at login" ("$run" -like "*stickybase.exe* --at-login") "$run"
 Stop-Process -Name stickybase -Force; Start-Sleep 1
-Start-Process ("$run".Trim().Trim('"'))
+if ("$run" -match '^"(.+)" (.+)$') { Start-Process $Matches[1] $Matches[2] }
 Check "comes back when started again" (Wait-For { Note } 20)
 Start-Sleep 3
 $note = Note; $again = [W]::Client($note)
@@ -275,6 +430,9 @@ Shot "started again"
 
 # Starting it again is how to reach a note from the keyboard.
 Start-Process charmap; [void](Wait-For { Windows-Of charmap }); Start-Sleep 1
+$other = [W]::GetForegroundWindow()
+Start-Process $exe "--at-login"; Start-Sleep 3
+Check "Windows starting it late at login leaves the keyboard alone" ([W]::GetForegroundWindow() -eq $other -and $other -ne $note -and @(Get-Process stickybase).Count -eq 1) ([W]::Cls([W]::GetForegroundWindow()))
 Start-Process $exe
 Check "starting it again gives a note the keyboard" (Wait-For { [W]::GetForegroundWindow() -eq $note } 5) ([W]::Cls([W]::GetForegroundWindow()))
 Stop-Process -Name charmap -Force
@@ -315,10 +473,22 @@ if ([W]::Resolution(1920, 1080)) {
     $c = [W]::Client($note); $s = 1
     Check "shrinks again at normal scale" ([W]::GetDpiForWindow($note) -eq 96 -and [math]::Abs($c.R - $c.L - $wide) -le 2) (Edges $note)
   } else { "SKIP  this machine cannot change its display scale" }
+  $place = Edges $note
   if ([W]::Resolution(1024, 768)) {
     Start-Sleep 3
     $c = [W]::Client($note)
     Check "comes back when its part of the screen is gone" ($c.L -ge -5 -and $c.L -lt 965 -and $c.T -ge 0 -and $c.T -lt 740) (Edges $note)
+    # The place it was given is on the part that is gone, and is not forgotten.
+    [void][W]::Resolution(1920, 1080)
+    Check "goes back to its place when the screen is back" (Wait-For { (Edges $note) -eq $place } 10) "$place now $(Edges $note)"
+    [void][W]::Resolution(1024, 768); Start-Sleep 4
+    Stop-Process -Name stickybase -Force; Start-Sleep 1; Start-Process $exe
+    [void](Wait-For { Note } 20); Start-Sleep 3
+    $note = Note; $c = [W]::Client($note)
+    Check "can be seen after a restart on the small screen" ($c.L -ge -5 -and $c.L -lt 965 -and $c.T -ge 0 -and $c.T -lt 740) (Edges $note)
+    [void][W]::Resolution(1920, 1080)
+    Check "goes back to its place, also after a restart" (Wait-For { (Edges $note) -eq $place } 10) "$place now $(Edges $note)"
+    Shot "back in its place"
   }
 } else { "SKIP  this machine cannot change its screen size" }
 

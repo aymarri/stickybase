@@ -10,12 +10,12 @@ if (-not $env:CI) { throw "This script is for build machines only." }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 . "$PSScriptRoot/desktop-tools.ps1"
-[void](Start-Job { while ($true) { Stop-Process -Name wsl, WWAHost -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } })
 Clear-Screen
 
 $exe = "$env:LOCALAPPDATA\Stickybase\stickybase.exe"
 $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
-function At-Login { "$((Get-ItemProperty $run -ErrorAction SilentlyContinue).Stickybase)" }
+# Older versions did not add the last part.
+function At-Login { "$((Get-ItemProperty $run -ErrorAction SilentlyContinue).Stickybase)" -replace " --at-login$" }
 function Installed { if (Test-Path $exe) { (Get-Item $exe).VersionInfo.ProductVersion } }
 function Notes { (Saved).notes | ConvertTo-Json -Depth 9 -Compress }
 function Stop-App { Stop-Process -Name stickybase -Force -ErrorAction SilentlyContinue; Start-Sleep 1 }
@@ -27,19 +27,7 @@ function Says([string]$words, [int]$seconds = 20) {
   $ok
 }
 
-# The icon's menu, opened by telling the app about a click that no person made. Now and then
-# Windows closes such a menu at once, so this tries again and says so.
-function Open-Updates([string]$picture = "") {
-  foreach ($try in 1..3) {
-    [void][W]::SetCursorPos(400, 400)
-    if (-not [W]::RightClickIcon()) { return $false }
-    Start-Sleep 1
-    if ($picture) { Shot $picture }
-    if ((Click-Part $null "Check for updates" "MenuItem") -and (Wait-For { About } 10)) { return $true }
-    Write-Host "  the menu did not work, try $try"
-  }
-  $false
-}
+function Open-Updates([string]$picture = "") { Pick-From-Menu "Check for updates" { About } $picture }
 
 # What a person on 0.1.0 has, then the new one installed over it.
 Invoke-WebRequest "https://github.com/aymarri/stickybase/releases/download/v0.1.0/Stickybase-Windows-Setup.exe" -OutFile "$env:TEMP\first.exe"

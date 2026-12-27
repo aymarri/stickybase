@@ -1,20 +1,22 @@
 //! The only functions a note window can call. Each one acts on the window's own note.
 
 use crate::{
-    desktop, info,
+    clock, desktop, find, info,
     notes::Content,
     state::App,
     tray,
     windows::{self, id_of},
 };
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, Url, WebviewWindow};
 
 #[derive(Serialize)]
 pub struct NoteView {
     content: Content,
-    notice: Option<&'static str>,
+    notice: Option<String>,
     blocked: bool,
+    /// To send back with every save.
+    generation: u64,
 }
 
 #[tauri::command]
@@ -23,8 +25,9 @@ pub fn load_note(window: WebviewWindow, app: State<'_, App>) -> Option<NoteView>
     if inner.blocked {
         return Some(NoteView {
             content: Content::default(),
-            notice: inner.notice,
+            notice: inner.notice.clone(),
             blocked: true,
+            generation: 0,
         });
     }
     let content = inner.board.note(id_of(window.label())?)?.content.clone();
@@ -34,14 +37,18 @@ pub fn load_note(window: WebviewWindow, app: State<'_, App>) -> Option<NoteView>
         content,
         notice,
         blocked: false,
+        generation: inner.generation,
     })
 }
 
 #[tauri::command]
-pub fn save_note(window: WebviewWindow, app: State<'_, App>, content: Content) {
+pub fn save_note(window: WebviewWindow, app: State<'_, App>, content: Content, generation: u64) {
     let Some(id) = id_of(window.label()) else {
         return;
     };
+    if generation != app.lock().generation {
+        return;
+    }
     let was_locked = app.note(id).map(|n| n.content.locked);
     let locked = content.locked;
     if app.change(|board| board.set_content(id, content)) && was_locked != Some(locked) {
@@ -58,7 +65,8 @@ pub async fn new_note(app: AppHandle, window: WebviewWindow) -> Result<(), Strin
 /// Removes the note but leaves its window open, so that it can offer to undo.
 #[tauri::command]
 pub fn delete_note(window: WebviewWindow, app: State<'_, App>) -> bool {
-    let deleted = id_of(window.label()).is_some_and(|id| app.change(|board| board.delete(id)));
+    let now = clock::now().seconds;
+    let deleted = id_of(window.label()).is_some_and(|id| app.change(|board| board.delete(id, now)));
     tray::refresh(window.app_handle());
     deleted
 }
@@ -117,4 +125,65 @@ pub fn next_note(app: AppHandle, window: WebviewWindow) {
 #[tauri::command]
 pub async fn open_help(app: AppHandle) -> Result<(), String> {
     info::open(&app, "help").map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn open_find(app: AppHandle) -> Result<(), String> {
+    find::open(&app, "find").map_err(|e| e.to_string())
+}
+
+/// Opens a web address that is written in a note, in the browser.
+#[tauri::command]
+pub fn open_link(window: WebviewWindow, address: &str) -> Result<(), String> {
+    if id_of(window.label()).is_none() {
+        return Err("Only a note can do this".into());
+    }
+    let link = web_address(address).ok_or("Not a web address")?;
+    info::open_in_browser(link.as_str())
+}
+
+/// Only addresses of web pages, so never a file or another program. A name before an @ can
+/// make an address look like a different site, so those are refused too.
+fn web_address(address: &str) -> Option<Url> {
+    let url = Url::parse(address).ok()?;
+    let is_web = matches!(url.scheme(), "http" | "https") && url.has_host();
+    (is_web && url.username().is_empty() && url.password().is_none()).then_some(url)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_web_addresses_can_be_opened() {
+        for good in [
+            "https://example.com/a?b=c#d",
+            "http://localhost:3000",
+            "https://xn--mnchen-3ya.de/",
+        ] {
+            assert!(web_address(good).is_some(), "{good}");
+        }
+        for bad in [
+            "",
+            "example.com",
+            "file:///C:/Windows/System32/calc.exe",
+            "C:\\Windows\\System32\\calc.exe",
+            "\\\\server\\share",
+            "javascript:alert(1)",
+            "ms-settings:about",
+            "mailto:someone@example.com",
+            "https://",
+            "https://bank.example@evil.example/",
+            "https://user:pass@example.com/",
+        ] {
+            assert!(web_address(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn lookalike_letters_are_shown_as_what_they_are() {
+        // The first letter is Cyrillic.
+        let url = web_address("https://\u{430}pple.com/").unwrap();
+        assert_eq!(url.as_str(), "https://xn--pple-43d.com/");
+    }
 }

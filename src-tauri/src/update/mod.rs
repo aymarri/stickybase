@@ -1,11 +1,10 @@
 //! Looking for a new version and installing it. This is the only part of the app that
 //! goes online, and it does so only when someone clicks a button for it.
 
-use crate::{state::App, tray};
+use crate::{settings, state::App, tray};
 use serde::Serialize;
 use std::{
     sync::{Mutex, MutexGuard, PoisonError},
-    thread,
     time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -185,9 +184,7 @@ async fn download(update: &Update, mut progress: impl FnMut(Option<u8>)) -> Resu
 }
 
 fn save_and_install(app: &AppHandle, update: &Update, file: &[u8]) -> Result<(), &'static str> {
-    // A note keeps the newest typing to itself for a moment. Ask for it before closing.
-    let _ = app.emit("flush", ());
-    thread::sleep(Duration::from_millis(500));
+    settings::collect_typing(app);
     app.state::<App>().save().map_err(|_| NOT_SAVED)?;
     update.install(file).map_err(|error| {
         tray::set_visible(app, true);

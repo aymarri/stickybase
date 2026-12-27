@@ -23,6 +23,9 @@ const ICONS = {
   locked: "M6 11h12v9H6zM9 11V7a3 3 0 0 1 6 0v4",
   bin: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   close: "M7 7l10 10M17 7 7 17",
+  undo: "M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3",
+  redo: "M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h3",
+  link: "M14 5h5v5M19 5l-8 8M10 6H6v12h12v-4",
   hide: "M4 4l16 16M9.9 5.8A9.6 9.6 0 0 1 12 5.5c5 0 8 4.3 9 6.5a14 14 0 0 1-2.6 3.6M6.3 7.6A14 14 0 0 0 3 12c1 2.2 4 6.5 9 6.5a9.3 9.3 0 0 0 4.2-1M10 10a2.8 2.8 0 0 0 4 4",
   grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
 };
@@ -38,8 +41,13 @@ export function icon(name: keyof typeof ICONS): SVGSVGElement {
   return svg;
 }
 
-/** Makes a text box as tall as its text. */
-export function fit(box: HTMLTextAreaElement): void {
-  box.style.height = "0";
-  box.style.height = `${box.scrollHeight}px`;
+/** Makes text boxes as tall as their text. Together, so that a long note stays quick. */
+export function fit(...boxes: HTMLTextAreaElement[]): void {
+  // While they have no height there is nothing to scroll, which would move the page to its top.
+  const page = boxes[0]?.closest(".body");
+  const scrolled = page?.scrollTop ?? 0;
+  for (const box of boxes) box.style.height = "0";
+  const heights = boxes.map((box) => box.scrollHeight);
+  boxes.forEach((box, i) => (box.style.height = `${heights[i]}px`));
+  if (page && page.scrollTop !== scrolled) page.scrollTop = scrolled;
 }

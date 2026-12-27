@@ -4,9 +4,15 @@ To install Stickybase, follow the steps in the [README](../README.md#download).
 
 - [Your first note](#your-first-note)
 - [Items](#items)
+- [Find or add](#find-or-add)
+- [Undo](#undo)
+- [Finished items](#finished-items)
+- [Links](#links)
 - [Hiding the title and subheading](#hiding-the-title-and-subheading)
 - [Colour, font and size](#colour-font-and-size)
 - [The Stickybase icon](#the-stickybase-icon)
+- [Settings](#settings)
+- [Going back to an earlier day](#going-back-to-an-earlier-day)
 - [Updating](#updating)
 - [Keyboard](#keyboard)
 - [Your notes file](#your-notes-file)
@@ -20,6 +26,8 @@ Notes sit on the desktop, so an app you open covers them. On Windows, <kbd>Win</
 
 Drag the strip along the top to move a note, and any edge or corner to resize it. When it is where you want it, click the padlock. A locked note can't be moved or resized by accident, but you can still tick and type.
 
+If you unplug a screen, the notes on it move to one that is left. When you plug it in again, they go back to where you put them. A note that you move in the meantime stays where you moved it.
+
 ## Items
 
 <img src="images/note.jpg" alt="A note with the pointer over the third item, showing the dots on its left and a cross on its right" width="290">
@@ -28,7 +36,62 @@ Drag the strip along the top to move a note, and any edge or corner to resize it
 - **Add:** press <kbd>Enter</kbd> at the end of an item, or click **Item**. **Text** adds a line without a tickbox.
 - **Reorder:** drag the dots on the left of an item. The outline shows where it will land. Drop it on the strip along the top of the note to put it first.
 - **Delete:** point at an item and click the cross on its right.
+- **Join two items:** press <kbd>Backspace</kbd> at the start of the lower one.
 - **Paste a list:** each line becomes its own item.
+
+The up and down arrow keys move from one item to the next. In an item that is several lines long, they go through its lines first.
+
+## Find or add
+
+One small window looks through all your notes and adds items to them, without going to your desktop first. Open it in one of these ways:
+
+- Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> in any app (<kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd> on a Mac).
+- Press <kbd>Ctrl</kbd> + <kbd>F</kbd> on a note (<kbd>Cmd</kbd> + <kbd>F</kbd> on a Mac).
+- Choose **Find or add** from the Stickybase icon's menu.
+
+<img src="images/find.png" alt="The Find or add window. A search for the word print shows items from three notes, grouped under the title and colour of each note." width="460">
+
+**To add an item,** type it in the first box and press <kbd>Enter</kbd>. The list next to it shows which note it goes to. It starts with the note you added to last time, and its last choice makes a new note. The box is then empty again for the next item.
+
+**To find something,** type in the second box. Capitals and accents don't matter, so `cafe` also finds "Café". If you type several words, you see the items that have all of them.
+
+- Tick or untick an item right there. The note changes too, and you can undo it on that note.
+- Click the text of an item, or **Show note**, to go to it. Your apps move out of the way, and the note has an outline for a moment. On Windows, <kbd>Win</kbd> + <kbd>D</kbd> brings your apps back.
+
+Press <kbd>Esc</kbd> to close the window.
+
+### Changing the keys
+
+Open **Settings**, click **Change the keys** under **Find or add**, and press the ones you want. **Turn off** gives the keys back to your other apps.
+
+Another app may already use the same keys. Stickybase then says so, and you can choose others.
+
+On some keyboards, such as Polish, <kbd>Ctrl</kbd> + <kbd>Alt</kbd> with a letter types a letter like ń. Stickybase doesn't take those keys, so that you can still write it. Settings then tells you to choose others.
+
+## Undo
+
+Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>Cmd</kbd> + <kbd>Z</kbd> on a Mac), or click the curved arrow at the top of the note, which appears after your first change. It takes back your last change to the text or the list: typing, ticking, deleting, joining, reordering, pasting or hiding a heading. <kbd>Ctrl</kbd> + <kbd>Y</kbd>, or the arrow next to it, does the change again.
+
+After you delete an item, a message with an **Undo** button also appears at the bottom of the note for a few seconds.
+
+Each note remembers its last 50 changes until you quit Stickybase. Undo doesn't change a note's colour, font, size or place.
+
+## Finished items
+
+Once something is ticked, two buttons appear below your items:
+
+- **Clear finished** removes everything that is ticked.
+- **Untick all** makes the list ready to use again, for example for shopping or packing.
+
+Both can be undone.
+
+Finished items can also move to the bottom by themselves. Click the palette and tick **Move finished items to the bottom**. An item moves a moment after you tick it, and goes back above the finished ones when you untick it. The choice is for that note and for notes you make from it with the plus button. For notes you make from the Stickybase icon, turn it on in [Settings](#settings).
+
+## Links
+
+When an item has a web address in it, a small arrow appears at its end. Point at the arrow to see the full address, and click it to open the page in your browser. If an item has several addresses, hold <kbd>Ctrl</kbd> (<kbd>Cmd</kbd> on a Mac) and click the one you want.
+
+This works for addresses that start with `http://`, `https://` or `www.`. For your safety, Stickybase doesn't open an address with a name and an @ in front of the website, such as `https://bank.example@other.example`, because it leads somewhere else than it seems to.
 
 ## Hiding the title and subheading
 
@@ -44,7 +107,7 @@ The same choice is at the top of the panel that opens when you click the palette
 
 Click the palette. The last square, with the rainbow edge, lets you pick any colour. The text switches between dark and light so that you can read it. The font list has four fonts that come with Stickybase and every font on your computer. If you move your notes to a computer without that font, a similar one is used.
 
-Each note has its own look. A new note made from the plus button starts with the look of the note you clicked it on, including hidden headings.
+Each note has its own look. A new note made from the plus button starts with the look of the note you clicked it on, including hidden headings. One made from the Stickybase icon has the look you chose in [Settings](#settings).
 
 ## The Stickybase icon
 
@@ -53,15 +116,39 @@ The icon is next to the clock on Windows and in the menu bar on a Mac. Click it 
 | Choice | What it does |
 |---|---|
 | New note | Makes a blank note |
+| Find or add | See [Find or add](#find-or-add) |
 | Hide notes, Show notes | Hides or shows all of them |
-| Bring back deleted note | Returns the last note you deleted. Works for the last 10, until you quit. |
+| Bring back deleted note | Returns the last note you deleted. It works for your last 10 deleted notes, for 30 days. |
 | Start at login | Ticked when Stickybase opens by itself after you log in |
+| Settings | See [Settings](#settings) |
 | Help | Answers to common questions |
 | About Stickybase | The version you have, who made it, and links |
 | Check for updates | Asks GitHub if there is a newer version. See [Updating](#updating). |
 | Quit Stickybase | Closes the app. Your notes are there when you open it again. |
 
 Windows hides new icons. Click the small **^** arrow next to the clock, then drag the yellow note onto the taskbar.
+
+## Settings
+
+Choose **Settings** from the Stickybase icon's menu.
+
+<img src="images/settings.png" alt="The Settings page, with Start at login, the keys for Find or add, the look of new notes, copies of your notes and deleted notes" width="520">
+
+- **Start at login:** the same choice as in the menu.
+- **Find or add:** the keys that open it from any app. See [Changing the keys](#changing-the-keys).
+- **New notes:** the colour, font and size for notes you make from the Stickybase icon, and whether finished items move to the bottom.
+- **Copies of your notes:** the days you can go back to.
+- **Deleted notes:** removes deleted notes and old copies from your computer for good. The notes on your desktop stay.
+
+## Going back to an earlier day
+
+On each day that you change something, Stickybase first keeps a copy of your notes as they were. It keeps the last seven of these copies.
+
+1. Open **Settings** and look under **Copies of your notes**.
+2. Find the day and click **Use these notes**.
+3. Click **Replace my notes**.
+
+All your notes change back to that copy, including their places and colours. The notes you had until then are kept as a copy too, marked **Before you went back**, so you can change your mind.
 
 ## Updating
 
@@ -79,16 +166,22 @@ Version 0.1.0 doesn't have this menu item. Quit it, then [download](../README.md
 
 ## Keyboard
 
-On a Mac, use <kbd>Cmd</kbd> for a new note and <kbd>Option</kbd> in place of <kbd>Alt</kbd>.
+On a Mac, use <kbd>Cmd</kbd> for a new note, for undo and for Find or add, <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> for redo, and <kbd>Option</kbd> in place of <kbd>Alt</kbd>.
 
 | To do this | Press |
 |---|---|
 | New note | <kbd>Ctrl</kbd> + <kbd>N</kbd> |
+| Find or add, in any app | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> |
+| Find or add, on a note | <kbd>Ctrl</kbd> + <kbd>F</kbd> |
 | Go to the next note | <kbd>Ctrl</kbd> + <kbd>Tab</kbd> |
 | Open Help | <kbd>F1</kbd> |
+| Undo | <kbd>Ctrl</kbd> + <kbd>Z</kbd> |
+| Redo | <kbd>Ctrl</kbd> + <kbd>Y</kbd> |
 | Add an item | <kbd>Enter</kbd> |
+| Go to the item above or below | <kbd>↑</kbd> or <kbd>↓</kbd> |
 | New line inside an item | <kbd>Shift</kbd> + <kbd>Enter</kbd> |
 | Move an item up or down | <kbd>Alt</kbd> + <kbd>↑</kbd> or <kbd>↓</kbd> |
+| Join an item to the one above | <kbd>Backspace</kbd> at its start |
 | Remove an empty item | <kbd>Backspace</kbd> |
 | Hide the title or subheading | From its text, <kbd>Tab</kbd> to the crossed-out eye, then <kbd>Space</kbd> |
 | Tick an item | <kbd>Shift</kbd> + <kbd>Tab</kbd> to its box, then <kbd>Space</kbd> |
@@ -106,7 +199,9 @@ Choose **Help** from the icon, open **How do I back up my notes**, and click **O
 | Windows | `%APPDATA%\io.github.aymarri.stickybase` |
 | macOS | `~/Library/Application Support/io.github.aymarri.stickybase` |
 
-`notes.json` holds your notes. `notes.backup.json` is the save before it, and Stickybase uses it if the first file is damaged.
+`notes.json` holds your notes, and the deleted ones that can still be brought back. `notes.backup.json` is the save before it, and Stickybase uses it if the first file is damaged. The `backups` folder holds the [daily copies](#going-back-to-an-earlier-day).
+
+The files are not encrypted, so anyone who can use your computer account can read them.
 
 **To make your own backup,** quit Stickybase and copy `notes.json` somewhere safe.
 
@@ -118,7 +213,9 @@ Choose **Help** from the icon, open **How do I back up my notes**, and click **O
 
 ## Fixing problems
 
-**I can't find a note.** It is probably behind an app. On Windows, press <kbd>Win</kbd> + <kbd>D</kbd>. If it isn't on the desktop, click the Stickybase icon and choose **Show notes** or **Bring back deleted note**.
+**I deleted something by mistake.** For an item or some text, press <kbd>Ctrl</kbd> + <kbd>Z</kbd> in that note. For a whole note, click the Stickybase icon and choose **Bring back deleted note**. If that is no longer possible, [go back to an earlier day](#going-back-to-an-earlier-day).
+
+**I can't find a note.** Open [Find or add](#find-or-add), type a word that is on it, and click **Show note**. Or look behind your apps: on Windows, press <kbd>Win</kbd> + <kbd>D</kbd>. If it isn't on the desktop, click the Stickybase icon and choose **Show notes** or **Bring back deleted note**.
 
 **A note won't move or resize.** Click its padlock to unlock it.
 
@@ -128,4 +225,4 @@ Choose **Help** from the icon, open **How do I back up my notes**, and click **O
 
 **A note is in front of an app, or vanishes with the desktop.** That should never happen. While you can see the problem, choose **Help** from the icon and click **Make a report**. Then [tell us on GitHub](https://github.com/aymarri/stickybase/issues/new/choose) and add the report. It lists the kinds of windows that are open and the programs they belong to, so read it before you post it. It does not include window titles or anything from your notes.
 
-**A note says it was opened from a backup.** The notes file was damaged, so Stickybase used the save before it. The damaged file is kept in the notes folder with a name that starts with `damaged`.
+**A note says it was opened from a backup.** The notes file was damaged, so Stickybase used the save before it, or the newest daily copy if that was damaged too. The damaged file is kept in the notes folder with a name that starts with `damaged`.

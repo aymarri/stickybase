@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 26 December 2026. Status: version 0.1.0 is published, and 0.2.0 is being tested on Windows 11. Windows 10 and macOS are beta because nobody has tried them on a real computer yet.
+Date: 27 December 2026. Status: version 0.2.0 is published, and 1.0.0 is being tested. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
 
 ## Purpose
 
@@ -10,25 +10,30 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 
 ## Scope
 
-### Version 1
+### What it does
 
 | Area | Behaviour |
 |---|---|
 | Notes | Any number. Each has its own position, size and style. |
 | Content | Title, subheading, plain text lines and tickbox items. Items can be added, edited, ticked, deleted and dragged into a new order. The title and subheading can each be hidden, which keeps their text and moves the items up. With both hidden, an item can be dragged to the very top. |
+| Find or add | One window that looks through all notes and adds an item to one of them. It opens from the icon's menu, with Ctrl+F on a note, and with keys that work in any app. Those keys can be changed or turned off. |
+| Undo | Every change to a note's text and list can be undone and done again, with the keyboard or with two buttons in the bar. |
+| Finished items | They can be removed or unticked all at once. A switch on each note moves them to the bottom by themselves. It is off unless someone turns it on. |
+| Links | An item with a web address has a button that opens it in the browser. |
 | Moving and resizing | Drag the top of the note to move it, or an edge or corner to resize it. A lock prevents accidental changes to position and size. Ticking still works when locked. |
 | Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
 | Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size. |
 | Startup | Starts at login. This can be turned off. |
-| Tray or menu bar icon | New note, show or hide notes, bring back a deleted note, start at login, help, about, check for updates, quit. |
+| Tray or menu bar icon | New note, find or add, show or hide notes, bring back a deleted note, start at login, settings, help, about, check for updates, quit. |
+| Settings | A page next to Help and About: start at login, the keys for Find or add, the look of new notes, going back to an earlier day, and removing deleted notes and old copies for good. |
 | Help and About | An ordinary window with common questions, keyboard shortcuts, the version, updates and the licences. |
 | Updates | Only when someone clicks **Check for updates**. On Windows the app then downloads and installs the new version. On a Mac it opens the releases page. |
 | Keyboard | Everything can be done without a mouse, including moving and resizing. |
 | Taskbar or Dock | No entry. |
-| Deleting | A deleted note can be undone for a short time. |
-| Saving | Automatic, on the computer only. |
+| Deleting | A deleted note can be undone for a short time in its place, and brought back from the icon's menu for 30 days. |
+| Saving | Automatic, on the computer only, with daily copies. |
 
-### Not in version 1
+### Not planned for now
 
 Reminders, recurring tasks, cloud sync, accounts, images, Markdown and Linux. The app also never checks for updates by itself.
 
@@ -58,13 +63,16 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 
 | Part | Job |
 |---|---|
-| `src/` | The note interface, and the Help and About window |
+| `src/` | The note interface, the window with Help, Settings and About, and Find or add |
 | `src-tauri/src/notes` | Note data and the rules for changing it |
-| `src-tauri/src/storage` | Loading, saving and backups |
+| `src-tauri/src/storage` | Loading, saving, backups and daily copies |
 | `src-tauri/src/desktop/windows` | Keeping notes on the Windows desktop |
 | `src-tauri/src/desktop/macos` | Keeping notes on the macOS desktop |
-| `src-tauri/src/placement` | Finding a visible position for a note |
+| `src-tauri/src/placement` | Finding a visible position for a note, and its own screen again |
 | `src-tauri/src/windows` | Opening, showing and hiding note windows |
+| `src-tauri/src/settings` | What the Settings page can do |
+| `src-tauri/src/find` | Find or add, and handing its changes to the notes |
+| `src-tauri/src/shortcut` | The keys that open it from any app |
 | `src-tauri/src/info` | Opening Help and About, and the few web pages and files they link to |
 | `src-tauri/src/update` | Looking for a new version and installing it |
 | `src-tauri/src/tray` | Tray and menu bar icon |
@@ -74,7 +82,7 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 | `scripts/desktop-tools.ps1` | What both of those share |
 | `scripts/release-files.sh` | Signs a release for the updater and writes `latest.json` |
 
-The rest of the app asks `desktop` to place a note and does not know how each system does it. Each note is its own window. Only one copy of the app can run at a time.
+The rest of the app asks `desktop` to place a note and does not know how each system does it. Each note is its own window. Only one copy of the app can run at a time. Starting it again gives the first note the keyboard, except when the system does that at login. Windows can do so up to a minute after someone logs in, when they may already be typing in another app.
 
 ## Staying on the desktop
 
@@ -92,7 +100,7 @@ Stickybase keeps every note directly above the window that holds the desktop ico
 
 On Windows build 26100, the raised desktop turned out to be an ordinary window. That means the note never has to be "always on top", even briefly, so it has no way to get stuck in front of an app.
 
-The app checks the order when another window comes to the front, several times a second for a moment after that, and once a second otherwise.
+The app checks the order when another window comes to the front or is minimised, several times a second for a moment after that, and once a second otherwise. It needs both signs, because Windows doesn't report a new front window when the desktop was already in front.
 
 If this fails on a real PC, the fallback is to make the note a child of the window that holds the desktop icons. [desktop-todo-widget](https://github.com/alanfloyd-dev/desktop-todo-widget/blob/HEAD/docs/desktop-mode.md) documents that method. It relies on undocumented parts of Windows, and must recover when Explorer restarts. Windows 10 handles Show Desktop differently and needs its own test.
 
@@ -106,11 +114,43 @@ The note's window level is set just above the desktop icons, and it is marked as
 
 Notes are stored in one JSON file in the app's data folder. It carries a version number so later releases can upgrade it. A save writes a new file and then swaps it in, and the previous good copy is kept as a backup. If the main file cannot be read, the app loads the backup and tells the user.
 
-If a saved position is no longer on any screen, for example after unplugging a monitor, the note moves onto a visible one.
+Before the first change of each day, the app copies the notes file to `backups/notes-<date>.json` and keeps the newest seven. They are counted, not dated, so someone who comes back after a month still has seven. If both main files are damaged, the app opens the newest copy that it can read.
+
+Going back to a copy replaces every note. The notes from before that moment are first saved as `backups/before-<date and time>.json`, and the newest five of those are kept, so going back can be undone. Each note window has a number for the version it is showing. A window that is still sending typing from before the change has an old number, and the app ignores it.
+
+The last 10 deleted notes stay in the notes file for 30 days. A note that was blank when it was deleted is not kept.
+
+## Undo
+
+Each note remembers its last 50 changes in memory. A change holds the text and list from before and after it, so one method covers typing, ticking, dragging, pasting and clearing. Typing in one place counts as one change until there is a pause of a second. The browser's own undo only knows about typing in one box, so it is switched off.
+
+Colour, font, size and position are not part of undo, because they can be set back directly.
+
+## Find or add
+
+A note's own window is the only place that changes its text. If two windows could write the same note, the one that saves last would undo the other. So Find or add gives a tick or a new item to the app, which passes it to the note's window. That window makes the change as a step of its own undo, saves, and reports back. If no answer comes within five seconds, the app withdraws the change and says that it didn't work, so it can't happen later by surprise.
+
+An item is named by its place and its text. If it has moved, the nearest item with the same text is used. If its text has changed, nothing happens and the window says so.
+
+Going to a note uses the same Windows function as Win+D, and then gives the note the keyboard. The note never comes in front of an app. The desktop takes the keyboard for itself a moment after it is shown, so the app checks until the note has kept it for a quarter of a second.
+
+Loading the window's page takes up to half a second, and letters typed in that time would be lost. So closing the window only hides it. That costs about 25 to 35 MB after the first use, until Stickybase is quit. Someone who never opens it pays nothing.
+
+On Windows, Ctrl+Alt is the same as the AltGr key, which types letters on many keyboards. Ctrl+Alt+N would stop people from writing ń on a Polish keyboard. The app looks at every keyboard layout that is installed, doesn't take keys that type a letter, and says so in Settings.
+
+## Several screens
+
+For each note the app saves its home, which is the place where a person last put it, and the screen that was on. When that screen goes away, the note moves onto one that is left, and the saved home doesn't change. When the screen is back, the note goes home. The app waits until the screens have been quiet for a moment, because Windows reports several changes when one is plugged in.
+
+Only a person can change the home, by dragging, resizing or using the arrow keys on the top strip. <kbd>Win</kbd> + <kbd>Shift</kbd> + an arrow key also counts. Windows does that move itself and doesn't tell the app who asked, so the app accepts the new place when the note's own screen is still there, no screen has changed, and the note has been still for three seconds.
 
 ## Privacy and security
 
-The app goes online only when someone clicks **Check for updates** or **Update and restart**. It then fetches `latest.json` and the installer from this project's GitHub releases, and sends nothing about the person or their notes. This happens in Rust, so the pages themselves have no permission to go online. Help and About can open six fixed web addresses, in the browser and only when a button is clicked. Note text is always shown as text and never run as code. The interface can only call the few functions it needs.
+The app goes online only when someone clicks **Check for updates** or **Update and restart**. It then fetches `latest.json` and the installer from this project's GitHub releases, and sends nothing about the person or their notes. This happens in Rust, so the pages themselves have no permission to go online. Help and About can open six fixed web addresses, in the browser and only when a button is clicked. A link in a note opens in the browser in the same way. The app accepts only `http` and `https` addresses, and refuses one with a user name in it, because that can make an address look like another website. Note text is always shown as text and never run as code.
+
+Deleted text stays in the notes file and the daily copies for a while. **Remove deleted notes and old copies** in Settings deletes it. The files are not encrypted. Each kind of window can only call the functions it needs. They are listed in `src-tauri/capabilities`, and a test compares those lists with the code.
+
+The keys for Find or add are registered with the system. The app is told only when exactly those keys are pressed, and sees nothing else that is typed.
 
 ## Updates
 
@@ -226,23 +266,34 @@ GitHub Actions also installs the app on Windows 11 and Windows Server 2025 machi
 | System | Tester |
 |---|---|
 | Windows 11 | Project owner |
-| Windows 10 | Needed |
+| Windows 10 | Tested on a real computer |
 | macOS | Needed |
 
 ### Results so far
 
-Measured on 26 December 2026 on GitHub's Windows 11 (build 26200) and Windows Server 2025 (build 26100) machines, and on the project owner's Windows 11 laptop.
+Measured on 26 and 27 December 2026 on GitHub's Windows 11 (build 26200) and Windows Server 2025 (build 26100) machines, and on the project owner's Windows 11 laptop.
 
 | Check | Result |
 |---|---|
 | Behind normal and maximised apps, and after Win+D | Passes on both machines and the laptop |
 | Time to reappear after Win+D | 6 to 124 ms |
+| The same when the desktop was already in front, after Explorer restarts | Under 200 ms in all of 72 tries on Windows 11. Before the app also watched for minimised windows, it took up to a second in 17 of 70 |
 | 90 clicks on a note while the desktop is shown, on each machine | Nothing ever covered the note |
 | Explorer restart | Passes on both machines |
 | Computer restart | Passes on the laptop |
 | Screen made smaller, so that the note is outside it | The note moves back into view |
+| Screen made large again, also after a restart in between | Passes on both machines. The note goes back to exactly where it was |
+| Undo and redo, arrow keys, joining items, finished items, links | Passes on both machines, with a real mouse and keyboard |
+| Bringing back a deleted note after quitting | Passes on both machines, with the same text, look and place |
+| Going back to a daily copy, and undoing that | Passes on both machines, while the note stays open |
 | Keyboard only: reach a note, move, resize, add, switch, open Help | Passes on both machines |
-| Memory, app and web view together, private working set | 54 to 78 MB with one note, 84 to 122 MB with three |
+| Memory, app and web view together, private working set | About 50 to 84 MB with one note, 80 to 122 MB with three |
+| Find or add over another app, with typing straight after the keys | Works in all of 206 tries on Windows Server 2025 |
+| Going to a note, from another app or with the desktop shown | Works in all of 51 tries on both machines. The note can be seen within 0.13 s and has the keyboard within 0.16 s |
+| Searching 10,000 items, in Chromium | 9 to 63 ms for each letter |
+| Memory of Find or add, once it has been opened | About 25 to 35 MB |
+| Dragging and resizing a note 70 times each | Always works, except for 3 times when a terminal of the build machine came in front during the drag. Windows then ends any drag |
+| Memory, the app alone on the laptop | 3 to 4.5 MB with one note, 5 MB with three |
 | Processor time when idle, one note | 0 to 172 ms in 15 seconds |
 | Display scale changed from 100% to 150% and back | The note resizes within a second or so, keeps its distance from the screen edge, and is the same after a restart |
 | Hiding and showing the title and the subheading | Passes on both machines, also after a restart, and the text is kept |
@@ -251,9 +302,10 @@ Measured on 26 December 2026 on GitHub's Windows 11 (build 26200) and Windows Se
 | Updating from inside the app, with "Start at login" on and off | Passes on both machines. The new version opens by itself with the same notes |
 | No connection, no newer version, an older version, a changed file | Each shows its own message, and nothing is installed |
 | 87 updates in a row on Windows 11, with the test leaving the program file alone | The installer never stopped. It does stop if another program is reading that file at the same moment, and then offers Retry |
+| A note with 600 items, in Chromium | A key press takes about 20 ms, and undo about 35 ms |
 | Several monitors, screen readers | Not tested |
 
-Windows 10 and macOS builds are labelled as beta until someone has run the desktop checks on them.
+The macOS build is labelled as beta until someone has run the desktop checks on a real Mac.
 
 ## Risks
 

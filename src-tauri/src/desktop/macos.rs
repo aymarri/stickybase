@@ -1,8 +1,14 @@
 //! macOS: a window level just above the desktop icons.
 //! Not yet tested by a person on a real Mac.
 
-use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior};
+use super::Told;
+use objc2::MainThreadMarker;
+use objc2_app_kit::{NSApplication, NSEvent, NSWindow, NSWindowCollectionBehavior};
+use std::{thread, time::Duration};
 use tauri::{AppHandle, WebviewWindow};
+
+/// How often to look whether a screen was added or removed.
+const LOOK_EVERY: Duration = Duration::from_secs(3);
 
 #[link(name = "CoreGraphics", kind = "framework")]
 extern "C" {
@@ -11,9 +17,41 @@ extern "C" {
 
 const DESKTOP_ICON_WINDOW_LEVEL_KEY: i32 = 18;
 
-pub fn start(app: &AppHandle, _screens_changed: fn(&AppHandle)) {
+pub fn start(app: &AppHandle, told: Told) {
     // No Dock icon and no entry in the app switcher.
     let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    let app = app.clone();
+    thread::spawn(move || {
+        let look = || {
+            let screens = app.available_monitors().unwrap_or_default().into_iter();
+            screens
+                .map(|s| (*s.position(), *s.size()))
+                .collect::<Vec<_>>()
+        };
+        let mut before = look();
+        // Looking twice gives macOS time to finish moving things around.
+        let mut changed = false;
+        loop {
+            thread::sleep(LOOK_EVERY);
+            let now = look();
+            if now != before {
+                (before, changed) = (now, true);
+            } else if changed {
+                changed = false;
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || (told.screens_changed)(&handle));
+            }
+        }
+    });
+}
+
+/// macOS does not say who moves a window, but a person needs the mouse button for it.
+pub fn person_is_moving() -> bool {
+    NSEvent::pressedMouseButtons() != 0
+}
+
+pub fn screen_id(name: &str) -> String {
+    name.into()
 }
 
 pub fn attach(window: &WebviewWindow) -> tauri::Result<()> {
@@ -42,6 +80,25 @@ pub fn show(window: &WebviewWindow, focus: bool) -> tauri::Result<()> {
 
 pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     with(window, |w| w.orderOut(None))
+}
+
+/// Hides the other apps, which is always enough.
+pub fn uncover(_note: &WebviewWindow, _checks: u32) -> bool {
+    if let Some(main) = MainThreadMarker::new() {
+        NSApplication::sharedApplication(main).hideOtherApplications(None);
+    }
+    true
+}
+
+/// Gives a note the keyboard.
+pub fn take_keyboard(note: &WebviewWindow) -> bool {
+    let _ = show(note, true);
+    true
+}
+
+/// Only Windows has keyboards that use the same keys for letters and for shortcuts.
+pub fn letter_of(_keys: &str) -> Option<String> {
+    None
 }
 
 pub fn report() -> String {

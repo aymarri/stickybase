@@ -1,6 +1,6 @@
 //! The tray icon on Windows and the menu bar icon on macOS.
 
-use crate::{info, startup, state::App, windows};
+use crate::{find, info, startup, state::App, windows};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
@@ -18,8 +18,7 @@ struct Items {
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let item = |id, text| MenuItem::with_id(app, id, text, true, None::<&str>);
     let toggle = item("toggle", "Hide notes")?;
-    // Nothing has been deleted yet.
-    let undo = MenuItem::with_id(app, "undo", "Bring back deleted note", false, None::<&str>)?;
+    let undo = item("undo", "Bring back deleted note")?;
     let at_login = CheckMenuItem::with_id(
         app,
         "startup",
@@ -33,10 +32,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         app,
         &[
             &item("new", "New note")?,
+            &item("find", "Find or add")?,
             &toggle,
             &undo,
             &line()?,
             &at_login,
+            &item("settings", "Settings")?,
             &line()?,
             &item("help", "Help")?,
             &item("about", "About Stickybase")?,
@@ -50,6 +51,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         undo,
         at_login,
     });
+    refresh(app);
 
     let mut tray = TrayIconBuilder::with_id(ID)
         .tooltip("Stickybase")
@@ -76,12 +78,18 @@ fn on_click(app: &AppHandle, id: &str) {
                 };
             });
         }
+        "find" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = find::open(&app, "find");
+            });
+        }
         "toggle" => windows::toggle_hidden(app),
         "startup" => {
             startup::set(!startup::is_on());
             refresh(app);
         }
-        "help" | "about" | "update" => {
+        "settings" | "help" | "about" | "update" => {
             let (app, page) = (app.clone(), id.to_owned());
             tauri::async_runtime::spawn(async move {
                 let _ = info::open(&app, &page);

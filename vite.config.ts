@@ -7,6 +7,6 @@ export default defineConfig({
   build: {
     target: ["chrome111", "safari15"],
     assetsInlineLimit: 0,
-    rolldownOptions: { input: ["index.html", "info.html"] },
+    rolldownOptions: { input: ["index.html", "info.html", "find.html"] },
   },
 });

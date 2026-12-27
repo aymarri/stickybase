@@ -19,6 +19,8 @@ export interface Content {
   hideTitle: boolean;
   hideSubheading: boolean;
   items: Item[];
+  /** Ticked items move below the others. */
+  finishedLast: boolean;
   style: Style;
   locked: boolean;
 }
@@ -27,7 +29,22 @@ export interface NoteView {
   content: Content;
   notice: string | null;
   blocked: boolean;
+  /** Goes back to the app with every save, which ignores what was typed before a copy came back. */
+  generation: number;
 }
+
+/** An item as another window saw it. It may have moved since, so the text comes along. */
+export interface At {
+  index: number;
+  text: string;
+}
+
+/** What "Find or add" can ask a note to do. The names match `Change` in src-tauri/src/find.rs. */
+export type Change = ({ do: "tick"; done: boolean } & At) | { do: "add"; text: string };
+
+// The app cuts off anything over these limits, so a note must not show more than this.
+export const MAX_ITEMS = 2000;
+export const MAX_TEXT = 20_000;
 
 export const BUNDLED_FONTS = ["Nunito", "Lora", "Patrick Hand", "JetBrains Mono"];
 

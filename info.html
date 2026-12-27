@@ -3,12 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Stickybase help</title>
+    <title>Stickybase</title>
     <link rel="stylesheet" href="/src/info.css" />
   </head>
   <body>
     <nav aria-label="Pages">
       <a href="#help">Help</a>
+      <a href="#settings">Settings</a>
       <a href="#about">About</a>
       <a href="#licences">Licences</a>
     </nav>
@@ -26,6 +27,14 @@
           <dd>Press Enter in the item above, or click <b>Item</b>. <b>Text</b> adds a line without a tickbox.</dd>
           <dt>Reorder items</dt>
           <dd>Drag the dots on the left of an item. The outline shows where it will land.</dd>
+          <dt>Find or add</dt>
+          <dd>Looks through all your notes, and adds an item to one of them without leaving your app. Press <kbd class="mod">Ctrl</kbd> + <kbd class="alt">Alt</kbd> + <kbd>N</kbd> in any app, or choose it from the Stickybase icon's menu. You can change the keys in <a href="#settings">Settings</a>.</dd>
+          <dt>Undo</dt>
+          <dd>Press <kbd class="mod">Ctrl</kbd> + <kbd>Z</kbd>, or click the curved arrow at the top of the note. It takes back typing, ticks and every change to the list.</dd>
+          <dt>Finished items</dt>
+          <dd><b>Clear finished</b> and <b>Untick all</b> appear below your items once one is ticked. To move finished items to the bottom by themselves, click the palette and turn that on for the note.</dd>
+          <dt>Open a link</dt>
+          <dd>An item with a web address has a small arrow at its end. Point at it to see the full address, and click it to open your browser. If there are several, hold <kbd class="mod">Ctrl</kbd> and click the one you want.</dd>
           <dt>Change the look</dt>
           <dd>Click the palette for colour, font, text size and which headings to show.</dd>
           <dt>Hide the title</dt>
@@ -41,7 +50,8 @@
         <details>
           <summary>Where did my note go?</summary>
           <p>It is probably behind an app, which is where notes live. <span class="win">Press <kbd>Win</kbd> + <kbd>D</kbd> to see the desktop.</span></p>
-          <p>If it is not there, open the Stickybase icon's menu. Choose <b>Show notes</b> if notes are hidden, or <b>Bring back deleted note</b> if you deleted it. Deleted notes can be brought back until you quit Stickybase.</p>
+          <p>You can also open <b>Find or add</b> from the Stickybase icon's menu, type a word that is on the note, and click <b>Show note</b>.</p>
+          <p>If it is not there, open the Stickybase icon's menu. Choose <b>Show notes</b> if notes are hidden, or <b>Bring back deleted note</b> if you deleted it. Your last 10 deleted notes are kept for 30 days.</p>
         </details>
         <details class="win">
           <summary>I can't see the Stickybase icon near the clock</summary>
@@ -57,7 +67,7 @@
         </details>
         <details>
           <summary>How do I stop it starting when I log in?</summary>
-          <p>Open the Stickybase icon's menu and untick <b>Start at login</b>.</p>
+          <p>Open <a href="#settings">Settings</a>, or the Stickybase icon's menu, and untick <b>Start at login</b>.</p>
         </details>
         <details>
           <summary>How do I update Stickybase?</summary>
@@ -67,13 +77,22 @@
           <p><button type="button" data-page="releases">See all versions</button></p>
         </details>
         <details>
+          <summary>Can I go back to how my notes were?</summary>
+          <p>Yes. On each day that you change something, Stickybase first keeps a copy of all your notes. Open <a href="#settings">Settings</a>, find the day, and click <b>Use these notes</b>. The notes you have now are kept too, so you can change your mind.</p>
+        </details>
+        <details>
+          <summary>What happens when I unplug a screen?</summary>
+          <p>Notes on that screen move to one that is left. When you plug it in again, they go back to where you put them. If you move a note in the meantime, it stays where you moved it.</p>
+        </details>
+        <details>
           <summary>How do I back up my notes, or move them to another computer?</summary>
           <p>Quit Stickybase first. Your notes are in one file, <code>notes.json</code>. Copy it somewhere safe, or into the same folder on the other computer.</p>
           <p><button type="button" data-do="open_notes_folder">Open the notes folder</button></p>
         </details>
         <details>
           <summary>Can anyone else see my notes?</summary>
-          <p>Stickybase does not send them anywhere, and it goes online only when you check for updates. It has no account, tracking or sync. The file is not encrypted, so anyone who can use your computer account can read it. Don't keep passwords in a note.</p>
+          <p>Stickybase does not send them anywhere, and it goes online only when you check for updates. It has no account, tracking or sync. The files are not encrypted, so anyone who can use your computer account can read them. Don't keep passwords in a note.</p>
+          <p>Text that you delete stays on this computer for a while, in deleted notes and in the daily copies. To remove it for good, open <a href="#settings">Settings</a> and click <b>Remove deleted notes and old copies</b>.</p>
         </details>
         <details>
           <summary>Are there reminders, or sync between computers?</summary>
@@ -84,10 +103,16 @@
         <table>
           <tbody>
             <tr><td>New note</td><td><kbd class="mod">Ctrl</kbd> + <kbd>N</kbd></td></tr>
+            <tr><td>Find or add, in any app</td><td><kbd class="mod">Ctrl</kbd> + <kbd class="alt">Alt</kbd> + <kbd>N</kbd></td></tr>
+            <tr><td>Find or add, on a note</td><td><kbd class="mod">Ctrl</kbd> + <kbd>F</kbd></td></tr>
             <tr><td>Next note</td><td><kbd>Ctrl</kbd> + <kbd>Tab</kbd></td></tr>
             <tr><td>Open this help</td><td><kbd>F1</kbd></td></tr>
+            <tr><td>Undo</td><td><kbd class="mod">Ctrl</kbd> + <kbd>Z</kbd></td></tr>
+            <tr><td>Redo</td><td><span class="win"><kbd>Ctrl</kbd> + <kbd>Y</kbd></span><span class="mac"><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></span></td></tr>
+            <tr><td>Go to the item above or below</td><td><kbd>↑</kbd> or <kbd>↓</kbd></td></tr>
             <tr><td>Move an item up or down</td><td><kbd class="alt">Alt</kbd> + <kbd>↑</kbd> or <kbd>↓</kbd></td></tr>
             <tr><td>New line inside an item</td><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td></tr>
+            <tr><td>Join an item to the one above</td><td><kbd>Backspace</kbd> at its start</td></tr>
             <tr><td>Remove an empty item</td><td><kbd>Backspace</kbd></td></tr>
             <tr><td>Move the note</td><td><kbd>Shift</kbd> + <kbd>Tab</kbd> to the top strip, then arrow keys</td></tr>
             <tr><td>Resize the note</td><td>On the top strip, <kbd>Shift</kbd> + arrow keys</td></tr>
@@ -104,6 +129,8 @@
         </p>
       </section>
 
+      <section id="settings"></section>
+
       <section id="about">
         <img src="/src-tauri/icons/128x128@2x.png" alt="" width="96" height="96" />
         <h1>Stickybase</h1>
@@ -112,7 +139,7 @@
         <p>Sticky notes that live on your desktop, behind your apps.</p>
         <div id="updates"></div>
         <h2>Your privacy</h2>
-        <p>Your notes stay on this computer. Stickybase never goes online by itself. When you check for updates, it asks GitHub for the newest version and sends nothing about you or your notes.</p>
+        <p>Your notes stay on this computer. Stickybase never goes online by itself. When you check for updates, it asks GitHub for the newest version and sends nothing about you or your notes. A link in a note opens in your browser, and only when you click it.</p>
         <p class="actions">
           <button type="button" data-page="source">Source code</button>
           <button type="button" data-page="releases">All versions</button>

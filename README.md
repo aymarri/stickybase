@@ -29,7 +29,7 @@ Write a list, tick things off, and leave it there. Your apps open on top of your
 </tr>
 </table>
 
-Notes save as you type, in a file on your own computer. There is no account and no tracking.
+Notes save as you type, in a file on your own computer. There is no account and no tracking. If you delete the wrong thing, <kbd>Ctrl</kbd> + <kbd>Z</kbd> brings it back, and Stickybase keeps a copy of your notes for each of the last seven days that you changed something.
 
 ## Download
 
@@ -90,17 +90,36 @@ The buttons appear when you point at a note.
 | Resize it | Drag an edge or a corner |
 | Add an item | Press <kbd>Enter</kbd> in the item above, or click **Item** |
 | Add a line without a tickbox | Click **Text** |
+| Undo or redo | Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> or <kbd>Ctrl</kbd> + <kbd>Y</kbd>, or click the curved arrows at the top |
 | Reorder items | Drag the dots on the left of an item. An outline shows where it will land. |
+| Remove all finished items | Click **Clear finished** below your items |
+| Open a link | Click the small arrow at the end of the item |
 | Change colour, font or text size | Click the palette |
 | Hide the title or subheading | Point at it and click the crossed-out eye at its end. Your items move up, and you can drag any of them to the very top. |
 | Bring it back | Click **+ Title** or **+ Subheading** below your items. Your text is still there. |
 | Keep it in place | Click the padlock. You can still tick and type. |
 | Make another note | Click the plus |
-| Delete a note | Click the bin. You have 10 seconds to click **Undo**. |
+| Find something, or add to a note from any app | Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd>. See [Find or add](#find-or-add). |
+| Delete a note | Click the bin. **Undo** stays there for 10 seconds. After that, the Stickybase icon can still bring the note back for 30 days. |
 
-**The Stickybase icon** is next to the clock on Windows and in the menu bar on a Mac. Click it to make a note, hide your notes, bring back a deleted one, choose whether Stickybase starts at login, check for updates, or open Help. On Windows it may be behind the small **^** arrow.
+### Find or add
 
-The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, backups, moving to another computer and fixing problems.
+<img src="docs/images/find.png" alt="The Find or add window. A search for the word print shows items from three notes, grouped under the title and colour of each note." width="460">
+
+Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> in any app. A small window opens in front of it:
+
+- **To write something down,** type it, choose a note and press <kbd>Enter</kbd>. Press <kbd>Esc</kbd> and you are back in your app.
+- **To find something,** type a word in the second box. You can tick an item right there, or click it to see it on your desktop.
+
+On a Mac the keys are <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd>. You can change them or turn them off in **Settings**. The window also opens from the Stickybase icon, and with <kbd>Ctrl</kbd> + <kbd>F</kbd> on a note.
+
+### The icon and Settings
+
+**The Stickybase icon** is next to the clock on Windows and in the menu bar on a Mac. Click it to make a note, find something, hide your notes, bring back a deleted one, choose whether Stickybase starts at login, check for updates, or open Settings and Help. On Windows it may be behind the small **^** arrow.
+
+**Settings** is where you choose how new notes look, change the keys for Find or add, and go back to an earlier day.
+
+The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, going back to an earlier day, moving to another computer and fixing problems.
 
 ## Updating and removing
 
@@ -116,7 +135,9 @@ The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, backups, moving 
 
 ## Your privacy
 
-Your notes are saved in a file on your computer. Stickybase has no account, tracking or sync. It goes online only when you click **Check for updates** or **Update and restart**. It then asks GitHub for the newest version and sends nothing about you or your notes. As with any website, GitHub can see your internet address. The buttons in Help that lead to a web page open it in your browser.
+Your notes are saved in a file on your computer. Stickybase has no account, tracking or sync. The app goes online only when you click **Check for updates** or **Update and restart**. It then asks GitHub for the newest version and sends nothing about you or your notes. As with any website, GitHub can see your internet address. Links in your notes, and the buttons in Help that lead to a web page, open in your browser when you click them.
+
+Text that you delete stays on your computer for a while, in deleted notes and in the daily copies. To remove it for good, open **Settings** and click **Remove deleted notes and old copies**.
 
 ## What has been tested
 
@@ -125,8 +146,9 @@ Your notes are saved in a file on your computer. Stickybase has no account, trac
 | Windows 11 | Used on a real laptop, including a restart. Every change is also tested on a Windows 11 machine at GitHub, with real clicks and key presses. |
 | macOS | Builds, but nobody has run it on a real Mac |
 | Display scaling | At 150%, a note grows with everything else, stays on the screen and keeps its size after a restart |
-| Several screens | Not tried with real monitors. A note does come back if the screen it was on gets smaller. |
-| Memory | One note used 3 to 4.5MB and three used 5MB on Windows 11. When you are not using it, it uses almost no processor time. |
+| Several screens | Not tried with real monitors yet. At GitHub, a note moves into view when its part of the screen disappears, and goes back to its place when that part returns. |
+| Memory | Stickybase itself used 3 to 4.5 MB with one note and 5 MB with three on Windows 11. It draws notes with WebView2, a part of Windows that Task Manager lists separately. Together they used about 50 to 84 MB with one note and 80 to 122 MB with three. Find or add adds about 25 to 35 MB once you have opened it. |
+| Processor | Almost nothing when you are not using it |
 
 ## More
 

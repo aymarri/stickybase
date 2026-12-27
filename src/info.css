@@ -207,6 +207,154 @@ button.link {
   display: none;
 }
 
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+h1 + .switch {
+  margin-top: 14px;
+}
+
+input[type="checkbox"] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--bar);
+}
+
+.look {
+  display: grid;
+  gap: 12px;
+  max-width: 360px;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.swatch,
+.swatches input {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 7px;
+}
+
+.swatch[aria-pressed="true"] {
+  border-color: var(--paper);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+/* The ring of colours marks this one as "pick your own". */
+.swatches input {
+  border: 0;
+  background: conic-gradient(#e5484d, #f5a524, #46a758, #3e8ed0, #8e4ec6, #e5484d);
+}
+
+.swatches input::-webkit-color-swatch-wrapper {
+  padding: 6px;
+}
+
+.swatches input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.field select {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+
+.field input {
+  min-width: 0;
+  accent-color: var(--ink);
+}
+
+.copies {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.copies li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.copies li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.copies li > div:first-child {
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+}
+
+.copies li:has(.question) .ask {
+  flex-basis: 100%;
+}
+
+.hint {
+  margin: 0;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.said {
+  font-weight: 700;
+}
+
+.said:empty {
+  display: none;
+}
+
+.question {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.question > * {
+  margin: 0;
+}
+
+.question .actions {
+  margin-top: 10px;
+}
+
+button.quiet {
+  background: none;
+  color: inherit;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+button:disabled {
+  opacity: 0.6;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -241,4 +389,14 @@ pre {
 .on-win .mac,
 .on-mac .win {
   display: none !important;
+}
+
+/* Waits for the new keys of "Find or add". */
+.press {
+  width: 100%;
+  padding: 12px;
+}
+
+.question > .said {
+  margin-top: 10px;
 }

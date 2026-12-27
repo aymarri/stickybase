@@ -78,6 +78,28 @@ textarea:focus-visible {
   outline: none;
 }
 
+/* "Find or add" brought someone here. A line in both colours can be seen on any wallpaper. */
+.found::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 4px solid var(--ink);
+  box-shadow: inset 0 0 0 3px var(--paper);
+  pointer-events: none;
+  animation: found 2s ease-in forwards;
+}
+
+@keyframes found {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* The bar is quiet until the note is in use. */
 .bar {
   flex: none;
@@ -270,6 +292,7 @@ textarea::placeholder {
 }
 
 .item .grip,
+.item .link,
 .item .remove {
   flex: none;
   height: 1.4em;
@@ -304,8 +327,18 @@ textarea::placeholder {
   margin-right: -6px;
 }
 
-#note .item:hover :is(.grip, .remove),
-.item :is(.grip, .remove):focus-visible,
+.item .link {
+  width: 18px;
+  margin-right: -4px;
+}
+
+/* The one button that shows something about the item, so it is always a little visible. */
+#note .item .link {
+  opacity: 0.6;
+}
+
+#note .item:hover :is(.grip, .link, .remove),
+#note .item :is(.grip, .link, .remove):focus-visible,
 .item.dragging .grip {
   opacity: 1 !important;
   color: var(--ink);
@@ -324,6 +357,14 @@ textarea::placeholder {
   gap: 4px;
   padding: 2px 8px 2px 4px;
   color: var(--soft);
+}
+
+.finished {
+  margin-top: 0;
+}
+
+.finished button {
+  padding-left: 8px;
 }
 
 .adders button:hover {
@@ -354,21 +395,29 @@ textarea::placeholder {
   display: none;
 }
 
-.status:empty {
-  display: none;
-}
-
-.status {
+.messages {
   flex: none;
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
   max-height: 50%;
   overflow-y: auto;
-  padding: 8px 12px;
   background: var(--ink);
   color: var(--paper);
   font: 13px/1.4 system-ui, sans-serif;
+}
+
+.status {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 12px;
+}
+
+.status :focus-visible {
+  outline-color: var(--paper);
+}
+
+.status .word {
+  font-weight: 700;
+  text-decoration: underline;
 }
 
 .status button {
@@ -456,7 +505,7 @@ textarea::placeholder {
   background: var(--paper);
 }
 
-.field input {
+.panel input {
   min-width: 0;
   accent-color: var(--ink);
 }
@@ -467,7 +516,8 @@ textarea::placeholder {
   gap: 4px 16px;
 }
 
-.headings label {
+.headings label,
+.finished-last {
   display: flex;
   align-items: center;
   gap: 6px;

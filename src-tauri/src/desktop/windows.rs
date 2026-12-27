@@ -6,6 +6,7 @@
 //! A note then moves up to be directly above the desktop again. It is never
 //! "always on top", so an app opened from there still covers it.
 
+use super::Told;
 use crate::placement::{after_scaling, Rect};
 use std::{
     cell::{Cell, RefCell},
@@ -15,15 +16,17 @@ use std::{
     sync::OnceLock,
     time::Instant,
 };
-use tauri::{AppHandle, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow};
 use windows::{
-    core::{w, PWSTR},
+    core::{w, Result, HSTRING, PWSTR},
     Win32::{
         Foundation::{CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
         Graphics::Gdi::{
-            GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+            EnumDisplayDevicesW, GetMonitorInfoW, MonitorFromWindow, DISPLAY_DEVICEW, HMONITOR,
+            MONITORINFO, MONITOR_DEFAULTTONEAREST,
         },
+        System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER},
         System::Threading::{
             GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
             PROCESS_QUERY_LIMITED_INFORMATION,
@@ -31,7 +34,14 @@ use windows::{
         UI::{
             Accessibility::{SetWinEventHook, HWINEVENTHOOK},
             HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI},
-            Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+            Input::KeyboardAndMouse::{
+                GetKeyboardLayoutList, MapVirtualKeyExW, SendInput, ToUnicodeEx, HKL, INPUT,
+                INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+                MAPVK_VK_TO_VSC, VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU, VK_SHIFT,
+            },
+            Shell::{
+                DefSubclassProc, IShellDispatch4, RemoveWindowSubclass, SetWindowSubclass, Shell,
+            },
             WindowsAndMessaging::*,
         },
     },
@@ -43,10 +53,13 @@ const STEADY_MS: u32 = 1000;
 /// Show Desktop is animated, so the order is checked often for a moment after a change.
 const BURST_MS: u32 = 60;
 const BURST_CHECKS: u32 = 25;
+/// Screens go and come back one by one, and Windows moves windows around in between.
+const SETTLE_MS: u32 = 1500;
+/// How many of the steady checks to wait after a note was moved.
+const QUIET_CHECKS: u32 = 3;
 const LOG_LINES: usize = 200;
 
-type ScreensChanged = fn(&AppHandle);
-static APP: OnceLock<(AppHandle, ScreensChanged)> = OnceLock::new();
+static APP: OnceLock<(AppHandle, Told)> = OnceLock::new();
 
 // All of this is used on the main thread only.
 thread_local! {
@@ -54,29 +67,74 @@ thread_local! {
     static LOCKED: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
     /// Notes that were moved to pick up a display scale, and that scale.
     static RESCALED: RefCell<Vec<(HWND, u32)>> = const { RefCell::new(Vec::new()) };
+    /// Where a note was when a person started to move or resize it.
+    static MOVING: Cell<Option<(HWND, Rect)>> = const { Cell::new(None) };
+    /// Notes that moved, and how many quiet checks ago. Windows also moves windows when a
+    /// screen comes or goes, and says so only a little later.
+    static MOVED: RefCell<Vec<(HWND, u32)>> = const { RefCell::new(Vec::new()) };
+    /// The timer that runs while the screens are changing.
+    static SETTLING: Cell<usize> = const { Cell::new(0) };
     static BURST: Cell<(usize, u32)> = const { Cell::new((0, 0)) };
     static LOG: RefCell<VecDeque<String>> = const { RefCell::new(VecDeque::new()) };
     static STARTED: Instant = Instant::now();
 }
 
-pub fn start(app: &AppHandle, screens_changed: ScreensChanged) {
-    let _ = APP.set((app.clone(), screens_changed));
+pub fn start(app: &AppHandle, told: Told) {
+    let _ = APP.set((app.clone(), told));
     unsafe {
-        // Fires when another window comes to the front, which includes Show Desktop.
-        let hook = SetWinEventHook(
-            EVENT_SYSTEM_FOREGROUND,
-            EVENT_SYSTEM_FOREGROUND,
-            None,
-            Some(on_foreground),
-            0,
-            0,
-            WINEVENT_OUTOFCONTEXT,
-        );
-        if hook.is_invalid() {
-            log("could not watch for foreground changes");
+        // Another window coming to the front, which includes Show Desktop. That says nothing
+        // when the desktop was already in front, but it does minimise the other windows.
+        for (first, last) in [
+            (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
+            (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
+        ] {
+            let hook = SetWinEventHook(
+                first,
+                last,
+                None,
+                Some(on_change),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            );
+            if hook.is_invalid() {
+                log("could not watch for changes to other windows");
+            }
         }
         SetTimer(None, 0, STEADY_MS, Some(on_steady));
     }
+}
+
+/// Windows says when a person starts and stops moving a window, so there is no need to guess.
+pub fn person_is_moving() -> bool {
+    false
+}
+
+/// The name of the monitor itself. A name such as "DISPLAY2" can go to another monitor
+/// when they are plugged in again.
+pub fn screen_id(name: &str) -> String {
+    /// EDD_GET_DEVICE_INTERFACE_NAME
+    const FULL_NAME: u32 = 1;
+    let mut device = DISPLAY_DEVICEW {
+        cb: size_of::<DISPLAY_DEVICEW>() as u32,
+        ..Default::default()
+    };
+    let found = unsafe { EnumDisplayDevicesW(&HSTRING::from(name), 0, &mut device, FULL_NAME) };
+    let id = String::from_utf16_lossy(&device.DeviceID);
+    let id = id.trim_end_matches('\0');
+    if found.as_bool() && !id.is_empty() {
+        id.into()
+    } else {
+        name.into()
+    }
+}
+
+/// The note with this window, and what to tell the rest of the app about it.
+fn note_window(hwnd: HWND) -> Option<(WebviewWindow, &'static Told)> {
+    let (app, told) = APP.get()?;
+    let mut windows = app.webview_windows().into_values();
+    let window = windows.find(|w| w.hwnd().is_ok_and(|h| h == hwnd))?;
+    Some((window, told))
 }
 
 pub fn attach(window: &WebviewWindow) -> tauri::Result<()> {
@@ -123,6 +181,122 @@ pub fn show(window: &WebviewWindow, focus: bool) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Makes sure that a note can be seen, step by step. Gives true once it can.
+pub fn uncover(note: &WebviewWindow, checks: u32) -> bool {
+    let Ok(note) = note.hwnd() else {
+        return true;
+    };
+    if !is_covered(note) {
+        return true;
+    }
+    // The first is the same as Win+D, so pressing that brings everything back. It can also
+    // go the wrong way, when Windows thinks that the desktop is already shown.
+    let done = match checks {
+        0 => shell(|s| unsafe { s.ToggleDesktop() }),
+        15 => shell(|s| unsafe { s.MinimizeAll() }),
+        _ => return false,
+    };
+    log(&format!(
+        "showed the desktop, step {checks}: {}",
+        if done.is_ok() { "ok" } else { "failed" }
+    ));
+    false
+}
+
+/// Gives a note the keyboard. Says whether it already had it.
+pub fn take_keyboard(note: &WebviewWindow) -> bool {
+    let Ok(note) = note.hwnd() else {
+        return true;
+    };
+    unsafe {
+        if GetForegroundWindow() == note {
+            return true;
+        }
+        let _ = SetForegroundWindow(note);
+        if GetForegroundWindow() != note {
+            // Windows refuses this to an app that is not in front, which is the desktop now.
+            // Its documentation says that it allows it after someone presses Alt.
+            let alt = |flags| INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VK_MENU,
+                        dwFlags: flags,
+                        ..Default::default()
+                    },
+                },
+            };
+            let press = [alt(KEYBD_EVENT_FLAGS(0)), alt(KEYEVENTF_KEYUP)];
+            SendInput(&press, size_of::<INPUT>() as i32);
+            let _ = SetForegroundWindow(note);
+        }
+    }
+    false
+}
+
+fn shell(ask: impl FnOnce(&IShellDispatch4) -> Result<()>) -> Result<()> {
+    // Tauri has already started COM on this thread.
+    let shell: IShellDispatch4 = unsafe { CoCreateInstance(&Shell, None, CLSCTX_INPROC_SERVER)? };
+    ask(&shell)
+}
+
+/// Whether another app, or the desktop itself, hides a part of the note.
+fn is_covered(note: HWND) -> bool {
+    let Some(at) = rect(note) else {
+        return false;
+    };
+    above(note).any(|h| {
+        // Windows let clicks through when they only draw something on top of everything.
+        let style = unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } as u32;
+        can_be_seen(h)
+            && style & WS_EX_TRANSPARENT.0 == 0
+            && class_name(h) != "Shell_TrayWnd"
+            && !NOTES.with_borrow(|n| n.contains(&h))
+            && rect(h).is_some_and(|r| overlap(at, r))
+    })
+}
+
+/// Windows have an invisible border, so a small overlap does not count.
+fn overlap(a: Rect, b: Rect) -> bool {
+    const BORDER: i32 = 12;
+    let along = |a: i32, a_size: i32, b: i32, b_size: i32| (a + a_size).min(b + b_size) - a.max(b);
+    along(a.0, a.2, b.0, b.2) > BORDER && along(a.1, a.3, b.1, b.3) > BORDER
+}
+
+/// The letter that these keys type on one of this computer's keyboards. Many keyboards have
+/// an AltGr key for extra letters, and Windows treats that as Ctrl and Alt together.
+pub fn letter_of(keys: &str) -> Option<String> {
+    let has = |name: &str| keys.split('+').any(|k| k.eq_ignore_ascii_case(name));
+    let key = keys.rsplit('+').next()?;
+    let key = key.strip_prefix("Key").or(key.strip_prefix("Digit"))?;
+    let key = u32::from(*key.as_bytes().first()?);
+    if !has("Alt") || !(has("Control") || has("CommandOrControl")) {
+        return None;
+    }
+    let mut state = [0u8; 256];
+    for held in [VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU] {
+        state[usize::from(held.0)] = 0x80;
+    }
+    if has("Shift") {
+        state[usize::from(VK_SHIFT.0)] = 0x80;
+    }
+    let mut keyboards = [HKL::default(); 32];
+    let count = unsafe { GetKeyboardLayoutList(Some(&mut keyboards)) };
+    keyboards.iter().take(count.max(0) as usize).find_map(|&k| {
+        /// Leaves accents that someone is typing alone.
+        const KEEP_STATE: u32 = 4;
+        let mut typed = [0u16; 8];
+        let length = unsafe {
+            let code = MapVirtualKeyExW(key, MAPVK_VK_TO_VSC, Some(k));
+            ToUnicodeEx(key, code, &state, &mut typed, KEEP_STATE, Some(k))
+        };
+        // Below zero for an accent that waits for a letter.
+        let length = (length.unsigned_abs() as usize).min(typed.len());
+        let text = String::from_utf16_lossy(&typed[..length]);
+        (!text.is_empty() && !text.chars().any(char::is_control)).then_some(text)
+    })
+}
+
 pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     unsafe {
         let _ = ShowWindow(window.hwnd()?, SW_HIDE);
@@ -163,15 +337,31 @@ unsafe extern "system" fn subclass(
         {
             return LRESULT(0);
         }
-        WM_DISPLAYCHANGE => {
-            if let Some((app, screens_changed)) = APP.get() {
-                screens_changed(app);
+        WM_WINDOWPOSCHANGED => {
+            let pos = &*(lparam.0 as *const WINDOWPOS);
+            if !pos.flags.contains(SWP_NOMOVE) {
+                MOVED.with_borrow_mut(|m| {
+                    m.retain(|(h, _)| *h != hwnd);
+                    m.push((hwnd, 0));
+                });
             }
         }
+        WM_ENTERSIZEMOVE => MOVING.set(rect(hwnd).map(|at| (hwnd, at))),
+        WM_EXITSIZEMOVE => {
+            // A click on the bar also comes here, without a move.
+            let before = MOVING.take();
+            if before.is_some() && before != rect(hwnd).map(|at| (hwnd, at)) {
+                if let Some((window, told)) = note_window(hwnd) {
+                    (told.moved_by_person)(&window);
+                }
+            }
+        }
+        WM_DISPLAYCHANGE => wait_for_screens(),
         WM_NCDESTROY => {
             NOTES.with_borrow_mut(|n| n.retain(|h| *h != hwnd));
             LOCKED.with_borrow_mut(|l| l.retain(|h| *h != hwnd));
             RESCALED.with_borrow_mut(|r| r.retain(|(h, _)| *h != hwnd));
+            MOVED.with_borrow_mut(|m| m.retain(|(h, _)| *h != hwnd));
             let _ = RemoveWindowSubclass(hwnd, Some(subclass), SUBCLASS);
         }
         _ => {}
@@ -183,7 +373,7 @@ fn tool_window(style: u32) -> u32 {
     (style | WS_EX_TOOLWINDOW.0) & !WS_EX_APPWINDOW.0 & !WS_EX_TOPMOST.0
 }
 
-unsafe extern "system" fn on_foreground(
+unsafe extern "system" fn on_change(
     _hook: HWINEVENTHOOK,
     _event: u32,
     _hwnd: HWND,
@@ -198,6 +388,7 @@ unsafe extern "system" fn on_foreground(
 unsafe extern "system" fn on_steady(_: HWND, _: u32, _: usize, _: u32) {
     restack();
     match_scale();
+    look_at_moved();
 }
 
 unsafe extern "system" fn on_burst(_: HWND, _: u32, id: usize, _: u32) {
@@ -222,6 +413,30 @@ fn burst() {
         timer
     };
     BURST.set((timer, BURST_CHECKS));
+}
+
+/// Every message about the screens starts the wait again.
+fn wait_for_screens() {
+    unsafe {
+        if SETTLING.get() != 0 {
+            let _ = KillTimer(None, SETTLING.get());
+        }
+        SETTLING.set(SetTimer(None, 0, SETTLE_MS, Some(on_settled)));
+    }
+}
+
+unsafe extern "system" fn on_settled(_: HWND, _: u32, id: usize, _: u32) {
+    if being_dragged() {
+        return;
+    }
+    let _ = KillTimer(None, id);
+    if SETTLING.get() == id {
+        SETTLING.set(0);
+    }
+    log("the screens changed");
+    if let Some((app, told)) = APP.get() {
+        (told.screens_changed)(app);
+    }
 }
 
 /// Moves any note that is not directly above the desktop.
@@ -256,6 +471,25 @@ fn restack() {
     }
 }
 
+/// Tells the rest of the app about notes that were moved a while ago, for example with the
+/// keys that send a window to another screen.
+fn look_at_moved() {
+    let is_quiet = SETTLING.get() == 0 && !being_dragged();
+    let due = MOVED.with_borrow_mut(|moved| {
+        for (_, checks) in moved.iter_mut() {
+            *checks = if is_quiet { *checks + 1 } else { 0 };
+        }
+        moved
+            .extract_if(.., |(_, checks)| *checks >= QUIET_CHECKS)
+            .collect::<Vec<_>>()
+    });
+    for (note, _) in due {
+        if let Some((window, told)) = note_window(note) {
+            (told.moved_otherwise)(&window);
+        }
+    }
+}
+
 /// Makes notes follow a change to the display scale.
 ///
 /// Windows tells ordinary windows about it straight away, but tells a note only once
@@ -286,7 +520,11 @@ fn match_scale() {
         if old == dpi || tried {
             continue;
         }
+        let before = rect(note);
         rescale(note, old, dpi);
+        if let (Some(before), Some((window, told))) = (before, note_window(note)) {
+            (told.rescaled)(&window, (before.0, before.1));
+        }
         log(&format!("display scale changed from {old} to {dpi}"));
     }
 }
