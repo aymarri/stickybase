@@ -260,7 +260,7 @@ Measured on 26 and 27 December 2026 on GitHub's Windows 11 (build 26200) and Win
 |---|---|
 | Behind normal and maximised apps, and after Win+D | Passes on both machines and the laptop |
 | Time to reappear after Win+D | 6 to 124 ms |
-| The same when the desktop was already in front, after Explorer restarts | Under 200 ms in all of 72 tries on Windows 11. Version 0.2.0 took up to a second in 17 of 70 |
+| The same when the desktop was already in front, after Explorer restarts | Under 200 ms in all of 72 tries on Windows 11. Before the app also watched for minimised windows, it took up to a second in 17 of 70 |
 | 90 clicks on a note while the desktop is shown, on each machine | Nothing ever covered the note |
 | Explorer restart | Passes on both machines |
 | Computer restart | Passes on the laptop |
