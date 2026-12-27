@@ -127,7 +127,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-11-arm]
-        variant: [base, occlusion, region]
+        variant: [keys, go, drag]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

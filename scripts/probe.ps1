@@ -5,47 +5,95 @@ if (-not $env:CI) { throw "This script is for build machines only." }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 . "$PSScriptRoot/desktop-tools.ps1"
-Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices; using System.Threading;
+Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices; using System.Threading; using System.Collections.Generic;
 public static class G {
-  [StructLayout(LayoutKind.Sequential)] public struct INFO { public int size, flags; public IntPtr active, focus, capture, menu, move, caret; public int l, t, r, b; }
-  [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint t, ref INFO i);
-  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  static string Cls(IntPtr h) { var s = new System.Text.StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
   [DllImport("user32.dll")] static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
-  // Presses on the bar and gives the milliseconds until Windows moves the window, or -1.
-  public static int Press(IntPtr h, int x, int y) {
-    uint p; uint t = GetWindowThreadProcessId(h, out p); SetCursorPos(x, y); Thread.Sleep(30);
-    var w = System.Diagnostics.Stopwatch.StartNew(); mouse_event(2, 0, 0, 0, IntPtr.Zero); int took = -1;
-    while (w.ElapsedMilliseconds < 3000) { var i = new INFO(); i.size = Marshal.SizeOf(i); if (GetGUIThreadInfo(t, ref i) && (i.flags & 2) != 0) { took = (int)w.ElapsedMilliseconds; break; } Thread.Sleep(2); }
-    mouse_event(4, 0, 0, 0, IntPtr.Zero); return took; }
+  // Drags, and gives every window that was in front meanwhile.
+  public static string Drag(int x, int y, int dx, int dy) {
+    var seen = new List<string>(); SetCursorPos(x, y); Look(seen, 60);
+    mouse_event(2, 0, 0, 0, IntPtr.Zero); Look(seen, 150);
+    for (int i = 1; i <= 10; i++) { SetCursorPos(x + dx * i / 10, y + dy * i / 10); Look(seen, 20); }
+    mouse_event(4, 0, 0, 0, IntPtr.Zero); Look(seen, 150); return string.Join(" > ", seen); }
+  static void Look(List<string> seen, int ms) { for (int i = 0; i < ms / 2; i++) { var c = Cls(GetForegroundWindow()); if (seen.Count == 0 || seen[seen.Count - 1] != c) seen.Add(c); Thread.Sleep(2); } }
+  static void Key(byte k, bool up) { keybd_event(k, 0, up ? 2u : 0u, IntPtr.Zero); }
+  public static void Hotkey(int hold) { Key(0x11, false); Thread.Sleep(20); Key(0x12, false); Thread.Sleep(20); Key(0x4E, false); Thread.Sleep(hold); Key(0x4E, true); Key(0x12, true); Key(0x11, true); }
 }
-'@
+"@
 Clear-Screen
 Start-Process $Installer -ArgumentList "/S" -Wait
-$env:STICKYBASE_PROBE = $Variant
 Start-Process "$env:LOCALAPPDATA\Stickybase\stickybase.exe"
 [void](Wait-For { Note } 30); Start-Sleep 3; Clear-Screen
 $note = Note; $r = [W]::Client($note)
 $mid = @([int](($r.L + $r.R) / 2), [int](($r.T + $r.B) / 2))
-Start-Process notepad; [void](Wait-For { Windows-Of notepad }); Start-Sleep 1
+function Find-Window { @(Windows-Of stickybase | Where-Object { $_ -ne $note })[0] }
+function Front-Class { [W]::Cls([W]::GetForegroundWindow()) }
+function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k) }
+function Items { @((Saved).notes[0].items | ForEach-Object text) }
+Start-Process notepad; [void](Wait-For { Windows-Of notepad }); Start-Sleep 2
 $app = @(Windows-Of notepad)[0]
-$cold = @(); $warm = @(); $end = (Get-Date).AddMinutes(6); $round = 0
-while ((Get-Date) -lt $end) {
-  $round++
-  if ($round % 3 -eq 0) {
-    Stop-Process -Name explorer -Force
-    if (-not (Wait-For { Get-Process explorer -ErrorAction SilentlyContinue } 5)) { Start-Process explorer }
-    Start-Sleep 6; Clear-Screen -KeepApps
+$end = (Get-Date).AddMinutes(4); $round = 0; $bad = 0
+if ($Variant -eq "keys") {
+  $typed = 0
+  function In-App { $e = [Windows.Automation.AutomationElement]::FocusedElement; try { $e.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1).Trim() } catch { "? $($e.Current.ClassName)" } }
+  while ((Get-Date) -lt $end) {
+    $round++; $hold = @(20, 120, 400)[$round % 3]; $gap = @(0, 0, 200, 600)[$round % 4]
+    [void][W]::ShowWindow($app, 3); [void](Wait-For { [W]::GetForegroundWindow() -eq $app } 3); $before = Front-Class
+    $t = [Diagnostics.Stopwatch]::StartNew(); [G]::Hotkey($hold)
+    $front = -1; while ($t.ElapsedMilliseconds -lt 4000) { $f = Find-Window; if ($f -and [W]::GetForegroundWindow() -eq $f) { $front = $t.ElapsedMilliseconds; break }; Start-Sleep -Milliseconds 5 }
+    Start-Sleep -Milliseconds $gap
+    Keys "item$round{ENTER}"; $added = Wait-For { (Items) -contains "item$round" } 4
+    $part = (Items | Where-Object { "item$round".EndsWith($_) -and $_ }) -join ","
+    Keys "{ESC}"; $closed = Wait-For { -not (Find-Window) } 3
+    if (-not $closed) { [W]::Close((Find-Window)); Start-Sleep 1 }
+    $back = Wait-For { [W]::GetForegroundWindow() -eq $app } 3; $after = Front-Class
+    Keys "z"; Start-Sleep -Milliseconds 300; $text = In-App; $typed++
+    $ok = $front -ge 0 -and $added -and $closed -and $back -and $text -match "^z{$typed}$"
+    if (-not $ok) { $bad++ }; if ($text -match "^z*$") { $typed = $text.Length }
+    "round ${round}: ok $ok, hold $hold, gap $gap, front $front ms, added $added $part, closed $closed, back $back ($before, $after), app has '$($text -replace '^z+$', "$($text.Length) z")'"
+    if (-not $ok -and $bad -lt 4) { Shot "keys" }
   }
-  [void][W]::ShowWindow($app, 3); Start-Sleep 6
-  [W]::WinD(); [void](Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6)
-  Start-Sleep -Milliseconds (100 * ($round % 4))
-  $r = [W]::Client($note)
-  $a = [G]::Press($note, $r.L + 30, $r.T + 14); Start-Sleep 1
-  $b = [G]::Press($note, $r.L + 30, $r.T + 14); Start-Sleep -Milliseconds 500
-  "round ${round}: just uncovered $a ms, again $b ms, front $([W]::Cls([W]::GetForegroundWindow()))"
-  $cold += $a; $warm += $b
 }
-$usage = (Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1MB
-"RESULT $Variant uncovered: $(($cold | Sort-Object) -join ' ') | again: $(($warm | Sort-Object) -join ' ') | web views $([int]$usage) MB"
+if ($Variant -eq "go") {
+  Start-Sleep 1; Click ($r.L + 80) $mid[1]; [void][W]::ShowWindow($app, 3); Start-Sleep 1; [G]::Hotkey(60); [void](Wait-For { Find-Window } 5); Start-Sleep 2; Keys "target{ENTER}"; Start-Sleep 1; Keys "{ESC}"; Start-Sleep 1
+  "items: $((Items) -join ',')"
+  while ((Get-Date) -lt $end) {
+    $round++; $shown = $round % 3 -eq 0
+    if (-not $shown) { [void][W]::ShowWindow($app, 3); Start-Sleep 1 }
+    $pre = "app minimised $([W]::IsIconic($app))"
+    [G]::Hotkey(60); if (-not (Wait-For { $f = Find-Window; $f -and [W]::GetForegroundWindow() -eq $f } 4)) { "round ${round}: no window, front $(Front-Class)"; $bad++; continue }
+    Start-Sleep -Milliseconds 700; Keys "^f"; Keys "target"; Start-Sleep -Milliseconds 400
+    $part = @(Parts (Find-Window) "target" "Button")[0]
+    if (-not $part) { "round ${round}: not found: $(Page-Text (Find-Window))"; $bad++; Shot "go"; Keys "{ESC}"; continue }
+    $at = Middle $part; [void][W]::SetCursorPos($at[0], $at[1]); Start-Sleep -Milliseconds 80
+    $t = [Diagnostics.Stopwatch]::StartNew(); [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); [W]::mouse_event(4,0,0,0,[IntPtr]::Zero)
+    $see = -1; $has = -1
+    while ($t.ElapsedMilliseconds -lt 6000 -and ($see -lt 0 -or $has -lt 0)) {
+      if ($see -lt 0 -and [W]::At($mid[0], $mid[1]) -eq $note) { $see = $t.ElapsedMilliseconds }
+      if ($has -lt 0 -and [W]::GetForegroundWindow() -eq $note) { $has = $t.ElapsedMilliseconds }
+      Start-Sleep -Milliseconds 5 }
+    $closed = Wait-For { -not (Find-Window) } 3
+    Start-Sleep -Milliseconds 500; $still = [W]::At($mid[0], $mid[1]) -eq $note -and [W]::GetForegroundWindow() -eq $note
+    Keys "x"; $typed = Wait-For { (Items) -contains "targetx" } 3; Keys "{BACKSPACE}"; [void](Wait-For { (Items) -contains "target" } 3)
+    $ok = $see -ge 0 -and $has -ge 0 -and $closed -and $still -and $typed; if (-not $ok) { $bad++ }
+    "round ${round}: ok $ok, before $pre, seen $see ms, keyboard $has ms, closed $closed, still $still, typed $typed, app minimised $([W]::IsIconic($app)), front $(Front-Class)"
+    if (-not $ok -and $bad -lt 4) { Shot "go" }
+    if ($round % 3 -eq 1) { [W]::WinD(); Start-Sleep 1; "  Win+D brings the app back: $(-not [W]::IsIconic($app))" }
+  }
+}
+if ($Variant -eq "drag") {
+  [W]::WinD(); Start-Sleep 2; $miss = 0
+  while ((Get-Date) -lt $end) {
+    $round++; [void][W]::MoveWindow($note, 500, 60, 296, 309, $true); Start-Sleep -Milliseconds 100
+    $m = [W]::Client($note); $a = [G]::Drag($m.L + 30, $m.T + 14, -100, 60); $n = [W]::Client($note); $one = $n.L -ne $m.L
+    $b = [G]::Drag($n.R - 5, $n.B - 5, 50, 40); $o = [W]::Client($note); $two = $o.B -ne $n.B
+    if (-not ($one -and $two)) { $bad++; "round ${round}: drag $one ($a), resize $two ($b)" }
+    elseif ("$a$b" -match "CASC|Console|Core") { "round ${round}: fine, though ($a), ($b)" }
+  }
+}
+"RESULT $Variant failed $bad of $round"
