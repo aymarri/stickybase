@@ -23,18 +23,26 @@ const notes = {
     "#2e3440", "Nunito"),
 };
 
+const found = [
+  [notes.today, [item("Print the library card form")]],
+  [notes.trip, []],
+  [notes.work, [item("Printed slides for the room", true)]],
+].map(([n, more], i) => ({ id: i + 1, name: n.title, title: n.title, subheading: n.subheading, background: n.style.background, items: [...n.items, ...more] }));
+
 (async () => {
   const browser = await chromium.launch();
   async function open(url, size, content, scale = 2) {
     const page = await browser.newPage({ viewport: size, deviceScaleFactor: scale });
-    await page.addInitScript(([content, version]) => {
+    await page.addInitScript(([content, version, found]) => {
       let id = 0;
       const answers = {
         load_note: { content, notice: null, blocked: false, generation: 1 },
         app_info: { version, system: "windows" },
+        find_notes: { notes: found, addTo: 1, blocked: false },
         list_fonts: ["Arial", "Georgia"],
         load_settings: {
           startAtLogin: true,
+          findKeys: { keys: "CommandOrControl+Alt+KeyN", problem: null },
           newNotes: { background: "#ffe27a", font: "Nunito", fontSize: 15, finishedLast: false },
           copies: [
             { name: "notes-2026-12-27.json", day: "2026-12-27", time: null, notes: ["Today", "Lisbon", "This week"] },
@@ -49,7 +57,7 @@ const notes = {
         transformCallback: () => ++id,
         invoke: async (command) => answers[command] ?? 1,
       };
-    }, [content, version]);
+    }, [content, version, found]);
     await page.goto(base + url);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400);
@@ -119,6 +127,11 @@ const notes = {
 
   const help = await open("/info.html#help", { width: 560, height: 640 }, null);
   await help.screenshot({ path: path.join(out, "help.png") });
+
+  const find = await open("/find.html#find", { width: 460, height: 480 }, null);
+  await find.keyboard.type("print");
+  await find.waitForTimeout(200);
+  await find.screenshot({ path: path.join(out, "find.png") });
 
   const settings = await open("/info.html#settings", { width: 560, height: 820 }, null);
   await settings.waitForTimeout(300);

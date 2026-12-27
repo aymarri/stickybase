@@ -16,6 +16,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 |---|---|
 | Notes | Any number. Each has its own position, size and style. |
 | Content | Title, subheading, plain text lines and tickbox items. Items can be added, edited, ticked, deleted and dragged into a new order. The title and subheading can each be hidden, which keeps their text and moves the items up. With both hidden, an item can be dragged to the very top. |
+| Find or add | One window that looks through all notes and adds an item to one of them. It opens from the icon's menu, with Ctrl+F on a note, and with keys that work in any app. Those keys can be changed or turned off. |
 | Undo | Every change to a note's text and list can be undone and done again, with the keyboard or with two buttons in the bar. |
 | Finished items | They can be removed or unticked all at once. A switch on each note moves them to the bottom by themselves. It is off unless someone turns it on. |
 | Links | An item with a web address has a button that opens it in the browser. |
@@ -23,8 +24,8 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
 | Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size. |
 | Startup | Starts at login. This can be turned off. |
-| Tray or menu bar icon | New note, show or hide notes, bring back a deleted note, start at login, settings, help, about, check for updates, quit. |
-| Settings | A page next to Help and About: start at login, the look of new notes, going back to an earlier day, and removing deleted notes and old copies for good. |
+| Tray or menu bar icon | New note, find or add, show or hide notes, bring back a deleted note, start at login, settings, help, about, check for updates, quit. |
+| Settings | A page next to Help and About: start at login, the keys for Find or add, the look of new notes, going back to an earlier day, and removing deleted notes and old copies for good. |
 | Help and About | An ordinary window with common questions, keyboard shortcuts, the version, updates and the licences. |
 | Updates | Only when someone clicks **Check for updates**. On Windows the app then downloads and installs the new version. On a Mac it opens the releases page. |
 | Keyboard | Everything can be done without a mouse, including moving and resizing. |
@@ -62,7 +63,7 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 
 | Part | Job |
 |---|---|
-| `src/` | The note interface, and the window with Help, Settings and About |
+| `src/` | The note interface, the window with Help, Settings and About, and Find or add |
 | `src-tauri/src/notes` | Note data and the rules for changing it |
 | `src-tauri/src/storage` | Loading, saving, backups and daily copies |
 | `src-tauri/src/desktop/windows` | Keeping notes on the Windows desktop |
@@ -70,6 +71,8 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 | `src-tauri/src/placement` | Finding a visible position for a note, and its own screen again |
 | `src-tauri/src/windows` | Opening, showing and hiding note windows |
 | `src-tauri/src/settings` | What the Settings page can do |
+| `src-tauri/src/find` | Find or add, and handing its changes to the notes |
+| `src-tauri/src/shortcut` | The keys that open it from any app |
 | `src-tauri/src/info` | Opening Help and About, and the few web pages and files they link to |
 | `src-tauri/src/update` | Looking for a new version and installing it |
 | `src-tauri/src/tray` | Tray and menu bar icon |
@@ -123,17 +126,29 @@ Each note remembers its last 50 changes in memory. A change holds the text and l
 
 Colour, font, size and position are not part of undo, because they can be set back directly.
 
+## Find or add
+
+A note's own window is the only place that changes its text. If two windows could write the same note, the one that saves last would undo the other. So Find or add gives a tick or a new item to the app, which passes it to the note's window. That window makes the change as a step of its own undo, saves, and reports back. If no answer comes within five seconds, the app withdraws the change and says that it didn't work, so it can't happen later by surprise.
+
+An item is named by its place and its text. If it has moved, the nearest item with the same text is used. If its text has changed, nothing happens and the window says so.
+
+Going to a note uses the same Windows function as Win+D, and then gives the note the keyboard. The note never comes in front of an app.
+
+On Windows, Ctrl+Alt is the same as the AltGr key, which types letters on many keyboards. Ctrl+Alt+N would stop people from writing ń on a Polish keyboard. The app looks at every keyboard layout that is installed, doesn't take keys that type a letter, and says so in Settings.
+
 ## Several screens
 
 For each note the app saves its home, which is the place where a person last put it, and the screen that was on. When that screen goes away, the note moves onto one that is left, and the saved home doesn't change. When the screen is back, the note goes home. The app waits until the screens have been quiet for a moment, because Windows reports several changes when one is plugged in.
 
-Only a person can change the home, by dragging, resizing or using the arrow keys on the top strip. On Windows, moving a note to another screen with <kbd>Win</kbd> + <kbd>Shift</kbd> + an arrow key doesn't change it.
+Only a person can change the home, by dragging, resizing or using the arrow keys on the top strip. <kbd>Win</kbd> + <kbd>Shift</kbd> + an arrow key also counts. Windows does that move itself and doesn't tell the app who asked, so the app accepts the new place when the note's own screen is still there, no screen has changed, and the note has been still for three seconds.
 
 ## Privacy and security
 
 The app goes online only when someone clicks **Check for updates** or **Update and restart**. It then fetches `latest.json` and the installer from this project's GitHub releases, and sends nothing about the person or their notes. This happens in Rust, so the pages themselves have no permission to go online. Help and About can open six fixed web addresses, in the browser and only when a button is clicked. A link in a note opens in the browser in the same way. The app accepts only `http` and `https` addresses, and refuses one with a user name in it, because that can make an address look like another website. Note text is always shown as text and never run as code.
 
-Deleted text stays in the notes file and the daily copies for a while. **Remove deleted notes and old copies** in Settings deletes it. The files are not encrypted. The interface can only call the few functions it needs.
+Deleted text stays in the notes file and the daily copies for a while. **Remove deleted notes and old copies** in Settings deletes it. The files are not encrypted. Each kind of window can only call the functions it needs. They are listed in `src-tauri/capabilities`, and a test compares those lists with the code.
+
+The keys for Find or add are registered with the system. The app is told only when exactly those keys are pressed, and sees nothing else that is typed.
 
 ## Updates
 

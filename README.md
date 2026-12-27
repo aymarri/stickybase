@@ -99,11 +99,25 @@ The buttons appear when you point at a note.
 | Bring it back | Click **+ Title** or **+ Subheading** below your items. Your text is still there. |
 | Keep it in place | Click the padlock. You can still tick and type. |
 | Make another note | Click the plus |
+| Find something, or add to a note from any app | Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd>. See [Find or add](#find-or-add). |
 | Delete a note | Click the bin. **Undo** stays there for 10 seconds. After that, the Stickybase icon can still bring the note back for 30 days. |
 
-**The Stickybase icon** is next to the clock on Windows and in the menu bar on a Mac. Click it to make a note, hide your notes, bring back a deleted one, choose whether Stickybase starts at login, check for updates, or open Settings and Help. On Windows it may be behind the small **^** arrow.
+### Find or add
 
-**Settings** is where you choose how new notes look and go back to an earlier day.
+<img src="docs/images/find.png" alt="The Find or add window. A search for the word print shows items from three notes, grouped under the title and colour of each note." width="460">
+
+Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> in any app. A small window opens in front of it:
+
+- **To write something down,** type it, choose a note and press <kbd>Enter</kbd>. Press <kbd>Esc</kbd> and you are back in your app.
+- **To find something,** type a word in the second box. You can tick an item right there, or click it to see it on your desktop.
+
+On a Mac the keys are <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd>. You can change them or turn them off in **Settings**. The window also opens from the Stickybase icon, and with <kbd>Ctrl</kbd> + <kbd>F</kbd> on a note.
+
+### The icon and Settings
+
+**The Stickybase icon** is next to the clock on Windows and in the menu bar on a Mac. Click it to make a note, find something, hide your notes, bring back a deleted one, choose whether Stickybase starts at login, check for updates, or open Settings and Help. On Windows it may be behind the small **^** arrow.
+
+**Settings** is where you choose how new notes look, change the keys for Find or add, and go back to an earlier day.
 
 The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, going back to an earlier day, moving to another computer and fixing problems.
 
