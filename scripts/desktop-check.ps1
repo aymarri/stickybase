@@ -282,9 +282,11 @@ $then = (@((Get-Content $daily[0].FullName -Raw | ConvertFrom-Json).notes[0].ite
 "  now $now, in the copy $then"
 Use-Copy "Use these notes: *day *"
 Check "the notes from the copy come back" ((Has $then) -and $then -ne $now) (States)
-Check "in the same window" ([W]::IsWindowVisible($note) -and (Wait-For { @(Parts $note "Item").Count -eq @($then -split ",").Count } 5))
+Check "in the same window" ([W]::IsWindowVisible($note) -and (Wait-For { @(Parts $note "Item" "Edit").Count -eq @($then -split ",").Count } 5))
+$page = Page; [void][W]::ShowWindow($page, 6); Start-Sleep 1
 [void](Click-Part $note "Item" "Edit"); Keys "{END}!"
 Check "and typing in it is saved" (Wait-For { (States) -like "*!*" } 5) (States)
+[void][W]::ShowWindow($page, 9); Start-Sleep 1
 Use-Copy "*Before you went back*"
 Check "going back can be undone" (Has $now) (States)
 [void](Click-Part (Page) "Remove deleted notes and old copies" "Button")

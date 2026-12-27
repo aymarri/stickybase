@@ -183,7 +183,13 @@ function Click-Part($h, [string]$name, [string]$kind = "") {
   $script:part = $null
   $found = Wait-For { $script:part = @(Parts $h $name $kind)[0]; $script:part } 10
   if (-not $found) { Write-Host "  did not find '$name'. There is: $(Page-Text $h)$script:trouble"; return $false }
-  $at = Middle $script:part
+  $at = Middle $script:part; $c = [W]::Client($h)
+  if ($at[1] -le $c.T -or $at[1] -ge $c.B) {
+    # Further down the page, where a click would land on something else.
+    $script:part.GetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    Start-Sleep 1
+    $at = Middle $script:part
+  }
   Click $at[0] $at[1]
   return $true
 }
