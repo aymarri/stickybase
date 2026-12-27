@@ -187,12 +187,16 @@ function Click-Part($h, [string]$name, [string]$kind = "") {
   $script:part = $null
   $found = Wait-For { $script:part = @(Parts $h $name $kind)[0]; $script:part } 10
   if (-not $found) { Write-Host "  did not find '$name'. There is: $(Page-Text $h)$script:trouble"; return $false }
-  $b = $script:part.Current.BoundingRectangle; $c = [W]::Client($h); $y = $b.Y + $b.Height / 2
-  if ($b.IsEmpty -or $y -le $c.T -or $y -ge $c.B) {
-    # Further down the page, where a click would land on something else.
-    try { $script:part.GetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView(); Start-Sleep 1 }
-    catch { Write-Host "  could not scroll to '$name': $_" }
-    if ($script:part.Current.BoundingRectangle.IsEmpty) { Write-Host "  '$name' is out of view"; return $false }
+  $c = [W]::Client($h)
+  foreach ($turn in 0..10) {
+    $b = $script:part.Current.BoundingRectangle; $y = $b.Y + $b.Height / 2
+    if (-not $b.IsEmpty -and $y -gt $c.T -and $y -lt $c.B) { break }
+    if ($turn -eq 10) { Write-Host "  '$name' is out of view"; return $false }
+    # Further down the page, where a click would land on something else. Turns the mouse wheel.
+    [void][W]::SetCursorPos(($c.L + $c.R) / 2, ($c.T + $c.B) / 2)
+    [W]::mouse_event(0x800, 0, 0, [uint32]4294967056, [IntPtr]::Zero); Start-Sleep -Milliseconds 700
+    $script:part = @(Parts $h $name $kind)[0]
+    if (-not $script:part) { Write-Host "  '$name' went away"; return $false }
   }
   $at = Middle $script:part
   Click $at[0] $at[1]

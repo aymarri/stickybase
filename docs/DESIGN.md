@@ -254,7 +254,7 @@ GitHub Actions also installs the app on Windows 11 and Windows Server 2025 machi
 
 ### Results so far
 
-Measured on 26 December 2026 on GitHub's Windows 11 (build 26200) and Windows Server 2025 (build 26100) machines, and on the project owner's Windows 11 laptop.
+Measured on 26 and 27 December 2026 on GitHub's Windows 11 (build 26200) and Windows Server 2025 (build 26100) machines, and on the project owner's Windows 11 laptop.
 
 | Check | Result |
 |---|---|
@@ -264,8 +264,13 @@ Measured on 26 December 2026 on GitHub's Windows 11 (build 26200) and Windows Se
 | Explorer restart | Passes on both machines |
 | Computer restart | Passes on the laptop |
 | Screen made smaller, so that the note is outside it | The note moves back into view |
+| Screen made large again, also after a restart in between | Passes on both machines. The note goes back to exactly where it was |
+| Undo and redo, arrow keys, joining items, finished items, links | Passes on both machines, with a real mouse and keyboard |
+| Bringing back a deleted note after quitting | Passes on both machines, with the same text, look and place |
+| Going back to a daily copy, and undoing that | Passes on both machines, while the note stays open |
 | Keyboard only: reach a note, move, resize, add, switch, open Help | Passes on both machines |
-| Memory, app and web view together, private working set | 54 to 78 MB with one note, 84 to 122 MB with three |
+| Memory, app and web view together, private working set | About 50 to 84 MB with one note, 80 to 122 MB with three |
+| Memory, the app alone on the laptop | 3 to 4.5 MB with one note, 5 MB with three |
 | Processor time when idle, one note | 0 to 172 ms in 15 seconds |
 | Display scale changed from 100% to 150% and back | The note resizes within a second or so, keeps its distance from the screen edge, and is the same after a restart |
 | Hiding and showing the title and the subheading | Passes on both machines, also after a restart, and the text is kept |
@@ -274,6 +279,7 @@ Measured on 26 December 2026 on GitHub's Windows 11 (build 26200) and Windows Se
 | Updating from inside the app, with "Start at login" on and off | Passes on both machines. The new version opens by itself with the same notes |
 | No connection, no newer version, an older version, a changed file | Each shows its own message, and nothing is installed |
 | 87 updates in a row on Windows 11, with the test leaving the program file alone | The installer never stopped. It does stop if another program is reading that file at the same moment, and then offers Retry |
+| A note with 600 items, in Chromium | A key press takes about 20 ms, and undo about 35 ms |
 | Several monitors, screen readers | Not tested |
 
 The macOS build is labelled as beta until someone has run the desktop checks on a real Mac.
