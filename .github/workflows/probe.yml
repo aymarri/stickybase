@@ -1,4 +1,4 @@
-# Temporary: what covers a note after Explorer restarts and Win+D.
+# Temporary: a note that is covered after Explorer restarts and Win+D, with the old and the new app.
 name: Probe
 on:
   push:
@@ -11,20 +11,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-11-arm, windows-2025]
-        copy: [1, 2, 3, 4, 5]
-        exclude:
-          - { os: windows-2025, copy: 4 }
-          - { os: windows-2025, copy: 5 }
+        os: [windows-11-arm]
+        app: [old, new]
+        copy: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v6
-        with:
-          name: Stickybase-Windows
-          path: installer
-          run-id: 52050928195
-          github-token: ${{ github.token }}
       - shell: pwsh
-        run: ./scripts/probe.ps1 -Installer (Get-Item installer/*.exe).FullName
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $run = "52050928195"
+          if ("${{ matrix.app }}" -eq "new") {
+            $run = ""
+            foreach ($try in 1..100) {
+              $id = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs?head_sha=$env:GITHUB_SHA" --jq '.workflow_runs[]|select(.name=="Build")|.id'
+              if ($id) { $has = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[].name'; if ($has -contains "Stickybase-Windows") { $run = $id; break } }
+              Start-Sleep 20
+            }
+          }
+          gh run download $run -n Stickybase-Windows -D installer
+          ./scripts/probe.ps1 -Installer (Get-Item installer/*.exe).FullName
