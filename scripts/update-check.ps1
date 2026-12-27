@@ -27,19 +27,7 @@ function Says([string]$words, [int]$seconds = 20) {
   $ok
 }
 
-# The icon's menu, opened by telling the app about a click that no person made. Now and then
-# Windows closes such a menu at once, so this tries again and says so.
-function Open-Updates([string]$picture = "") {
-  foreach ($try in 1..3) {
-    [void][W]::SetCursorPos(400, 400)
-    if (-not [W]::RightClickIcon()) { return $false }
-    Start-Sleep 1
-    if ($picture) { Shot $picture }
-    if ((Click-Part $null "Check for updates" "MenuItem") -and (Wait-For { About } 10)) { return $true }
-    Write-Host "  the menu did not work, try $try"
-  }
-  $false
-}
+function Open-Updates([string]$picture = "") { Pick-From-Menu "Check for updates" { About } $picture }
 
 # What a person on 0.1.0 has, then the new one installed over it.
 Invoke-WebRequest "https://github.com/aymarri/stickybase/releases/download/v0.1.0/Stickybase-Windows-Setup.exe" -OutFile "$env:TEMP\first.exe"

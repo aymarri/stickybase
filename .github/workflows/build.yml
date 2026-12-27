@@ -104,7 +104,7 @@ jobs:
         # The first is Windows 11. It runs the normal x64 build.
         os: [windows-11-arm, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:

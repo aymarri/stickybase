@@ -170,6 +170,19 @@ function Click-Part($h, [string]$name, [string]$kind = "") {
   Click $at[0] $at[1]
   return $true
 }
+# The icon's menu, opened by telling the app about a click that no person made. Now and then
+# Windows closes such a menu at once, so this tries again and says so.
+function Pick-From-Menu([string]$name, [scriptblock]$worked, [string]$picture = "") {
+  foreach ($try in 1..3) {
+    [void][W]::SetCursorPos(400, 400)
+    if (-not [W]::RightClickIcon()) { return $false }
+    Start-Sleep 1
+    if ($picture) { Shot $picture }
+    if ((Click-Part $null $name "MenuItem") -and (Wait-For $worked 10)) { return $true }
+    Write-Host "  the menu did not work, try $try"
+  }
+  $false
+}
 # Everything that can be read in a window.
 function Page-Text($h) {
   try {
