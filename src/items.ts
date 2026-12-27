@@ -402,8 +402,9 @@ export class ItemList {
   private startDrag(e: PointerEvent, row: HTMLLIElement): void {
     if (e.button !== 0) return;
     e.preventDefault();
-    const grip = e.currentTarget as HTMLElement;
-    grip.setPointerCapture(e.pointerId);
+    // The list keeps hold of the pointer and not the row, because the row itself may have to
+    // move in the page, which would end the drag.
+    this.root.setPointerCapture(e.pointerId);
     row.classList.add("dragging");
     this.root.classList.add("sorting");
     this.dragging = true;
@@ -425,8 +426,8 @@ export class ItemList {
       row.classList.remove("dragging");
       this.root.classList.remove("sorting");
       this.dragging = false;
-      grip.removeEventListener("pointermove", move);
-      grip.removeEventListener("lostpointercapture", stop);
+      this.root.removeEventListener("pointermove", move);
+      this.root.removeEventListener("lostpointercapture", stop);
       if (moved) {
         // It stays where it was dropped, also if it was ticked just before.
         clearTimeout(this.moving.get(row)?.timer);
@@ -435,14 +436,14 @@ export class ItemList {
       }
       this.waitToMove();
     };
-    grip.addEventListener("pointermove", move);
-    grip.addEventListener("lostpointercapture", stop);
+    this.root.addEventListener("pointermove", move);
+    this.root.addEventListener("lostpointercapture", stop);
   }
 }
 
 /**
- * Moving a row in the page would take the keyboard from it, and would end a drag. So its
- * neighbours move instead, unless one of those has the keyboard.
+ * Moving a row in the page would take the keyboard from it. So its neighbours move instead,
+ * unless one of those has the keyboard.
  */
 function moveBefore(row: HTMLElement, before: HTMLElement | null): void {
   const up = before && row.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_PRECEDING;

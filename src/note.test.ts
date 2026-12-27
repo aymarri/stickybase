@@ -729,6 +729,20 @@ describe("dragging items", () => {
     expect(lines.slice(0, 2)).toEqual(["Saturday errands", "Ask about fees"]);
   });
 
+  it("goes on past the item that has the keyboard, which keeps it", () => {
+    const editor = open({ hideTitle: true, hideSubheading: true });
+    layOut();
+    const typing = root.querySelectorAll<HTMLTextAreaElement>(".item textarea")[1]!;
+    typing.focus();
+    drag(2, 60, 10);
+    expect(order(editor)[0]).toBe("Ask about fees");
+    expect(document.activeElement).toBe(typing);
+    // A browser ends a drag when the element that holds the pointer moves in the page, and
+    // here the dragged item has to. jsdom doesn't do that, so look at what holds it.
+    const holder = vi.mocked(Element.prototype.setPointerCapture).mock.contexts[0] as Element;
+    expect(holder.closest(".item")).toBeNull();
+  });
+
   it("marks the item while it is being dragged", () => {
     open();
     layOut();
