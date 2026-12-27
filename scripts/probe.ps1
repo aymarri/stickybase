@@ -31,7 +31,9 @@ public static class G {
       var i = new INFO(); i.size = Marshal.SizeOf(i); GetGUIThreadInfo(0, ref i);
       var now = h.ToString("x") + " " + Cls(h) + " focus " + Cls(i.focus);
       if (now != last) { last = now; lock (trace) trace.Add(DateTime.UtcNow.ToString("HH:mm:ss.fff") + " " + now + " [" + (p == 0 ? "none" : Name(p)) + "]"); }
-      Thread.Sleep(3); } }); t.IsBackground = true; t.Start(); }
+      Thread.Sleep(3); } }); t.IsBackground = true; t.Start();
+    var q = new Thread(() => { var known = new HashSet<int>(); while (true) { foreach (var x in System.Diagnostics.Process.GetProcessesByName("stickybase")) { if (known.Add(x.Id)) { Starts.Add(DateTime.UtcNow.ToString("HH:mm:ss.fff") + " stickybase starts, id " + x.Id); } } Thread.Sleep(10); } }); q.IsBackground = true; q.Start(); }
+  public static List<string> Starts = new List<string>();
   public static string[] Took() { lock (trace) { var a = trace.ToArray(); trace.Clear(); return a; } }
   static void Key(byte k, bool up) { keybd_event(k, 0, up ? 2u : 0u, IntPtr.Zero); }
   public static void Hotkey(int hold) { Key(0x11, false); Thread.Sleep(20); Key(0x12, false); Thread.Sleep(20); Key(0x4E, false); Thread.Sleep(hold); Key(0x4E, true); Key(0x12, true); Key(0x11, true); }
@@ -120,4 +122,6 @@ if ($Variant -eq "drag") {
   }
 }
 if ($Variant -eq "keys") { Start-Sleep 5; "RESULT memory after, window closed: $((Usage).Memory) MB" }
+[G]::Starts.ToArray() | ForEach-Object { "      START $_" }
+Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run | Format-List | Out-String
 "RESULT $Variant failed $bad of $round"
