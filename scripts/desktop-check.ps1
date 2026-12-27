@@ -77,7 +77,9 @@ $new = @(Windows-Of charmap)[0]; $c = Rect $new
 Check "an app opened from the desktop covers it" ([W]::At($mid[0], $mid[1]) -eq $new) ([W]::Cls([W]::At($mid[0], $mid[1])))
 Stop-Process -Name charmap -Force; Start-Sleep 1
 [void][W]::ShowWindow($app, 3); Start-Sleep 2
-Check "goes back behind apps" ([W]::At($mid[0], $mid[1]) -eq $app) (Front $mid[0] $mid[1])
+# The machine's own terminal can come forward here too. The note must be behind that as well.
+$over = [W]::At($mid[0], $mid[1])
+Check "goes back behind apps" ($over -ne $note -and [W]::Cls($over) -notin "Progman", "WorkerW" -and -not [W]::IsIconic($app)) (Front $mid[0] $mid[1])
 # If Windows opens something of its own in between, the second press hides the desktop's
 # apps again instead of returning them, and there is no app to be behind.
 foreach ($try in 1..3) {
