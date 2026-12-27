@@ -1,14 +1,13 @@
 import { el, icon } from "./dom";
 import { BUNDLED_FONTS, COLOURS, type Style } from "./model";
 
-/** Which headings to show, colour, font and text size. */
-export function stylePanel(
-  style: Style,
+/** The choices for colour, font and text size. */
+export function lookFields(
+  { background, font: fontName, fontSize }: Style,
   changed: (style: Style) => void,
   installedFonts: () => Promise<string[]>,
-  close: () => void,
-  headings: HTMLElement[],
-): HTMLElement {
+): HTMLElement[] {
+  let style: Style = { background, font: fontName, fontSize };
   const update = (part: Partial<Style>) => {
     style = { ...style, ...part };
     swatches.forEach((s) => s.setAttribute("aria-pressed", String(s.dataset.hex === style.background)));
@@ -66,6 +65,22 @@ export function stylePanel(
   });
   size.value = String(style.fontSize);
 
+  return [
+    el("div", { class: "swatches" }, ...swatches, custom),
+    el("label", { class: "field" }, el("span", {}, "Font"), font),
+    el("label", { class: "field" }, el("span", {}, "Size"), size),
+  ];
+}
+
+/** Which headings to show, how the note looks, and what happens to finished items. */
+export function stylePanel(
+  style: Style,
+  changed: (style: Style) => void,
+  installedFonts: () => Promise<string[]>,
+  close: () => void,
+  headings: HTMLElement[],
+  finished: HTMLElement,
+): HTMLElement {
   return el(
     "section",
     {
@@ -87,8 +102,7 @@ export function stylePanel(
       el("span", {}, "Show"),
       el("div", { class: "headings" }, ...headings),
     ),
-    el("div", { class: "swatches" }, ...swatches, custom),
-    el("label", { class: "field" }, el("span", {}, "Font"), font),
-    el("label", { class: "field" }, el("span", {}, "Size"), size),
+    ...lookFields(style, changed, installedFonts),
+    finished,
   );
 }

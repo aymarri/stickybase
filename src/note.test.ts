@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COLOURS, type Content, type NoteView } from "./model";
 import { isBrowserKey } from "./browser-keys";
 import { contrast, inkFor } from "./colour";
+import { linksIn } from "./links";
 import { NoteEditor, type Actions } from "./note";
 
 const content = (part: Partial<Content> = {}): Content => ({
@@ -15,6 +16,7 @@ const content = (part: Partial<Content> = {}): Content => ({
     { kind: "tick", text: "Call the bank", done: false },
     { kind: "text", text: "Ask about fees", done: false },
   ],
+  finishedLast: false,
   style: { background: "#ffe27a", font: "Nunito", fontSize: 15 },
   locked: false,
   ...part,
@@ -24,12 +26,36 @@ let root: HTMLElement;
 let actions: { [K in keyof Actions]: ReturnType<typeof vi.fn<Actions[K]>> };
 
 function open(part: Partial<Content> = {}, view: Partial<NoteView> = {}): NoteEditor {
-  return new NoteEditor(root, { content: content(part), notice: null, blocked: false, ...view }, actions);
+  return new NoteEditor(root, { content: content(part), notice: null, blocked: false, generation: 0, ...view }, actions);
 }
 const boxes = () => [...root.querySelectorAll<HTMLTextAreaElement>(".item textarea")];
 const button = (name: string) => root.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)!;
 const press = (on: Element, key: string, more: KeyboardEventInit = {}) =>
   on.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }));
+const paste = (on: Element, text: string) =>
+  on.dispatchEvent(
+    Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { getData: () => text } }),
+  );
+/** Like a person: the cursor is in the box, and each letter arrives by itself. */
+function type(box: HTMLTextAreaElement, text: string): void {
+  box.focus();
+  for (const letter of text) {
+    press(box, letter);
+    box.setRangeText(letter, box.selectionStart, box.selectionEnd, "end");
+    box.dispatchEvent(new InputEvent("input", { data: letter, bubbles: true }));
+  }
+}
+const ticks = () => [...root.querySelectorAll<HTMLInputElement>(".item input")];
+const texts = (editor: NoteEditor) => editor.read().items.map((i) => i.text);
+const list = (...items: string[]): Partial<Content> => ({
+  items: items.map((text) =>
+    text.startsWith("#")
+      ? { kind: "text", text: text.slice(1), done: false }
+      : { kind: "tick", text: text.replace("*", ""), done: text.startsWith("*") },
+  ),
+});
+const key = (editor: NoteEditor, key: string, more: KeyboardEventInit = {}) =>
+  editor.onKey(new KeyboardEvent("keydown", { key, ctrlKey: true, ...more }));
 const saved = () => actions.save.mock.lastCall![0];
 
 beforeEach(() => {
@@ -49,6 +75,7 @@ beforeEach(() => {
     nudge: vi.fn(),
     nextNote: vi.fn(),
     help: vi.fn(),
+    openLink: vi.fn<Actions["openLink"]>().mockResolvedValue(),
   };
 });
 
@@ -78,7 +105,7 @@ describe("editing", () => {
 
   it("saves a tick, also when the note is locked", () => {
     open({ locked: true });
-    root.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[1]!.click();
+    ticks()[1]!.click();
     vi.runAllTimers();
     expect(saved().items[1]!.done).toBe(true);
   });
@@ -116,10 +143,404 @@ describe("editing", () => {
   it("pasting several lines makes several items", () => {
     const editor = open({ items: [{ kind: "tick", text: "ab", done: false }] });
     boxes()[0]!.setSelectionRange(1, 1);
-    const paste = new Event("paste", { bubbles: true, cancelable: true });
-    Object.assign(paste, { clipboardData: { getData: () => "one\r\n\r\n two \nthree" } });
-    boxes()[0]!.dispatchEvent(paste);
+    paste(boxes()[0]!, "one\r\n\r\n two \nthree");
     expect(editor.read().items.map((i) => i.text)).toEqual(["aone", "two", "threeb"]);
+  });
+});
+
+describe("undo", () => {
+  /** Does something, and checks that it can be undone and redone completely, and is saved. */
+  function check(part: Partial<Content>, change: (editor: NoteEditor) => void): NoteEditor {
+    const editor = open(part);
+    const before = editor.read();
+    change(editor);
+    vi.runAllTimers();
+    const after = editor.read();
+    expect(after).not.toEqual(before);
+    key(editor, "z");
+    expect(editor.read()).toEqual(before);
+    vi.runAllTimers();
+    expect(saved()).toEqual(before);
+    key(editor, "y");
+    expect(editor.read()).toEqual(after);
+    button("Undo").click();
+    expect(editor.read()).toEqual(before);
+    button("Redo").click();
+    vi.runAllTimers();
+    expect(saved()).toEqual(after);
+    return editor;
+  }
+
+  it("takes back each kind of change to the list", () => {
+    check(list("*one", "two", "three"), () => root.querySelectorAll<HTMLElement>(".remove")[0]!.click());
+    check(list("one"), () => (boxes()[0]!.setSelectionRange(1, 1), press(boxes()[0]!, "Enter")));
+    check(list("one", "*two"), () => (boxes()[1]!.setSelectionRange(0, 0), press(boxes()[1]!, "Backspace")));
+    check(list("one"), () => paste(boxes()[0]!, "a\nb\nc"));
+    check(list("one", "two"), () => press(boxes()[0]!, "ArrowDown", { altKey: true }));
+    check(list("one", "two"), () => ticks()[0]!.click());
+    check(list("*one", "two", "*three"), () => button_("Clear finished").click());
+    check(list("*one", "two", "*three"), () => button_("Untick all").click());
+    check(list("one"), () => button_("Text").click());
+    check({}, () => button("Hide title").click());
+  });
+  const button_ = (text: string) =>
+    [...root.querySelectorAll<HTMLButtonElement>(".adders button")].find((b) => b.textContent === text)!;
+
+  it("puts an item back in its place with its tick, with the cursor at its end", () => {
+    const editor = open(list("one", "*two", "three"));
+    boxes()[0]!.focus();
+    root.querySelectorAll<HTMLElement>(".remove")[1]!.click();
+    expect(texts(editor)).toEqual(["one", "three"]);
+    key(editor, "z");
+    expect(editor.read().items[1]).toEqual({ kind: "tick", text: "two", done: true });
+    expect(document.activeElement).toBe(boxes()[1]);
+    expect(boxes()[1]!.selectionStart).toBe(3);
+  });
+
+  it("offers Undo for ten seconds after an item is deleted", () => {
+    const editor = open();
+    root.querySelector<HTMLElement>(".remove")!.click();
+    expect(root.textContent).toContain("Item deleted");
+    root.querySelector<HTMLElement>(".messages button")!.click();
+    expect(editor.read()).toEqual(content());
+    expect(root.textContent).not.toContain("Item deleted");
+
+    root.querySelector<HTMLElement>(".remove")!.click();
+    vi.advanceTimersByTime(9_000);
+    expect(root.textContent).toContain("Item deleted");
+    vi.advanceTimersByTime(2_000);
+    expect(root.textContent).not.toContain("Item deleted");
+  });
+
+  it("that button brings the item back and keeps what was typed since", () => {
+    const editor = open(list("one", "two", "three"));
+    root.querySelectorAll<HTMLElement>(".remove")[1]!.click();
+    type(boxes()[1]!, "!");
+    root.querySelector<HTMLElement>(".messages button")!.click();
+    expect(texts(editor)).toEqual(["one", "two", "three!"]);
+  });
+
+  it("does not offer to bring back an empty item, and Ctrl+Z ends the offer", () => {
+    const editor = open(list("one", ""));
+    root.querySelectorAll<HTMLElement>(".remove")[1]!.click();
+    expect(root.textContent).not.toContain("deleted");
+    root.querySelector<HTMLElement>(".remove")!.click();
+    key(editor, "z");
+    expect(root.textContent).not.toContain("deleted");
+    expect(texts(editor)).toEqual(["one"]);
+  });
+
+  it("never hides that saving failed", () => {
+    const editor = open();
+    editor.showSaved(false);
+    root.querySelector<HTMLElement>(".remove")!.click();
+    expect(root.textContent).toContain("could not be saved");
+    expect(root.textContent).toContain("Item deleted");
+    editor.showSaved(true);
+    expect(root.textContent).toContain("Item deleted");
+  });
+
+  it("groups typing into steps, by place and by pause", () => {
+    const editor = open(list("", ""));
+    type(boxes()[0]!, "Buy");
+    vi.advanceTimersByTime(3_000);
+    type(boxes()[0]!, " milk");
+    type(boxes()[1]!, "Bread");
+    key(editor, "z");
+    expect(texts(editor)).toEqual(["Buy milk", ""]);
+    key(editor, "z");
+    expect(texts(editor)).toEqual(["Buy", ""]);
+    expect(boxes()[0]!.selectionStart).toBe(3);
+    key(editor, "z");
+    expect(texts(editor)).toEqual(["", ""]);
+    key(editor, "z");
+    for (let i = 0; i < 9; i++) key(editor, "Z", { shiftKey: true });
+    expect(texts(editor)).toEqual(["Buy milk", "Bread"]);
+  });
+
+  it("works across a mix of typing and changes to the list", () => {
+    const editor = open(list("ab"));
+    boxes()[0]!.focus();
+    boxes()[0]!.setSelectionRange(1, 1);
+    press(boxes()[0]!, "Enter");
+    type(boxes()[1]!, "x");
+    expect(texts(editor)).toEqual(["a", "xb"]);
+    key(editor, "z");
+    key(editor, "z");
+    expect(texts(editor)).toEqual(["ab"]);
+    expect([document.activeElement, boxes()[0]!.selectionStart]).toEqual([boxes()[0], 1]);
+  });
+
+  it("a new change ends what could be redone", () => {
+    const editor = open(list("one"));
+    type(boxes()[0]!, "!");
+    key(editor, "z");
+    expect(button("Redo").hidden).toBe(false);
+    type(boxes()[0]!, "?");
+    expect(button("Redo").hidden).toBe(true);
+    key(editor, "y");
+    expect(texts(editor)).toEqual(["one?"]);
+  });
+
+  it("keeps 50 steps", () => {
+    const editor = open(list("a", "b"));
+    for (let i = 0; i < 61; i++) press(boxes()[0]!, "ArrowDown", { altKey: true });
+    for (let i = 0; i < 80; i++) key(editor, "z");
+    // An odd number of moves, less an even number that was undone.
+    expect(texts(editor)).toEqual(["b", "a"]);
+    expect(button("Undo").hidden).toBe(true);
+  });
+
+  it("a word in Japanese is one step, and is left alone until it is confirmed", () => {
+    const editor = open(list(""));
+    const box = boxes()[0]!;
+    box.focus();
+    press(box, "Process", { isComposing: false });
+    box.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    for (const text of ["に", "にほ", "にほん"]) {
+      box.value = text;
+      box.dispatchEvent(new InputEvent("input", { isComposing: true, bubbles: true }));
+      key(editor, "z");
+      expect(box.value).toBe(text);
+    }
+    box.value = "日本";
+    box.dispatchEvent(new InputEvent("input", { isComposing: true, bubbles: true }));
+    box.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    key(editor, "z");
+    expect(texts(editor)).toEqual([""]);
+    key(editor, "y");
+    expect(texts(editor)).toEqual(["日本"]);
+  });
+
+  it("replaces the browser's own undo, and works on other keyboards", () => {
+    const editor = open(list("one"));
+    type(boxes()[0]!, "!");
+    const native = new InputEvent("beforeinput", { inputType: "historyUndo", bubbles: true, cancelable: true });
+    boxes()[0]!.dispatchEvent(native);
+    expect(native.defaultPrevented).toBe(true);
+    expect(texts(editor)).toEqual(["one"]);
+    key(editor, "y");
+    // The Z key of a Russian keyboard, and a German one, where Z and Y have changed places.
+    key(editor, "я", { code: "KeyZ" });
+    expect(texts(editor)).toEqual(["one"]);
+    key(editor, "y", { code: "KeyZ" });
+    expect(texts(editor)).toEqual(["one!"]);
+  });
+
+  it("brings back a note that was just deleted", async () => {
+    const editor = open();
+    button("Delete note").click();
+    await vi.waitFor(() => expect(root.querySelector(".undo")).not.toBeNull());
+    key(editor, "z");
+    expect(actions.undoDelete).toHaveBeenCalled();
+  });
+});
+
+describe("joining items and limits", () => {
+  it("Backspace at the start joins an item to the one above, which keeps its tick", () => {
+    const editor = open(list("*Buy ", "milk"));
+    boxes()[1]!.focus();
+    boxes()[1]!.setSelectionRange(0, 0);
+    press(boxes()[1]!, "Backspace");
+    expect(editor.read().items).toEqual([{ kind: "tick", text: "Buy milk", done: true }]);
+    expect(boxes()[0]!.selectionStart).toBe(4);
+  });
+
+  it("does nothing in the first item, with text selected, or in the middle of the text", () => {
+    const editor = open(list("one", "two"));
+    boxes()[0]!.setSelectionRange(0, 0);
+    press(boxes()[0]!, "Backspace");
+    boxes()[1]!.setSelectionRange(0, 2);
+    press(boxes()[1]!, "Backspace");
+    boxes()[1]!.setSelectionRange(1, 1);
+    press(boxes()[1]!, "Backspace");
+    boxes()[1]!.setSelectionRange(0, 0);
+    press(boxes()[1]!, "Backspace", { isComposing: true });
+    expect(texts(editor)).toEqual(["one", "two"]);
+  });
+
+  it("joining to an empty item keeps the tick of the one with the text", () => {
+    const editor = open(list("", "*two"));
+    boxes()[1]!.setSelectionRange(0, 0);
+    press(boxes()[1]!, "Backspace");
+    expect(editor.read().items).toEqual([{ kind: "tick", text: "two", done: true }]);
+  });
+
+  it("stops at 2,000 items when pasting, and says so", () => {
+    const editor = open(list("a", "b"));
+    paste(boxes()[1]!, Array.from({ length: 2500 }, (_, i) => `line ${i}`).join("\n"));
+    expect(editor.read().items).toHaveLength(2000);
+    expect(editor.read().items.at(-1)!.text).toBe("line 1998");
+    expect(root.textContent).toContain("501 lines were left out");
+    press(boxes()[0]!, "Enter");
+    expect(editor.read().items).toHaveLength(2000);
+  });
+});
+
+describe("finished items", () => {
+  const states = (editor: NoteEditor) => editor.read().items.map((i) => (i.done ? "*" : "") + i.text);
+  const wait = () => vi.advanceTimersByTime(800);
+  const tick = (i: number) => ticks()[i]!.click();
+
+  it("stay where they are unless the note says otherwise", () => {
+    const editor = open(list("a", "b"));
+    tick(0);
+    wait();
+    expect(states(editor)).toEqual(["*a", "b"]);
+  });
+
+  it("move below the others after a moment, and back when unticked", () => {
+    const editor = open({ ...list("a", "b", "c", "*d"), finishedLast: true });
+    tick(0);
+    expect(states(editor)).toEqual(["*a", "b", "c", "*d"]);
+    wait();
+    expect(states(editor)).toEqual(["b", "c", "*d", "*a"]);
+    tick(3);
+    wait();
+    expect(states(editor)).toEqual(["b", "c", "a", "*d"]);
+  });
+
+  it("a tick that is taken back at once moves nothing", () => {
+    const editor = open({ ...list("a", "b"), finishedLast: true });
+    tick(0);
+    vi.advanceTimersByTime(400);
+    tick(0);
+    wait();
+    expect(states(editor)).toEqual(["a", "b"]);
+  });
+
+  it("stay between the text lines around them", () => {
+    const editor = open({ ...list("#Food", "a", "b", "#Home", "c", "d"), finishedLast: true });
+    tick(0);
+    tick(2);
+    wait();
+    expect(states(editor)).toEqual(["Food", "b", "*a", "Home", "d", "*c"]);
+    tick(1);
+    tick(3);
+    wait();
+    expect(states(editor)).toEqual(["Food", "b", "a", "Home", "d", "c"]);
+  });
+
+  it("the tick and the move are one step to undo", () => {
+    const editor = open({ ...list("a", "b"), finishedLast: true });
+    tick(0);
+    wait();
+    key(editor, "z");
+    expect(states(editor)).toEqual(["a", "b"]);
+    wait();
+    key(editor, "y");
+    expect(states(editor)).toEqual(["b", "*a"]);
+  });
+
+  it("wait while someone is typing in them", () => {
+    const editor = open({ ...list("a", "b"), finishedLast: true });
+    tick(0);
+    boxes()[0]!.focus();
+    wait();
+    wait();
+    expect(states(editor)).toEqual(["*a", "b"]);
+    boxes()[1]!.focus();
+    wait();
+    expect(states(editor)).toEqual(["b", "*a"]);
+    expect(document.activeElement).toBe(boxes()[0]);
+  });
+
+  it("the switch sorts once, and turning it off changes no order", () => {
+    const editor = open(list("*a", "b", "#x", "*c", "d", "*e"));
+    button("Look and layout").click();
+    const input = () => root.querySelector<HTMLInputElement>(".finished-last input")!;
+    input().click();
+    expect(states(editor)).toEqual(["b", "*a", "x", "d", "*c", "*e"]);
+    expect(editor.read().finishedLast).toBe(true);
+    input().click();
+    expect(states(editor)).toEqual(["b", "*a", "x", "d", "*c", "*e"]);
+    key(editor, "z");
+    key(editor, "z");
+    expect(states(editor)).toEqual(["*a", "b", "x", "*c", "d", "*e"]);
+    expect(input().checked).toBe(false);
+  });
+
+  it("a new item goes above the finished ones", () => {
+    const editor = open({ ...list("a", "*b"), finishedLast: true });
+    [...root.querySelectorAll<HTMLButtonElement>(".adders button")].find((b) => b.textContent === "Item")!.click();
+    expect(states(editor)).toEqual(["a", "", "*b"]);
+  });
+
+  it("can be cleared all at once, with the same Undo", () => {
+    const editor = open(list("*a", "b", "*c"));
+    const row = () => root.querySelector<HTMLElement>(".finished")!;
+    expect(row().hidden).toBe(false);
+    row().querySelector("button")!.click();
+    expect(states(editor)).toEqual(["b"]);
+    expect(row().hidden).toBe(true);
+    expect(root.textContent).toContain("2 finished items cleared");
+    type(boxes()[0]!, "!");
+    root.querySelector<HTMLElement>(".messages button")!.click();
+    expect(states(editor)).toEqual(["*a", "b!", "*c"]);
+  });
+});
+
+describe("links", () => {
+  const link = () => root.querySelector<HTMLButtonElement>(".link");
+
+  it("an item with an address gets a button that opens it", () => {
+    open(list("Read https://example.com/a?b=1, then sleep", "none"));
+    expect(root.querySelectorAll(".link")).toHaveLength(1);
+    expect(link()!.getAttribute("aria-label")).toBe("Open https://example.com/a?b=1");
+    link()!.click();
+    expect(actions.openLink).toHaveBeenCalledWith("https://example.com/a?b=1");
+  });
+
+  it("the button follows the text", () => {
+    open(list("see "));
+    expect(link()).toBeNull();
+    type(boxes()[0]!, "www.example.com");
+    expect(link()!.title).toContain("https://www.example.com/");
+    boxes()[0]!.value = "see";
+    boxes()[0]!.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    expect(link()).toBeNull();
+  });
+
+  it("says when the browser can't be opened", async () => {
+    actions.openLink.mockRejectedValue("no");
+    open(list("www.example.com"));
+    link()!.click();
+    await vi.waitFor(() => expect(root.textContent).toContain("could not be opened"));
+  });
+
+  it("finds web addresses and nothing else", () => {
+    const found = (text: string) => linksIn(text).map((l) => [text.slice(l.start, l.end), l.address]);
+    expect(found("(https://en.wikipedia.org/wiki/Note_(paper)).")).toEqual([
+      ["https://en.wikipedia.org/wiki/Note_(paper)", "https://en.wikipedia.org/wiki/Note_(paper)"],
+    ]);
+    expect(found("HTTPS://A.example and www.b.example!")).toEqual([
+      ["HTTPS://A.example", "https://a.example/"],
+      ["www.b.example", "https://www.b.example/"],
+    ]);
+    // The first letter is Cyrillic, so this is not the site it looks like.
+    expect(found("https://\u0430pple.com")[0]![1]).toBe("https://xn--pple-43d.com/");
+    for (const text of [
+      "file:///C:/x.exe", "javascript:alert(1)", "example.com", "me@www.example.com", "ftp://example.com",
+      "https://", "www.", "https://bank.example@evil.example", "xhttps://example.com", "C:\\www.txt\\www",
+    ])
+      expect(found(text), text).toEqual([]);
+  });
+});
+
+describe("a copy that is put back", () => {
+  it("nothing that was typed before is saved after it", () => {
+    const old = open(list("old"));
+    type(boxes()[0]!, "!");
+    old.close();
+    const editor = open(list("back"));
+    vi.runAllTimers();
+    expect(actions.save).not.toHaveBeenCalled();
+    type(boxes()[0]!, "?");
+    vi.runAllTimers();
+    expect(actions.save).toHaveBeenCalledTimes(1);
+    expect(saved().items[0]!.text).toBe("back?");
+    key(editor, "z");
+    expect(texts(editor)).toEqual(["back"]);
   });
 });
 

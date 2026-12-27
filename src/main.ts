@@ -7,10 +7,9 @@ import { NoteEditor } from "./note";
 const here = getCurrentWindow();
 const root = document.getElementById("note")!;
 
-const view = await invoke<NoteView | null>("load_note");
-if (view) {
-  const editor = new NoteEditor(root, view, {
-    save: (content) => invoke("save_note", { content }),
+function open(view: NoteView): NoteEditor {
+  return new NoteEditor(root, view, {
+    save: (content) => invoke("save_note", { content, generation: view.generation }),
     newNote: () => void invoke("new_note"),
     delete: () => invoke("delete_note"),
     undoDelete: () => invoke("undo_delete"),
@@ -21,7 +20,13 @@ if (view) {
     nextNote: () => void invoke("next_note"),
     help: () => void invoke("open_help"),
     resize: (corner) => void here.startResizeDragging(corner as "SouthEast"),
+    openLink: (address) => invoke("open_link", { address }),
   });
+}
+
+const view = await invoke<NoteView | null>("load_note");
+if (view) {
+  let editor = open(view);
   window.addEventListener("keydown", (e) => {
     if (editor.onKey(e)) e.preventDefault();
   });
@@ -46,6 +51,13 @@ if (view) {
   // The app is about to close for an update.
   await here.listen("flush", () => editor.flush());
   await here.listen("restored", () => editor.restored());
+  // An older copy of the notes was put back.
+  await here.listen("reload", async () => {
+    const view = await invoke<NoteView | null>("load_note");
+    if (!view) return;
+    editor.close();
+    editor = open(view);
+  });
 }
 
 blockBrowserKeys();

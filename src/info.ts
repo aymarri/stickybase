@@ -1,13 +1,23 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { blockBrowserKeys } from "./browser-keys";
+import { SettingsPage } from "./settings";
 import { UpdatePanel, type Status } from "./update";
 
-const PAGES = ["help", "about", "licences"];
+const PAGES = ["help", "settings", "about", "licences"];
 
 const updates = new UpdatePanel(document.getElementById("updates")!, {
   check: () => invoke("check_for_updates"),
   install: () => invoke("install_update"),
+});
+
+const settings = new SettingsPage(document.getElementById("settings")!, {
+  load: () => invoke("load_settings"),
+  setStartAtLogin: (on) => invoke("set_start_at_login", { on }),
+  setNewNotes: (newNotes) => invoke("set_new_notes", { newNotes }),
+  useCopy: (name) => invoke("use_copy", { name }),
+  forgetDeleted: () => invoke("forget_deleted"),
+  fonts: () => invoke("list_fonts"),
 });
 
 function show(page: string): void {
@@ -25,6 +35,7 @@ function show(page: string): void {
   });
   document.querySelector("main")!.scrollTop = 0;
   if (page === "licences") void loadNotices();
+  if (page === "settings") void settings.refresh();
 }
 
 // This is a long text that most people never open.
@@ -35,6 +46,11 @@ async function loadNotices(): Promise<void> {
 
 window.addEventListener("hashchange", () => show(location.hash.slice(1)));
 show(location.hash.slice(1));
+// Something may have changed on a note or in the icon's menu since. A question that is open stays.
+window.addEventListener("focus", () => {
+  const page = document.getElementById("settings")!;
+  if (!page.hidden && !page.querySelector(".question")) void settings.refresh();
+});
 blockBrowserKeys();
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 

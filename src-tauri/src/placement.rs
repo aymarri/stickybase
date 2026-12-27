@@ -1,7 +1,12 @@
 //! Works out where a note goes, in physical pixels. No window calls here.
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+use crate::notes::{Frame, OnScreen};
+
+/// A screen that is there now.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Screen {
+    pub whole: OnScreen,
+    // The part that the taskbar does not cover.
     pub x: i32,
     pub y: i32,
     pub width: i32,
@@ -15,6 +20,34 @@ const STEP: f64 = 32.0;
 const GRAB_WIDTH: f64 = 60.0;
 const GRAB_HEIGHT: f64 = 24.0;
 
+/// The place a person gave this note, if its screen is there now. Positions are measured
+/// from the main screen, so they all shift when another screen becomes the main one.
+pub fn home(frame: &Frame, screens: &[Screen]) -> Option<(i32, i32)> {
+    let at = frame.position?;
+    let size = (frame.width, frame.height);
+    let to = match &frame.screen {
+        None => at,
+        Some(was) => {
+            // Names can change when a screen is plugged in again, but then it is still
+            // the same size and in the same place.
+            let now = screens.iter().map(|s| &s.whole);
+            let same_place = |s: &&OnScreen| {
+                (s.x, s.y, s.width, s.height) == (was.x, was.y, was.width, was.height)
+            };
+            let now = now
+                .clone()
+                .find(|s| s.id == was.id)
+                .or_else(|| now.clone().find(same_place))?;
+            (at.0 + now.x - was.x, at.1 + now.y - was.y)
+        }
+    };
+    can_reach(to, size, screens).then_some(to)
+}
+
+pub fn can_reach(at: (i32, i32), size: (f64, f64), screens: &[Screen]) -> bool {
+    screens.iter().any(|s| reachable(at, size, s))
+}
+
 /// Keeps a saved position when the note can still be reached there. Otherwise
 /// uses the top right of the main screen, which comes first in `screens`.
 pub fn place(
@@ -24,7 +57,7 @@ pub fn place(
     others: &[(i32, i32)],
 ) -> (i32, i32) {
     if let Some(at) = saved {
-        if screens.is_empty() || screens.iter().any(|s| reachable(at, size, s)) {
+        if screens.is_empty() || can_reach(at, size, screens) {
             return at;
         }
     }
@@ -82,48 +115,65 @@ pub fn after_scaling(before: Rect, size: (i32, i32), area: Rect) -> (i32, i32) {
 mod tests {
     use super::*;
 
-    const MAIN: Screen = Screen {
-        x: 0,
-        y: 0,
-        width: 1920,
-        height: 1040,
-        scale: 1.0,
-    };
-    const LEFT: Screen = Screen {
-        x: -2560,
-        y: 0,
-        width: 2560,
-        height: 1400,
-        scale: 1.5,
-    };
+    fn screen(id: &str, x: i32, (width, height): (i32, i32), scale: f64) -> Screen {
+        let whole = OnScreen {
+            id: id.into(),
+            x,
+            y: 0,
+            width,
+            height,
+        };
+        // The taskbar is 40 pixels high.
+        Screen {
+            whole,
+            x,
+            y: 0,
+            width,
+            height: height - 40,
+            scale,
+        }
+    }
+    fn main() -> Screen {
+        screen("main", 0, (1920, 1080), 1.0)
+    }
+    fn left() -> Screen {
+        screen("left", -2560, (2560, 1440), 1.5)
+    }
+    fn on(screen: &Screen, at: (i32, i32)) -> Frame {
+        Frame {
+            position: Some(at),
+            screen: Some(screen.whole.clone()),
+            ..Frame::default()
+        }
+    }
     const SIZE: (f64, f64) = (280.0, 300.0);
 
     #[test]
     fn the_first_note_goes_top_right() {
-        assert_eq!(place(None, SIZE, &[MAIN, LEFT], &[]), (1616, 24));
+        assert_eq!(place(None, SIZE, &[main(), left()], &[]), (1616, 24));
     }
 
     #[test]
     fn a_position_on_a_second_screen_is_kept() {
         let at = Some((-2000, 300));
-        assert_eq!(place(at, SIZE, &[MAIN, LEFT], &[]), (-2000, 300));
+        assert_eq!(place(at, SIZE, &[main(), left()], &[]), (-2000, 300));
     }
 
     #[test]
     fn a_note_on_an_unplugged_screen_moves_to_the_main_one() {
-        assert_eq!(place(Some((-2000, 300)), SIZE, &[MAIN], &[]), (1616, 24));
+        assert_eq!(place(Some((-2000, 300)), SIZE, &[main()], &[]), (1616, 24));
     }
 
     #[test]
     fn a_note_whose_top_is_off_the_screen_is_brought_back() {
-        assert_eq!(place(Some((100, -200)), SIZE, &[MAIN], &[]), (1616, 24));
-        assert_eq!(place(Some((100, 1035)), SIZE, &[MAIN], &[]), (1616, 24));
+        assert_eq!(place(Some((100, -200)), SIZE, &[main()], &[]), (1616, 24));
+        assert_eq!(place(Some((100, 1035)), SIZE, &[main()], &[]), (1616, 24));
     }
 
     #[test]
     fn new_notes_do_not_land_on_each_other() {
-        let first = place(None, SIZE, &[MAIN], &[]);
-        let second = place(None, SIZE, &[MAIN], &[first]);
+        let first = place(None, SIZE, &[main()], &[]);
+        let second = place(None, SIZE, &[main()], &[first]);
         assert_eq!(second, (1584, 56));
     }
 
@@ -158,5 +208,53 @@ mod tests {
         assert_eq!(after_scaling((300, 200, 280, 400), (560, 800), area).1, 0);
         // Seven pixels of invisible border may stay outside.
         assert_eq!(after_scaling((-7, 0, 280, 300), (350, 375), area), (-7, 0));
+    }
+
+    #[test]
+    fn a_note_belongs_on_its_own_screen_only_while_that_is_there() {
+        let frame = on(&left(), (-2000, 300));
+        assert_eq!(home(&frame, &[main(), left()]), Some((-2000, 300)));
+        assert_eq!(home(&frame, &[main()]), None);
+        assert_eq!(home(&frame, &[]), None);
+        // Also when the same place happens to be on the screen that is left.
+        let only = screen("left", 0, (2560, 1440), 1.0);
+        assert_eq!(home(&on(&only, (100, 100)), &[main()]), None);
+    }
+
+    #[test]
+    fn a_note_stays_on_its_screen_when_another_one_becomes_the_main_one() {
+        let frame = on(&left(), (-2000, 300));
+        let swapped = [
+            screen("left", 0, (2560, 1440), 1.5),
+            screen("main", 2560, (1920, 1080), 1.0),
+        ];
+        assert_eq!(home(&frame, &swapped), Some((560, 300)));
+        assert_eq!(home(&on(&main(), (1616, 24)), &swapped), Some((4176, 24)));
+    }
+
+    #[test]
+    fn a_screen_that_comes_back_under_another_name_is_recognised() {
+        let renamed = screen("other", -2560, (2560, 1440), 1.5);
+        let frame = on(&left(), (-2000, 300));
+        assert_eq!(home(&frame, &[main(), renamed]), Some((-2000, 300)));
+    }
+
+    #[test]
+    fn a_lower_resolution_does_not_change_where_a_note_belongs() {
+        let small = screen("main", 0, (1024, 768), 1.0);
+        let far = on(&main(), (1500, 300));
+        assert_eq!(home(&far, std::slice::from_ref(&small)), None);
+        assert_eq!(home(&far, &[main()]), Some((1500, 300)));
+        assert_eq!(home(&on(&main(), (300, 200)), &[small]), Some((300, 200)));
+    }
+
+    #[test]
+    fn a_note_from_before_screens_were_saved_keeps_its_position() {
+        let frame = Frame {
+            position: Some((-2000, 300)),
+            ..Frame::default()
+        };
+        assert_eq!(home(&frame, &[main(), left()]), Some((-2000, 300)));
+        assert_eq!(home(&frame, &[main()]), None);
     }
 }

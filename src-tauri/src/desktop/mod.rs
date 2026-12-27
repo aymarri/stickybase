@@ -12,4 +12,19 @@ mod system;
 #[path = "plain.rs"]
 mod system;
 
-pub use system::{attach, hide, report, set_locked, show, start};
+pub use system::{attach, hide, person_is_moving, report, screen_id, set_locked, show, start};
+use tauri::{AppHandle, WebviewWindow};
+
+/// What this part tells the rest of the app. All of it happens on the main thread.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+pub struct Told {
+    /// Screens were added, removed or changed, and the system has had time to settle.
+    pub screens_changed: fn(&AppHandle),
+    /// A person finished moving or resizing a note.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub moved_by_person: fn(&WebviewWindow),
+    /// A note was at this place and got another size, because its display scale changed.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub rescaled: fn(&WebviewWindow, (i32, i32)),
+}

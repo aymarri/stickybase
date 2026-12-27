@@ -1,6 +1,15 @@
+use super::Told;
 use tauri::{AppHandle, WebviewWindow};
 
-pub fn start(_app: &AppHandle, _screens_changed: fn(&AppHandle)) {}
+pub fn start(_app: &AppHandle, _told: Told) {}
+
+pub fn person_is_moving() -> bool {
+    true
+}
+
+pub fn screen_id(name: &str) -> String {
+    name.into()
+}
 
 pub fn attach(_window: &WebviewWindow) -> tauri::Result<()> {
     Ok(())

@@ -1,4 +1,4 @@
-//! The Help and About window. Unlike a note, it is an ordinary app window.
+//! The window with Settings, Help and About. Unlike a note, it is an ordinary app window.
 
 use crate::{desktop, state::App};
 use serde::{Deserialize, Serialize};
@@ -20,7 +20,7 @@ pub fn open(app: &AppHandle, page: &str) -> tauri::Result<()> {
     }
     let url = WebviewUrl::App(format!("info.html#{page}").into());
     WebviewWindowBuilder::new(app, LABEL, url)
-        .title("Stickybase help")
+        .title("Stickybase")
         .inner_size(560.0, 640.0)
         .min_inner_size(360.0, 320.0)
         .center()
@@ -76,7 +76,7 @@ pub fn open_page(page: Page) -> Result<(), String> {
     open_in_browser(&format!("{REPO}{path}"))
 }
 
-fn open_in_browser(address: &str) -> Result<(), String> {
+pub fn open_in_browser(address: &str) -> Result<(), String> {
     open_url(address, None::<&str>).map_err(|e| e.to_string())
 }
 

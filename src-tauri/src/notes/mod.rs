@@ -9,6 +9,9 @@ pub const MIN_WIDTH: f64 = 200.0;
 pub const MIN_HEIGHT: f64 = 150.0;
 const MAX_SIDE: f64 = 4000.0;
 const MAX_DELETED: usize = 10;
+/// Deleted notes are forgotten after 30 days.
+const KEEP_DELETED: i64 = 30 * 24 * 60 * 60;
+// Both limits are also in src/model.ts, so that a note never shows more than is saved.
 const MAX_ITEMS: usize = 2000;
 const MAX_TEXT: usize = 20_000;
 const DEFAULT_BACKGROUND: &str = "#ffe27a";
@@ -58,19 +61,47 @@ pub struct Content {
     pub hide_title: bool,
     pub hide_subheading: bool,
     pub items: Vec<Item>,
+    /// Ticked items move below the others.
+    pub finished_last: bool,
     pub style: Style,
     pub locked: bool,
 }
 
+/// How a new note starts, when it is not made from another note.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NewNotes {
+    #[serde(flatten)]
+    pub style: Style,
+    pub finished_last: bool,
+}
+
+/// Where a person put the note. The app can show it somewhere else for a while, for
+/// example while its screen is unplugged, and that does not change this.
+///
 /// Position in physical pixels, size in logical pixels. Windows and macOS place
 /// monitors in physical pixels, while a note should look the same size on each.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Frame {
     /// Missing until the note has been placed on a screen.
     #[serde(default)]
     pub position: Option<(i32, i32)>,
     pub width: f64,
     pub height: f64,
+    /// The screen it is on. Versions before 1.0.0 did not save this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<OnScreen>,
+}
+
+/// A screen as it was when a note was put on it, in physical pixels.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OnScreen {
+    /// The system's own name for this screen.
+    pub id: String,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
 }
 
 impl Default for Frame {
@@ -79,6 +110,7 @@ impl Default for Frame {
             position: None,
             width: DEFAULT_WIDTH,
             height: DEFAULT_HEIGHT,
+            screen: None,
         }
     }
 }
@@ -94,16 +126,33 @@ pub struct Note {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct Deleted {
+    #[serde(flatten)]
+    pub note: Note,
+    /// In seconds since 1970.
+    #[serde(default)]
+    pub deleted_at: i64,
+}
+
+/// Everything in the notes file. Versions of Stickybase ignore fields they do not know,
+/// so a new field with a default does not need a new `FORMAT_VERSION`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Board {
     pub version: u32,
     #[serde(default)]
     pub notes: Vec<Note>,
-    /// Recently deleted notes, newest last. Never saved, so quitting clears them.
-    #[serde(skip)]
-    pub deleted: Vec<Note>,
+    /// Recently deleted notes, newest last.
+    #[serde(default)]
+    pub deleted: Vec<Deleted>,
+    #[serde(default)]
+    pub new_notes: NewNotes,
     /// False until start at login has been set up once, so that turning it off sticks.
     #[serde(default)]
     pub startup_configured: bool,
+    /// The highest id so far, so that a new note never gets the id of one that is closing.
+    #[serde(skip)]
+    last_id: u64,
 }
 
 impl Default for Board {
@@ -112,7 +161,9 @@ impl Default for Board {
             version: FORMAT_VERSION,
             notes: Vec::new(),
             deleted: Vec::new(),
+            new_notes: NewNotes::default(),
             startup_configured: false,
+            last_id: 0,
         }
     }
 }
@@ -126,39 +177,41 @@ impl Board {
         self.notes.iter_mut().find(|n| n.id == id)
     }
 
-    /// Adds a blank note, in the style of `like` when given.
+    /// Adds a blank note that looks like the note `like`, when given.
     pub fn add(&mut self, like: Option<u64>) -> Note {
-        let like = like
-            .and_then(|id| self.note(id))
-            .map(|n| n.content.clone())
-            .unwrap_or_default();
+        let look = match like.and_then(|id| self.note(id)) {
+            Some(note) => Content {
+                items: Vec::new(),
+                title: String::new(),
+                subheading: String::new(),
+                locked: false,
+                ..note.content.clone()
+            },
+            None => Content {
+                style: self.new_notes.style.clone(),
+                finished_last: self.new_notes.finished_last,
+                ..Content::default()
+            },
+        };
+        let ids = self
+            .notes
+            .iter()
+            .chain(self.deleted.iter().map(|d| &d.note));
+        self.last_id = ids.map(|n| n.id).fold(self.last_id, u64::max) + 1;
         let note = Note {
-            id: self.next_id(),
+            id: self.last_id,
             content: Content {
-                style: like.style,
-                hide_title: like.hide_title,
-                hide_subheading: like.hide_subheading,
                 items: vec![Item {
                     kind: ItemKind::Tick,
                     text: String::new(),
                     done: false,
                 }],
-                ..Content::default()
+                ..look
             },
             frame: Frame::default(),
         };
         self.notes.push(note.clone());
         note
-    }
-
-    fn next_id(&self) -> u64 {
-        self.notes
-            .iter()
-            .chain(&self.deleted)
-            .map(|n| n.id)
-            .max()
-            .unwrap_or(0)
-            + 1
     }
 
     /// Returns false when the note no longer exists.
@@ -181,11 +234,18 @@ impl Board {
         }
     }
 
-    pub fn delete(&mut self, id: u64) -> bool {
+    /// Removes a note and remembers it for a while, unless there is nothing on it.
+    pub fn delete(&mut self, id: u64, now: i64) -> bool {
         let Some(index) = self.notes.iter().position(|n| n.id == id) else {
             return false;
         };
-        self.deleted.push(self.notes.remove(index));
+        let note = self.notes.remove(index);
+        if !note.content.is_blank() {
+            self.deleted.push(Deleted {
+                note,
+                deleted_at: now,
+            });
+        }
         if self.deleted.len() > MAX_DELETED {
             self.deleted.remove(0);
         }
@@ -195,23 +255,49 @@ impl Board {
     /// Brings back the note with this id, or the newest deleted one.
     pub fn undo_delete(&mut self, id: Option<u64>) -> Option<Note> {
         let index = match id {
-            Some(id) => self.deleted.iter().position(|n| n.id == id)?,
+            Some(id) => self.deleted.iter().position(|d| d.note.id == id)?,
             None => self.deleted.len().checked_sub(1)?,
         };
-        let note = self.deleted.remove(index);
+        let note = self.deleted.remove(index).note;
         self.notes.push(note.clone());
         Some(note)
+    }
+
+    /// Forgets notes that were deleted long ago. Returns true when there were any.
+    pub fn forget_old(&mut self, now: i64) -> bool {
+        let before = self.deleted.len();
+        self.deleted.retain(|d| now - d.deleted_at <= KEEP_DELETED);
+        self.deleted.len() != before
+    }
+
+    /// Takes the notes from an older copy. Settings and deleted notes stay as they are now.
+    pub fn take_notes_from(&mut self, copy: Board) {
+        self.notes = copy.notes;
+        self.deleted
+            .retain(|d| self.notes.iter().all(|n| n.id != d.note.id));
+        self.last_id = self.last_id.max(copy.last_id);
     }
 
     /// Repairs values that a hand-edited or older file could contain.
     pub fn cleaned(mut self) -> Self {
         let mut seen = std::collections::HashSet::new();
         self.notes.retain(|n| seen.insert(n.id));
-        for note in &mut self.notes {
+        self.deleted.retain(|d| seen.insert(d.note.id));
+        let deleted = self.deleted.iter_mut().map(|d| &mut d.note);
+        for note in self.notes.iter_mut().chain(deleted) {
             note.content = std::mem::take(&mut note.content).cleaned();
             note.frame.width = side(note.frame.width, MIN_WIDTH, DEFAULT_WIDTH);
             note.frame.height = side(note.frame.height, MIN_HEIGHT, DEFAULT_HEIGHT);
         }
+        self.new_notes = self.new_notes.cleaned();
+        self.last_id = seen.into_iter().max().unwrap_or(0);
+        self
+    }
+}
+
+impl NewNotes {
+    pub fn cleaned(mut self) -> Self {
+        self.style = self.style.cleaned();
         self
     }
 }
@@ -235,15 +321,36 @@ impl Content {
                 item.done = false;
             }
         }
-        if !is_colour(&self.style.background) {
-            self.style.background = DEFAULT_BACKGROUND.into();
+        self.style = self.style.cleaned();
+        self
+    }
+
+    /// What to call this note in a list: its title, or else the first thing on it.
+    pub fn name(&self) -> String {
+        let items = self.items.iter().map(|item| &item.text);
+        let mut texts = [&self.title, &self.subheading].into_iter().chain(items);
+        let first = texts.find(|text| !text.trim().is_empty());
+        first.map_or(String::new(), |text| text.chars().take(60).collect())
+    }
+
+    pub fn is_blank(&self) -> bool {
+        self.title.is_empty()
+            && self.subheading.is_empty()
+            && self.items.iter().all(|item| item.text.is_empty())
+    }
+}
+
+impl Style {
+    fn cleaned(mut self) -> Self {
+        if !is_colour(&self.background) {
+            self.background = DEFAULT_BACKGROUND.into();
         }
-        let font = &self.style.font;
+        let font = &self.font;
         if font.is_empty() || font.len() > 200 || font.chars().any(char::is_control) {
-            self.style.font = DEFAULT_FONT.into();
+            self.font = DEFAULT_FONT.into();
         }
-        self.style.font_size = if self.style.font_size.is_finite() {
-            self.style.font_size.clamp(10.0, 32.0)
+        self.font_size = if self.font_size.is_finite() {
+            self.font_size.clamp(10.0, 32.0)
         } else {
             Style::default().font_size
         };

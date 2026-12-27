@@ -1,7 +1,10 @@
+import { COMMAND, letterOf } from "./browser-keys";
+import { caretOf, indexAt } from "./caret";
 import { inkFor } from "./colour";
 import { el, fit, icon } from "./dom";
-import { ItemList } from "./items";
-import type { Content, NoteView, Style } from "./model";
+import { History } from "./history";
+import { ItemList, sameItem } from "./items";
+import { MAX_TEXT, type Content, type NoteView, type Style } from "./model";
 import { stylePanel } from "./style-panel";
 
 /** What a note asks the app to do. */
@@ -18,7 +21,22 @@ export interface Actions {
   nudge(x: number, y: number, wider: number, taller: number): void;
   nextNote(): void;
   help(): void;
+  /** Opens a web address in the browser. */
+  openLink(address: string): Promise<void>;
 }
+
+/** Everything that Undo can change. The look and the padlock stay as they are. */
+type Undoable = Omit<Content, "style" | "locked">;
+
+/** Where the keyboard was, counted over the title, the subheading and then the items. */
+interface Cursor {
+  box: number;
+  start: number;
+  end: number;
+}
+
+/** Each kind of message has its own line, so that one never hides another. */
+type MessageKind = "save-error" | "notice" | "undo";
 
 /** A line above the items that can be hidden. Its text is kept while it is hidden. */
 interface Heading {
@@ -37,7 +55,25 @@ export class NoteEditor {
   private readonly items: ItemList;
   private readonly lock: HTMLButtonElement;
   private readonly styleButton: HTMLButtonElement;
-  private readonly status = el("p", { class: "status", role: "status" });
+  private readonly undoButton: HTMLButtonElement;
+  private readonly redoButton: HTMLButtonElement;
+  private readonly finished: HTMLElement;
+  private readonly messages = el("div", { class: "messages", role: "status" });
+  private readonly history: History<Undoable, Cursor | null>;
+  private readonly blocked: boolean;
+  /** Stops everything this note listens to, when another copy of the notes replaces it. */
+  private readonly gone = new AbortController();
+  /** Where the cursor was before the change that is about to happen. */
+  private before: Cursor | null = null;
+  private composing = false;
+  /** Goes up when typing stops being in one go, for example after a click somewhere else. */
+  private run = 0;
+  private runEnd: Cursor | null = null;
+  /** How far across the cursor stays while it goes up or down through the items. */
+  private column?: number;
+  /** The End key can leave the cursor at the end of a wrapped line. */
+  private pressedEnd = false;
+  private undoTimer?: number;
   private style: Style;
   private locked: boolean;
   private panel?: HTMLElement;
@@ -52,20 +88,27 @@ export class NoteEditor {
     const { content } = view;
     this.style = content.style;
     this.locked = content.locked;
-    if (view.blocked) {
-      root.replaceChildren(this.bar(), el("p", { class: "blocked", role: "alert" }, view.notice ?? ""));
-      this.lock = this.styleButton = el("button");
-      this.title = this.subheading = this.heading("", "");
-      this.items = new ItemList([], () => {});
-      this.applyStyle();
-      return;
-    }
-
+    this.blocked = view.blocked;
+    root.classList.remove("deleted");
     this.title = this.heading("Title", content.title);
     this.subheading = this.heading("Subheading", content.subheading);
     this.setHidden(this.title, content.hideTitle);
     this.setHidden(this.subheading, content.hideSubheading);
-    this.items = new ItemList(content.items, () => this.changed());
+    this.items = new ItemList(content.items, {
+      changed: (how) => this.changed(how),
+      willRemove: (box) => {
+        // The cross was clicked while the cursor was somewhere else.
+        const [end, index] = [box.value.length, this.allBoxes().indexOf(box)];
+        if (this.before?.box !== index) this.before = { box: index, start: end, end };
+      },
+      removed: (message, putBack) => this.offerUndo(message, putBack),
+      say: (message) => this.say("notice", message),
+      openLink: (address) => {
+        actions.openLink(address).catch(() => this.say("notice", "The link could not be opened."));
+      },
+    });
+    this.items.finishedLast = content.finishedLast;
+    this.history = new History<Undoable, Cursor | null>(this.undoable(), sameNote);
     const button = (name: string, picture: Parameters<typeof icon>[0], click: () => void) =>
       el("button", { type: "button", title: name, "aria-label": name, click }, icon(picture));
     this.styleButton = button("Look and layout", "style", () => this.togglePanel());
@@ -73,11 +116,32 @@ export class NoteEditor {
     this.lock = button("", "unlocked", () => {
       this.locked = !this.locked;
       this.showLock();
-      this.changed();
+      this.save();
     });
+    this.undoButton = button("Undo", "undo", () => this.undo());
+    this.redoButton = button("Redo", "redo", () => this.redo());
+    // The keyboard has its own keys for these, so they are not in the way of the Tab key.
+    const again = COMMAND === "Cmd" ? "Shift+Z" : "Y";
+    for (const [b, keys] of [[this.undoButton, "Z"], [this.redoButton, again]] as const) {
+      b.tabIndex = -1;
+      b.title += ` (${COMMAND}+${keys})`;
+    }
+    this.finished = el(
+      "div",
+      { class: "adders finished" },
+      el("button", { type: "button", click: () => this.items.clearFinished() }, "Clear finished"),
+      el("button", { type: "button", click: () => this.items.untickAll() }, "Untick all"),
+    );
+    if (this.blocked) {
+      root.replaceChildren(this.bar(), el("p", { class: "blocked", role: "alert" }, view.notice ?? ""));
+      this.applyStyle();
+      return;
+    }
 
     root.replaceChildren(
       this.bar(
+        this.undoButton,
+        this.redoButton,
         button("New note", "plus", () => actions.newNote()),
         this.styleButton,
         this.lock,
@@ -85,7 +149,7 @@ export class NoteEditor {
       ),
       el(
         "div",
-        { class: "body" },
+        { class: "body", keydown: (e: KeyboardEvent) => this.onArrow(e) },
         this.title.row,
         this.subheading.row,
         this.items.root,
@@ -97,8 +161,9 @@ export class NoteEditor {
           this.title.show,
           this.subheading.show,
         ),
+        this.finished,
       ),
-      this.status,
+      this.messages,
       el("div", {
         class: "corner",
         "aria-hidden": "true",
@@ -110,34 +175,174 @@ export class NoteEditor {
     );
     this.showLock();
     this.applyStyle();
-    if (view.notice) this.say(view.notice);
+    this.refresh();
+    if (view.notice) this.say("notice", view.notice);
+    this.listen();
+  }
+
+  /** Must be called before another editor takes over the page. Nothing is saved after this. */
+  close(): void {
+    this.gone.abort();
+    this.items.stopMoving();
+    for (const timer of [this.saveTimer, this.closeTimer, this.undoTimer]) clearTimeout(timer);
+    this.saveTimer = undefined;
+  }
+
+  private listen(): void {
+    // Before anything else sees the event, because a change can move the cursor.
+    const first = { capture: true, signal: this.gone.signal };
+    const note = () => {
+      if (!this.composing) this.before = this.cursor();
+    };
+    for (const type of ["keydown", "pointerdown", "beforeinput", "paste", "cut", "drop"])
+      this.root.addEventListener(type, note, first);
+    this.root.addEventListener("keydown", (e) => {
+      if (!e.isComposing) this.composing = false;
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") {
+        this.column = undefined;
+        this.pressedEnd = e.key === "End";
+      }
+    }, first);
+    this.root.addEventListener("pointerdown", () => ((this.column = undefined), (this.pressedEnd = false)), first);
+    // Typing in Japanese, Chinese or Korean becomes one step once the word is confirmed.
+    this.root.addEventListener("compositionstart", () => (this.composing = true), first);
+    this.root.addEventListener("compositionend", () => {
+      this.composing = false;
+      this.changed({ typing: true });
+    }, { signal: this.gone.signal });
+    // The browser's own undo, for example from its right-click menu.
+    this.root.addEventListener("beforeinput", (e) => {
+      if (e.inputType !== "historyUndo" && e.inputType !== "historyRedo") return;
+      e.preventDefault();
+      if (e.inputType === "historyUndo") this.undo();
+      else this.redo();
+    }, { signal: this.gone.signal });
   }
 
   /** Keys that work anywhere in the note. Returns true when it used the key. */
   onKey(e: KeyboardEvent): boolean {
-    if (e.key === "F1") this.actions.help();
+    const letter = (e.ctrlKey || e.metaKey) && !e.altKey ? letterOf(e) : "";
+    if (letter === "z" && !e.shiftKey) this.undo();
+    else if (letter === "y" || letter === "z") this.redo();
+    else if (e.key === "F1") this.actions.help();
     else if (e.key === "Tab" && e.ctrlKey) this.actions.nextNote();
-    else if (e.key.toLowerCase() === "n" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey)
-      this.actions.newNote();
+    else if (letter === "n" && !e.shiftKey) this.actions.newNote();
     else return false;
     return true;
   }
 
   read(): Content {
+    return { ...this.undoable(), style: this.style, locked: this.locked };
+  }
+
+  private undoable(before?: Undoable): Undoable {
     return {
       title: this.title.box.value,
       subheading: this.subheading.box.value,
       hideTitle: Boolean(this.title.box.hidden),
       hideSubheading: Boolean(this.subheading.box.hidden),
-      items: this.items.read(),
-      style: this.style,
-      locked: this.locked,
+      items: this.items.read(before?.items),
+      finishedLast: this.items.finishedLast,
     };
   }
 
   fitAll(): void {
-    [this.title.box, this.subheading.box].forEach(fit);
+    fit(this.title.box, this.subheading.box);
     this.items.fitAll();
+  }
+
+  undo(): void {
+    if (this.isDeleted()) this.root.querySelector<HTMLButtonElement>(".undo button")!.click();
+    else if (!this.isBusy()) this.show(this.history.undo());
+  }
+
+  redo(): void {
+    if (!this.isDeleted() && !this.isBusy()) this.show(this.history.redo());
+  }
+
+  private isDeleted(): boolean {
+    return this.root.classList.contains("deleted");
+  }
+
+  /** In the middle of a word that is not confirmed yet, or of dragging an item. */
+  private isBusy(): boolean {
+    return this.composing || this.items.isDragging;
+  }
+
+  private show(step: { state: Undoable; cursor: Cursor | null } | undefined): void {
+    if (!step) return;
+    const { state, cursor } = step;
+    this.title.box.value = state.title;
+    this.subheading.box.value = state.subheading;
+    this.setHidden(this.title, state.hideTitle);
+    this.setHidden(this.subheading, state.hideSubheading);
+    this.items.finishedLast = state.finishedLast;
+    this.items.show(state.items);
+    fit(this.title.box, this.subheading.box);
+    const box = cursor && this.allBoxes()[cursor.box];
+    if (box && !box.hidden) {
+      box.focus();
+      box.setSelectionRange(cursor.start, cursor.end);
+    }
+    this.run += 1;
+    this.message("undo", "");
+    this.refresh();
+    this.save();
+  }
+
+  private allBoxes(): HTMLTextAreaElement[] {
+    return [...this.root.querySelectorAll<HTMLTextAreaElement>(".body textarea")];
+  }
+
+  private cursor(): Cursor | null {
+    const at = document.activeElement;
+    if (!(at instanceof HTMLTextAreaElement)) return null;
+    const box = this.allBoxes().indexOf(at);
+    return box < 0 ? null : { box, start: at.selectionStart, end: at.selectionEnd };
+  }
+
+  /** Makes the buttons and switches match the note. */
+  private refresh(): void {
+    this.undoButton.hidden = !this.history.canUndo;
+    this.redoButton.hidden = !this.history.canRedo;
+    this.finished.hidden = !this.items.hasFinished();
+    this.panel?.querySelectorAll<HTMLInputElement>(".headings input").forEach((tick, i) => {
+      tick.checked = ![this.title, this.subheading][i]!.box.hidden;
+    });
+    const last = this.panel?.querySelector<HTMLInputElement>(".finished-last input");
+    if (last) last.checked = this.items.finishedLast;
+  }
+
+  /** Up on the first line of an item goes to the one above, and Down on the last line below. */
+  private onArrow(e: KeyboardEvent): void {
+    const up = e.key === "ArrowUp";
+    if ((!up && e.key !== "ArrowDown") || e.isComposing) return;
+    if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+    const box = e.target as HTMLTextAreaElement;
+    const boxes = this.textBoxes();
+    const other = boxes[boxes.indexOf(box) + (up ? -1 : 1)];
+    if (!other || !boxes.includes(box)) return;
+    const index = up ? box.selectionStart : box.selectionEnd;
+    const caret = caretOf(box, index, this.pressedEnd);
+    const go = (x: number) => {
+      this.column ??= x;
+      const to = indexAt(other, up ? "last" : "first", this.column);
+      other.focus();
+      other.setSelectionRange(to, to);
+    };
+    this.pressedEnd = false;
+    if (caret.wrap === undefined) {
+      if (!(up ? caret.first : caret.last)) return;
+      e.preventDefault();
+      return go(caret.x);
+    }
+    // Where a line wraps, its end and the start of the next line are the same place in the
+    // text, and only the browser knows which it is. If it can't move, this was the edge.
+    const x = up ? caret.wrap : caret.x;
+    setTimeout(() => {
+      const still = document.activeElement === box && box.selectionStart === index && box.selectionEnd === index;
+      if (still) go(x);
+    });
   }
 
   /** The title, or whatever comes first when it is hidden. */
@@ -163,8 +368,7 @@ export class NoteEditor {
   }
 
   showSaved(ok: boolean): void {
-    if (!ok) this.say("Your changes could not be saved. Trying again.", "save-error");
-    else if (this.status.dataset.kind === "save-error") this.say("");
+    this.message("save-error", ok ? "" : "Your changes could not be saved. Trying again.");
   }
 
   /** The note was brought back while its window was still open. */
@@ -213,11 +417,12 @@ export class NoteEditor {
       placeholder: label,
       "aria-label": label,
       spellcheck: "false",
+      maxlength: String(MAX_TEXT),
       input: () => {
         // A pasted line break would look like a second heading.
         if (/[\r\n]/.test(box.value)) box.value = box.value.replace(/[\r\n]+/g, " ");
         fit(box);
-        this.changed();
+        this.changed({ typing: true });
       },
       keydown: (e: KeyboardEvent) => {
         if (e.key !== "Enter" || e.isComposing) return;
@@ -269,9 +474,6 @@ export class NoteEditor {
   /** The items are below the headings, so hiding both puts the first item at the very top. */
   private toggleHeading(heading: Heading, hidden: boolean): void {
     this.setHidden(heading, hidden);
-    this.panel?.querySelectorAll<HTMLInputElement>(".headings input").forEach((tick, i) => {
-      tick.checked = ![this.title, this.subheading][i]!.box.hidden;
-    });
     // Its height could not be measured while it was hidden.
     this.fitAll();
     this.changed();
@@ -283,7 +485,40 @@ export class NoteEditor {
     return el("label", {}, tick, name);
   }
 
-  private changed(): void {
+  private finishedSwitch(): HTMLElement {
+    const tick = el("input", {
+      type: "checkbox",
+      change: () => {
+        this.items.finishedLast = tick.checked;
+        if (tick.checked) this.items.sort();
+        else this.items.stopMoving();
+        this.changed();
+      },
+    });
+    tick.checked = this.items.finishedLast;
+    return el("label", { class: "finished-last" }, tick, "Move finished items to the bottom");
+  }
+
+  /** Something that Undo can take back. Gives the step it is part of. */
+  private changed(how: { typing?: boolean; with?: unknown } = {}): unknown {
+    // The first letters of a word that is still being chosen are saved, but are not a step.
+    if (!this.composing) {
+      const after = this.cursor();
+      let group: string | undefined;
+      if (how.typing) {
+        if (!sameCursor(this.before, this.runEnd)) this.run += 1;
+        const longer = after && this.before && after.start < this.before.start ? "less" : "more";
+        group = `${this.run} ${after?.box} ${longer}`;
+      }
+      this.history.record(this.undoable(this.history.state), this.before, after, { group, with: how.with });
+      this.before = this.runEnd = after;
+      this.refresh();
+    }
+    this.save();
+    return this.history.last;
+  }
+
+  private save(): void {
     clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => this.flush(), SAVE_DELAY);
   }
@@ -325,11 +560,12 @@ export class NoteEditor {
       (style) => {
         this.style = style;
         this.applyStyle();
-        this.changed();
+        this.save();
       },
       () => this.actions.fonts(),
       () => this.togglePanel(),
       [this.headingSwitch("Title", this.title), this.headingSwitch("Subheading", this.subheading)],
+      this.finishedSwitch(),
     );
     this.root.append(this.panel);
     this.panel.querySelector<HTMLElement>(".headings input")?.focus();
@@ -359,17 +595,56 @@ export class NoteEditor {
     this.closeTimer = window.setTimeout(() => this.actions.close(), UNDO_SECONDS * 1000);
   }
 
-  private say(message: string, kind = "notice"): void {
-    this.status.dataset.kind = kind;
-    this.status.replaceChildren(message);
-    if (message && kind === "notice") {
-      this.status.append(
-        el(
-          "button",
-          { type: "button", title: "Dismiss", "aria-label": "Dismiss", click: () => this.say("") },
-          icon("close"),
-        ),
-      );
-    }
+  /** Undo right next to what happened, for as long as it is likely to be noticed. */
+  private offerUndo(message: string, putBack: () => void): void {
+    const step = this.history.last;
+    const undo = el(
+      "button",
+      {
+        type: "button",
+        class: "word",
+        click: () => {
+          this.message("undo", "");
+          // Something else may have changed since. That must stay.
+          if (this.history.last === step) this.undo();
+          else putBack();
+        },
+      },
+      "Undo",
+    );
+    this.message("undo", message, undo);
+    this.undoTimer = window.setTimeout(() => this.message("undo", ""), UNDO_SECONDS * 1000);
   }
+
+  private say(kind: MessageKind, message: string): void {
+    const close = () => this.message(kind, "");
+    this.message(
+      kind,
+      message,
+      el("button", { type: "button", title: "Dismiss", "aria-label": "Dismiss", click: close }, icon("close")),
+    );
+  }
+
+  /** Shows a message in place of the last one of its kind. Without text it only goes away. */
+  private message(kind: MessageKind, text: string, ...buttons: Node[]): void {
+    if (kind === "undo") clearTimeout(this.undoTimer);
+    this.messages.querySelector(`[data-kind="${kind}"]`)?.remove();
+    if (text) this.messages.append(el("p", { class: "status", "data-kind": kind }, text, ...buttons));
+  }
+}
+
+function sameCursor(a: Cursor | null, b: Cursor | null): boolean {
+  return a !== null && b !== null && a.box === b.box && a.start === b.start && a.end === b.end;
+}
+
+function sameNote(a: Undoable, b: Undoable): boolean {
+  return (
+    a.title === b.title &&
+    a.subheading === b.subheading &&
+    a.hideTitle === b.hideTitle &&
+    a.hideSubheading === b.hideSubheading &&
+    a.finishedLast === b.finishedLast &&
+    a.items.length === b.items.length &&
+    a.items.every((item, i) => sameItem(item, b.items[i]!))
+  );
 }

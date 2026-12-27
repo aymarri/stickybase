@@ -1,8 +1,10 @@
+mod clock;
 mod commands;
 mod desktop;
 mod info;
 mod notes;
 mod placement;
+mod settings;
 mod startup;
 mod state;
 mod storage;
@@ -33,10 +35,16 @@ pub fn run() {
             commands::nudge,
             commands::next_note,
             commands::open_help,
+            commands::open_link,
             info::app_info,
             info::open_page,
             info::open_notes_folder,
             info::save_report,
+            settings::load_settings,
+            settings::set_start_at_login,
+            settings::set_new_notes,
+            settings::use_copy,
+            settings::forget_deleted,
             update::check_for_updates,
             update::install_update,
         ])
@@ -44,7 +52,14 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle();
             app.manage(App::open(app.path().app_data_dir()?, handle.clone()));
-            desktop::start(handle, windows::bring_back_unreachable);
+            desktop::start(
+                handle,
+                desktop::Told {
+                    screens_changed: windows::settle,
+                    moved_by_person: windows::remember,
+                    rescaled: windows::rescaled,
+                },
+            );
             startup::set_up(handle);
             tray::create(handle)?;
             windows::open_all(handle)?;

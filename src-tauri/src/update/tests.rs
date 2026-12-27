@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, Write},
     net::TcpListener,
+    thread,
 };
 use tauri::{
     async_runtime::block_on,

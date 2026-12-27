@@ -6,6 +6,7 @@
 //! A note then moves up to be directly above the desktop again. It is never
 //! "always on top", so an app opened from there still covers it.
 
+use super::Told;
 use crate::placement::{after_scaling, Rect};
 use std::{
     cell::{Cell, RefCell},
@@ -15,14 +16,15 @@ use std::{
     sync::OnceLock,
     time::Instant,
 };
-use tauri::{AppHandle, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow};
 use windows::{
-    core::{w, PWSTR},
+    core::{w, HSTRING, PWSTR},
     Win32::{
         Foundation::{CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
         Graphics::Gdi::{
-            GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+            EnumDisplayDevicesW, GetMonitorInfoW, MonitorFromWindow, DISPLAY_DEVICEW, HMONITOR,
+            MONITORINFO, MONITOR_DEFAULTTONEAREST,
         },
         System::Threading::{
             GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
@@ -43,10 +45,11 @@ const STEADY_MS: u32 = 1000;
 /// Show Desktop is animated, so the order is checked often for a moment after a change.
 const BURST_MS: u32 = 60;
 const BURST_CHECKS: u32 = 25;
+/// Screens go and come back one by one, and Windows moves windows around in between.
+const SETTLE_MS: u32 = 1500;
 const LOG_LINES: usize = 200;
 
-type ScreensChanged = fn(&AppHandle);
-static APP: OnceLock<(AppHandle, ScreensChanged)> = OnceLock::new();
+static APP: OnceLock<(AppHandle, Told)> = OnceLock::new();
 
 // All of this is used on the main thread only.
 thread_local! {
@@ -54,13 +57,17 @@ thread_local! {
     static LOCKED: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
     /// Notes that were moved to pick up a display scale, and that scale.
     static RESCALED: RefCell<Vec<(HWND, u32)>> = const { RefCell::new(Vec::new()) };
+    /// Where a note was when a person started to move or resize it.
+    static MOVING: Cell<Option<(HWND, Rect)>> = const { Cell::new(None) };
+    /// The timer that runs while the screens are changing.
+    static SETTLING: Cell<usize> = const { Cell::new(0) };
     static BURST: Cell<(usize, u32)> = const { Cell::new((0, 0)) };
     static LOG: RefCell<VecDeque<String>> = const { RefCell::new(VecDeque::new()) };
     static STARTED: Instant = Instant::now();
 }
 
-pub fn start(app: &AppHandle, screens_changed: ScreensChanged) {
-    let _ = APP.set((app.clone(), screens_changed));
+pub fn start(app: &AppHandle, told: Told) {
+    let _ = APP.set((app.clone(), told));
     unsafe {
         // Fires when another window comes to the front, which includes Show Desktop.
         let hook = SetWinEventHook(
@@ -77,6 +84,38 @@ pub fn start(app: &AppHandle, screens_changed: ScreensChanged) {
         }
         SetTimer(None, 0, STEADY_MS, Some(on_steady));
     }
+}
+
+/// Windows says when a person starts and stops moving a window, so there is no need to guess.
+pub fn person_is_moving() -> bool {
+    false
+}
+
+/// The name of the monitor itself. A name such as "DISPLAY2" can go to another monitor
+/// when they are plugged in again.
+pub fn screen_id(name: &str) -> String {
+    /// EDD_GET_DEVICE_INTERFACE_NAME
+    const FULL_NAME: u32 = 1;
+    let mut device = DISPLAY_DEVICEW {
+        cb: size_of::<DISPLAY_DEVICEW>() as u32,
+        ..Default::default()
+    };
+    let found = unsafe { EnumDisplayDevicesW(&HSTRING::from(name), 0, &mut device, FULL_NAME) };
+    let id = String::from_utf16_lossy(&device.DeviceID);
+    let id = id.trim_end_matches('\0');
+    if found.as_bool() && !id.is_empty() {
+        id.into()
+    } else {
+        name.into()
+    }
+}
+
+/// The note with this window, and what to tell the rest of the app about it.
+fn note_window(hwnd: HWND) -> Option<(WebviewWindow, &'static Told)> {
+    let (app, told) = APP.get()?;
+    let mut windows = app.webview_windows().into_values();
+    let window = windows.find(|w| w.hwnd().is_ok_and(|h| h == hwnd))?;
+    Some((window, told))
 }
 
 pub fn attach(window: &WebviewWindow) -> tauri::Result<()> {
@@ -163,11 +202,17 @@ unsafe extern "system" fn subclass(
         {
             return LRESULT(0);
         }
-        WM_DISPLAYCHANGE => {
-            if let Some((app, screens_changed)) = APP.get() {
-                screens_changed(app);
+        WM_ENTERSIZEMOVE => MOVING.set(rect(hwnd).map(|at| (hwnd, at))),
+        WM_EXITSIZEMOVE => {
+            // A click on the bar also comes here, without a move.
+            let before = MOVING.take();
+            if before.is_some() && before != rect(hwnd).map(|at| (hwnd, at)) {
+                if let Some((window, told)) = note_window(hwnd) {
+                    (told.moved_by_person)(&window);
+                }
             }
         }
+        WM_DISPLAYCHANGE => wait_for_screens(),
         WM_NCDESTROY => {
             NOTES.with_borrow_mut(|n| n.retain(|h| *h != hwnd));
             LOCKED.with_borrow_mut(|l| l.retain(|h| *h != hwnd));
@@ -222,6 +267,30 @@ fn burst() {
         timer
     };
     BURST.set((timer, BURST_CHECKS));
+}
+
+/// Every message about the screens starts the wait again.
+fn wait_for_screens() {
+    unsafe {
+        if SETTLING.get() != 0 {
+            let _ = KillTimer(None, SETTLING.get());
+        }
+        SETTLING.set(SetTimer(None, 0, SETTLE_MS, Some(on_settled)));
+    }
+}
+
+unsafe extern "system" fn on_settled(_: HWND, _: u32, id: usize, _: u32) {
+    if being_dragged() {
+        return;
+    }
+    let _ = KillTimer(None, id);
+    if SETTLING.get() == id {
+        SETTLING.set(0);
+    }
+    log("the screens changed");
+    if let Some((app, told)) = APP.get() {
+        (told.screens_changed)(app);
+    }
 }
 
 /// Moves any note that is not directly above the desktop.
@@ -286,7 +355,11 @@ fn match_scale() {
         if old == dpi || tried {
             continue;
         }
+        let before = rect(note);
         rescale(note, old, dpi);
+        if let (Some(before), Some((window, told))) = (before, note_window(note)) {
+            (told.rescaled)(&window, (before.0, before.1));
+        }
         log(&format!("display scale changed from {old} to {dpi}"));
     }
 }
