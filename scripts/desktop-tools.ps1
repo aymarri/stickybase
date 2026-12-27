@@ -136,6 +136,10 @@ function Saved {
 $v = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
 "Windows build $($v.CurrentBuild).$($v.UBR), $env:PROCESSOR_ARCHITECTURE"
 
+# These open by themselves on the Windows 11 machines, at any time, and take a click that was
+# meant for a note: an offer to install Linux, and a dialog left over from setting them up.
+[void](Start-Job { while ($true) { Stop-Process -Name wsl, WWAHost, SystemPropertiesPerformance -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } })
+
 # Build machines start with terminals open, and Windows 11 ones show the welcome screen
 # and then the Start menu on top of everything. Looks at the middle of the screen and
 # at the top right, where the note goes.
@@ -183,13 +187,14 @@ function Click-Part($h, [string]$name, [string]$kind = "") {
   $script:part = $null
   $found = Wait-For { $script:part = @(Parts $h $name $kind)[0]; $script:part } 10
   if (-not $found) { Write-Host "  did not find '$name'. There is: $(Page-Text $h)$script:trouble"; return $false }
-  $at = Middle $script:part; $c = [W]::Client($h)
-  if ($at[1] -le $c.T -or $at[1] -ge $c.B) {
+  $b = $script:part.Current.BoundingRectangle; $c = [W]::Client($h); $y = $b.Y + $b.Height / 2
+  if ($b.IsEmpty -or $y -le $c.T -or $y -ge $c.B) {
     # Further down the page, where a click would land on something else.
-    $script:part.GetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
-    Start-Sleep 1
-    $at = Middle $script:part
+    try { $script:part.GetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView(); Start-Sleep 1 }
+    catch { Write-Host "  could not scroll to '$name': $_" }
+    if ($script:part.Current.BoundingRectangle.IsEmpty) { Write-Host "  '$name' is out of view"; return $false }
   }
+  $at = Middle $script:part
   Click $at[0] $at[1]
   return $true
 }

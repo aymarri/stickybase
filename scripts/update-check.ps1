@@ -10,7 +10,6 @@ if (-not $env:CI) { throw "This script is for build machines only." }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 . "$PSScriptRoot/desktop-tools.ps1"
-[void](Start-Job { while ($true) { Stop-Process -Name wsl, WWAHost -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } })
 Clear-Screen
 
 $exe = "$env:LOCALAPPDATA\Stickybase\stickybase.exe"
