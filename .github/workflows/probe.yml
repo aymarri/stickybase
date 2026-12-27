@@ -1,0 +1,30 @@
+# Temporary: what covers a note after Explorer restarts and Win+D.
+name: Probe
+on:
+  push:
+    branches: [undo-and-backups]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]
+        copy: [1, 2, 3, 4, 5]
+        exclude:
+          - { os: windows-2025, copy: 4 }
+          - { os: windows-2025, copy: 5 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          name: Stickybase-Windows
+          path: installer
+          run-id: 52050928195
+          github-token: ${{ github.token }}
+      - shell: pwsh
+        run: ./scripts/probe.ps1 -Installer (Get-Item installer/*.exe).FullName
