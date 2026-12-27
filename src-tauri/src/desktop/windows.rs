@@ -69,18 +69,24 @@ thread_local! {
 pub fn start(app: &AppHandle, told: Told) {
     let _ = APP.set((app.clone(), told));
     unsafe {
-        // Fires when another window comes to the front, which includes Show Desktop.
-        let hook = SetWinEventHook(
-            EVENT_SYSTEM_FOREGROUND,
-            EVENT_SYSTEM_FOREGROUND,
-            None,
-            Some(on_foreground),
-            0,
-            0,
-            WINEVENT_OUTOFCONTEXT,
-        );
-        if hook.is_invalid() {
-            log("could not watch for foreground changes");
+        // Another window coming to the front, which includes Show Desktop. That says nothing
+        // when the desktop was already in front, but it does minimise the other windows.
+        for (first, last) in [
+            (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
+            (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
+        ] {
+            let hook = SetWinEventHook(
+                first,
+                last,
+                None,
+                Some(on_change),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            );
+            if hook.is_invalid() {
+                log("could not watch for changes to other windows");
+            }
         }
         SetTimer(None, 0, STEADY_MS, Some(on_steady));
     }
@@ -228,7 +234,7 @@ fn tool_window(style: u32) -> u32 {
     (style | WS_EX_TOOLWINDOW.0) & !WS_EX_APPWINDOW.0 & !WS_EX_TOPMOST.0
 }
 
-unsafe extern "system" fn on_foreground(
+unsafe extern "system" fn on_change(
     _hook: HWINEVENTHOOK,
     _event: u32,
     _hwnd: HWND,
