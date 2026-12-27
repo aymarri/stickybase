@@ -132,7 +132,9 @@ A note's own window is the only place that changes its text. If two windows coul
 
 An item is named by its place and its text. If it has moved, the nearest item with the same text is used. If its text has changed, nothing happens and the window says so.
 
-Going to a note uses the same Windows function as Win+D, and then gives the note the keyboard. The note never comes in front of an app.
+Going to a note uses the same Windows function as Win+D, and then gives the note the keyboard. The note never comes in front of an app. The desktop takes the keyboard for itself a moment after it is shown, so the app checks until the note has kept it for a quarter of a second.
+
+Loading the window's page takes up to half a second, and letters typed in that time would be lost. So closing the window only hides it. That costs about 25 to 35 MB after the first use, until Stickybase is quit. Someone who never opens it pays nothing.
 
 On Windows, Ctrl+Alt is the same as the AltGr key, which types letters on many keyboards. Ctrl+Alt+N would stop people from writing ń on a Polish keyboard. The app looks at every keyboard layout that is installed, doesn't take keys that type a letter, and says so in Settings.
 
@@ -286,6 +288,11 @@ Measured on 26 and 27 December 2026 on GitHub's Windows 11 (build 26200) and Win
 | Going back to a daily copy, and undoing that | Passes on both machines, while the note stays open |
 | Keyboard only: reach a note, move, resize, add, switch, open Help | Passes on both machines |
 | Memory, app and web view together, private working set | About 50 to 84 MB with one note, 80 to 122 MB with three |
+| Find or add over another app, with typing straight after the keys | Works in all of 103 tries on Windows Server 2025 |
+| Going to a note, from another app or with the desktop shown | Works in all of 51 tries on both machines. The note can be seen within 0.13 s and has the keyboard within 0.16 s |
+| Searching 10,000 items, in Chromium | 9 to 63 ms for each letter |
+| Memory of Find or add, once it has been opened | About 25 to 35 MB |
+| Dragging and resizing a note 70 times each | Always works, except for 3 times when a terminal of the build machine came in front during the drag. Windows then ends any drag |
 | Memory, the app alone on the laptop | 3 to 4.5 MB with one note, 5 MB with three |
 | Processor time when idle, one note | 0 to 172 ms in 15 seconds |
 | Display scale changed from 100% to 150% and back | The note resizes within a second or so, keeps its distance from the screen edge, and is the same after a restart |

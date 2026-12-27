@@ -308,8 +308,11 @@ Check "Ctrl+Alt+N opens Find or add over another app" (Wait-For { Page } 10)
 Check "and gives it the keyboard" (Front-Is (Page)) ([W]::Cls([W]::GetForegroundWindow()))
 "  took $([int]((Get-Date) - $from).TotalMilliseconds) ms"
 Start-Sleep 1; Shot "find or add"
-Keys "from find{ENTER}"
-Check "an item can be added there" (Has "$now,from find") (States)
+Keys "from "
+Start-Process charmap; [void](Wait-For { Front-Is (Windows-Of charmap) }); Start-Sleep 1
+Stop-Process -Name charmap -Force; Start-Sleep 1
+Keys "find{ENTER}"
+Check "an item can be added there, also when another window came in between" (Has "$now,from find") (States)
 Keys "{ESC}"
 Check "Escape closes it, and the app is in front again" ((Wait-For { -not (Page) } 5) -and (Front-Is $app)) ([W]::Cls([W]::GetForegroundWindow()))
 Keys "^%n"; [void](Wait-For { Page } 10); [void](Front-Is (Page)); Start-Sleep 1
@@ -340,7 +343,12 @@ Check "the note can undo what was added" (Has $now) (States)
 Check "the keys can be turned off" (Wait-For { $null -eq (Saved).findKeys } 5) "$((Saved).findKeys)"
 $settings = Page; Keys "^%n"; Start-Sleep 2
 Check "and then do nothing" (@(Windows-Of stickybase).Count -eq 2 -and [W]::GetForegroundWindow() -eq $settings)
+# Where these keys type a letter, people need them for that.
+$languages = Get-WinUserLanguageList; $more = Get-WinUserLanguageList; $more.Add("pl"); Set-WinUserLanguageList $more -Force; Start-Sleep 2
 [void](Click-Part (Page) "Choose keys" "Button"); Keys "^%n"
+Check "keys that type a letter on a Polish keyboard are refused" (Wait-For { (Page-Text (Page)) -match "On one of your keyboards these keys type .\u0144" } 5) (Page-Text (Page))
+Shot "keys refused"
+Set-WinUserLanguageList $languages -Force; Start-Sleep 2; Keys "^%n"
 Check "and be chosen again" (Wait-For { (Saved).findKeys -eq "Control+Alt+KeyN" } 5) "$((Saved).findKeys)"
 Shot "keys chosen"
 [W]::Close((Page)); [void](Wait-For { -not (Page) } 5)
