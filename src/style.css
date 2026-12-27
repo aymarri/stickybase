@@ -78,6 +78,28 @@ textarea:focus-visible {
   outline: none;
 }
 
+/* "Find or add" brought someone here. A line in both colours can be seen on any wallpaper. */
+.found::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 4px solid var(--ink);
+  box-shadow: inset 0 0 0 3px var(--paper);
+  pointer-events: none;
+  animation: found 2s ease-in forwards;
+}
+
+@keyframes found {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* The bar is quiet until the note is in use. */
 .bar {
   flex: none;

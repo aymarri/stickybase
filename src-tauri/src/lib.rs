@@ -1,10 +1,12 @@
 mod clock;
 mod commands;
 mod desktop;
+mod find;
 mod info;
 mod notes;
 mod placement;
 mod settings;
+mod shortcut;
 mod startup;
 mod state;
 mod storage;
@@ -23,7 +25,10 @@ pub fn run() {
             windows::show_and_focus(app);
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(update::Updates::default())
+        .manage(find::Edits::default())
+        .manage(shortcut::Problem::default())
         .invoke_handler(tauri::generate_handler![
             commands::load_note,
             commands::save_note,
@@ -35,7 +40,14 @@ pub fn run() {
             commands::nudge,
             commands::next_note,
             commands::open_help,
+            commands::open_find,
             commands::open_link,
+            find::take_edits,
+            find::edit_done,
+            find::find_notes,
+            find::find_tick,
+            find::find_add,
+            find::find_go,
             info::app_info,
             info::open_page,
             info::open_notes_folder,
@@ -43,6 +55,7 @@ pub fn run() {
             settings::load_settings,
             settings::set_start_at_login,
             settings::set_new_notes,
+            shortcut::set_find_keys,
             settings::use_copy,
             settings::forget_deleted,
             update::check_for_updates,
@@ -57,12 +70,14 @@ pub fn run() {
                 desktop::Told {
                     screens_changed: windows::settle,
                     moved_by_person: windows::remember,
+                    moved_otherwise: windows::moved_otherwise,
                     rescaled: windows::rescaled,
                 },
             );
             startup::set_up(handle);
             tray::create(handle)?;
             windows::open_all(handle)?;
+            shortcut::set_up(handle);
             Ok(())
         })
         .build(tauri::generate_context!())

@@ -25,6 +25,7 @@ tauri-plugin-single-instance = "2.5.5"
 time = { version = "0.3", features = ["local-offset"] }
 # Uses the system's own encryption, so that company networks work and no second one is shipped.
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls", "system-proxy"] }
+tauri-plugin-global-shortcut = "2.4.1"
 
 [dev-dependencies]
 tauri = { version = "2.13.1", features = ["test"] }
@@ -41,13 +42,21 @@ windows = { version = "0.62.2", features = [
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
+  "Win32_System_Com",
+  "Win32_System_Ole",
   "Win32_System_Threading",
+  "Win32_System_Variant",
   "Win32_UI_Accessibility",
   "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", features = ["NSWindow", "NSResponder"] }
+objc2-app-kit = { version = "0.3.2", features = [
+  "NSApplication",
+  "NSResponder",
+  "NSWindow",
+] }

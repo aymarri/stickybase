@@ -6,6 +6,7 @@ use crate::{
     placement::{self, can_reach, place, Screen},
     state::App,
 };
+use std::{sync::mpsc::channel, thread, time::Duration};
 use tauri::{
     window::Color, AppHandle, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, WebviewUrl,
     WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
@@ -15,7 +16,7 @@ pub fn id_of(label: &str) -> Option<u64> {
     label.strip_prefix("note-")?.parse().ok()
 }
 
-fn label(id: u64) -> String {
+pub fn label(id: u64) -> String {
     format!("note-{id}")
 }
 
@@ -49,6 +50,13 @@ pub fn new_note(app: &AppHandle, like: Option<u64>) -> tauri::Result<()> {
     let note = state.change(|board| board.add(like));
     show_all(app);
     open(app, &note, true)
+}
+
+/// Makes a note with one item on it, and leaves the keyboard where it is.
+pub fn new_note_with(app: &AppHandle, text: String) -> tauri::Result<u64> {
+    let note = app.state::<App>().change(|board| board.add_with(text));
+    open(app, &note, false)?;
+    Ok(note.id)
 }
 
 pub fn undo_delete(app: &AppHandle) -> tauri::Result<()> {
@@ -147,6 +155,34 @@ pub fn focus_after(app: &AppHandle, id: Option<u64>) {
     if let Some((_, window)) = next {
         let _ = desktop::show(window, true);
     }
+}
+
+/// Shows a note that may be behind other windows, and gives it the keyboard. `asker` is the
+/// window where that was asked, and is about to close.
+/// Takes a moment, so it must not be called on the main thread.
+pub fn go_to(app: &AppHandle, note: &WebviewWindow, asker: &WebviewWindow) {
+    show_all(app);
+    for checks in 0..desktop::UNCOVER_CHECKS {
+        let (note, asker) = (note.clone(), asker.clone());
+        let free = on_main_thread(app, move || desktop::uncover(&note, &asker, checks));
+        if free != Some(false) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    let note = note.clone();
+    on_main_thread(app, move || drop(desktop::show(&note, true)));
+}
+
+/// Waits for the answer. None when the app is closing.
+fn on_main_thread<T: Send + 'static>(
+    app: &AppHandle,
+    ask: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (tell, answer) = channel();
+    app.run_on_main_thread(move || drop(tell.send(ask())))
+        .ok()?;
+    answer.recv().ok()
 }
 
 /// Moves and grows a note, in logical pixels.
@@ -314,6 +350,19 @@ pub fn remember(window: &WebviewWindow) {
         }
     }
     state.change(|board| board.set_frame(id, frame));
+}
+
+/// Something other than the mouse moved a note, and no screen came or went. When it is on
+/// another screen now, a person did that with the keys that Windows has for it.
+pub fn moved_otherwise(window: &WebviewWindow) {
+    let app = window.app_handle();
+    let note = id_of(window.label()).and_then(|id| app.state::<App>().note(id));
+    let (Some(note), Ok(Some(now))) = (note, window.current_monitor()) else {
+        return;
+    };
+    if placement::was_sent_away(&note.frame, &whole(&now), &screens(app)) {
+        remember(window);
+    }
 }
 
 /// The display scale changed, so the note got a new size and with that a new place. That is

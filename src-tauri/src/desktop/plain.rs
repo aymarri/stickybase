@@ -27,6 +27,14 @@ pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     window.hide()
 }
 
+pub fn uncover(_note: &WebviewWindow, _asker: &WebviewWindow, _checks: u32) -> bool {
+    true
+}
+
+pub fn letter_of(_keys: &str) -> Option<String> {
+    None
+}
+
 pub fn report() -> String {
     "Stickybase does not support this system.".into()
 }

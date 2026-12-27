@@ -1,6 +1,6 @@
 //! The tray icon on Windows and the menu bar icon on macOS.
 
-use crate::{info, startup, state::App, windows};
+use crate::{find, info, startup, state::App, windows};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
@@ -32,6 +32,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         app,
         &[
             &item("new", "New note")?,
+            &item("find", "Find or add")?,
             &toggle,
             &undo,
             &line()?,
@@ -75,6 +76,12 @@ fn on_click(app: &AppHandle, id: &str) {
                 } else {
                     windows::undo_delete(&app)
                 };
+            });
+        }
+        "find" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = find::open(&app, "find");
             });
         }
         "toggle" => windows::toggle_hidden(app),

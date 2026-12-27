@@ -2,7 +2,8 @@
 //! Not yet tested by a person on a real Mac.
 
 use super::Told;
-use objc2_app_kit::{NSEvent, NSWindow, NSWindowCollectionBehavior};
+use objc2::MainThreadMarker;
+use objc2_app_kit::{NSApplication, NSEvent, NSWindow, NSWindowCollectionBehavior};
 use std::{thread, time::Duration};
 use tauri::{AppHandle, WebviewWindow};
 
@@ -79,6 +80,19 @@ pub fn show(window: &WebviewWindow, focus: bool) -> tauri::Result<()> {
 
 pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     with(window, |w| w.orderOut(None))
+}
+
+/// Hides the other apps, which is always enough.
+pub fn uncover(_note: &WebviewWindow, _asker: &WebviewWindow, _checks: u32) -> bool {
+    if let Some(main) = MainThreadMarker::new() {
+        NSApplication::sharedApplication(main).hideOtherApplications(None);
+    }
+    true
+}
+
+/// Only Windows has keyboards that use the same keys for letters and for shortcuts.
+pub fn letter_of(_keys: &str) -> Option<String> {
+    None
 }
 
 pub fn report() -> String {

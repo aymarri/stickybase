@@ -390,3 +390,13 @@ pre {
 .on-mac .win {
   display: none !important;
 }
+
+/* Waits for the new keys of "Find or add". */
+.press {
+  width: 100%;
+  padding: 12px;
+}
+
+.question > .said {
+  margin-top: 10px;
+}

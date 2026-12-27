@@ -3,8 +3,8 @@ import { caretOf, indexAt } from "./caret";
 import { inkFor } from "./colour";
 import { el, fit, icon } from "./dom";
 import { History } from "./history";
-import { ItemList, sameItem } from "./items";
-import { MAX_TEXT, type Content, type NoteView, type Style } from "./model";
+import { FULL, ItemList, sameItem } from "./items";
+import { MAX_TEXT, type At, type Change, type Content, type NoteView, type Style } from "./model";
 import { stylePanel } from "./style-panel";
 
 /** What a note asks the app to do. */
@@ -21,6 +21,8 @@ export interface Actions {
   nudge(x: number, y: number, wider: number, taller: number): void;
   nextNote(): void;
   help(): void;
+  /** Opens "Find or add". */
+  find(): void;
   /** Opens a web address in the browser. */
   openLink(address: string): Promise<void>;
 }
@@ -48,6 +50,7 @@ interface Heading {
 
 const SAVE_DELAY = 250;
 const UNDO_SECONDS = 10;
+const FOUND_SECONDS = 2;
 
 export class NoteEditor {
   private readonly title: Heading;
@@ -79,6 +82,7 @@ export class NoteEditor {
   private panel?: HTMLElement;
   private saveTimer?: number;
   private closeTimer?: number;
+  private foundTimer?: number;
 
   constructor(
     private readonly root: HTMLElement,
@@ -227,6 +231,7 @@ export class NoteEditor {
     else if (e.key === "F1") this.actions.help();
     else if (e.key === "Tab" && e.ctrlKey) this.actions.nextNote();
     else if (letter === "n" && !e.shiftKey) this.actions.newNote();
+    else if (letter === "f" && !e.shiftKey) this.actions.find();
     else return false;
     return true;
   }
@@ -360,11 +365,33 @@ export class NoteEditor {
   }
 
   /** Sends any waiting change straight away. */
-  flush(): void {
+  async flush(): Promise<void> {
     if (this.saveTimer === undefined) return;
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
-    void this.actions.save(this.read());
+    await this.actions.save(this.read());
+  }
+
+  /** Does what "Find or add" asks, as a step that can be undone here. Gives a problem or null. */
+  apply(change: Change): string | null {
+    if (this.blocked || this.isDeleted()) return "That note is no longer there.";
+    if (this.isBusy()) return "Someone is changing that note right now. Try again.";
+    this.before = this.cursor();
+    if (change.do === "add") return this.items.put(change.text) ? null : FULL;
+    return this.items.tick(change, change.done) ? null : "That item has changed or is gone.";
+  }
+
+  /** Draws attention to this note, and to one item when there is one. */
+  point(item: At | null): void {
+    if (this.panel) this.togglePanel();
+    if (item) this.items.point(item);
+    else this.focusFirst();
+    this.root.classList.remove("found");
+    // Starts it again when it was still going.
+    void this.root.offsetWidth;
+    this.root.classList.add("found");
+    clearTimeout(this.foundTimer);
+    this.foundTimer = window.setTimeout(() => this.root.classList.remove("found"), FOUND_SECONDS * 1000);
   }
 
   showSaved(ok: boolean): void {
@@ -520,7 +547,7 @@ export class NoteEditor {
 
   private save(): void {
     clearTimeout(this.saveTimer);
-    this.saveTimer = window.setTimeout(() => this.flush(), SAVE_DELAY);
+    this.saveTimer = window.setTimeout(() => void this.flush(), SAVE_DELAY);
   }
 
   private showLock(): void {

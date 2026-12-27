@@ -1,7 +1,7 @@
 //! The only functions a note window can call. Each one acts on the window's own note.
 
 use crate::{
-    clock, desktop, info,
+    clock, desktop, find, info,
     notes::Content,
     state::App,
     tray,
@@ -125,6 +125,11 @@ pub fn next_note(app: AppHandle, window: WebviewWindow) {
 #[tauri::command]
 pub async fn open_help(app: AppHandle) -> Result<(), String> {
     info::open(&app, "help").map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn open_find(app: AppHandle) -> Result<(), String> {
+    find::open(&app, "find").map_err(|e| e.to_string())
 }
 
 /// Opens a web address that is written in a note, in the browser.

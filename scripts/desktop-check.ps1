@@ -296,6 +296,55 @@ Check "and the notes stay" ((States) -eq $now) (States)
 Shot "copies removed"
 [W]::Close((Page)); Start-Sleep 1
 
+# Find or add, from inside another app.
+function Front-Is($h) { Wait-For { $h -and [W]::GetForegroundWindow() -eq $h } 5 }
+Clear-Screen
+Start-Process notepad; [void](Wait-For { Windows-Of notepad }); Start-Sleep 1
+$app = @(Windows-Of notepad)[0]
+[void][W]::ShowWindow($app, 3); Start-Sleep 1
+$c = [W]::Client($note); $mid = @([int](($c.L + $c.R) / 2), [int](($c.T + $c.B) / 2))
+$from = Get-Date; [System.Windows.Forms.SendKeys]::SendWait("^%n")
+Check "Ctrl+Alt+N opens Find or add over another app" (Wait-For { Page } 10)
+Check "and gives it the keyboard" (Front-Is (Page)) ([W]::Cls([W]::GetForegroundWindow()))
+"  took $([int]((Get-Date) - $from).TotalMilliseconds) ms"
+Start-Sleep 1; Shot "find or add"
+Keys "from find{ENTER}"
+Check "an item can be added there" (Has "$now,from find") (States)
+Keys "{ESC}"
+Check "Escape closes it, and the app is in front again" ((Wait-For { -not (Page) } 5) -and (Front-Is $app)) ([W]::Cls([W]::GetForegroundWindow()))
+Keys "^%n"; [void](Wait-For { Page } 10); [void](Front-Is (Page)); Start-Sleep 1
+Keys "^f"; Keys "FROM"
+[void](Click-Part (Page) "from find" "CheckBox")
+Check "an item can be found and ticked there" (Has "$now,*from find") (States)
+Shot "found"
+[void](Click-Part (Page) "Show Desktop check on your desktop" "Button")
+Check "it shows the note on the desktop" (Wait-For { [W]::At($mid[0], $mid[1]) -eq $note } 6) (Front $mid[0] $mid[1])
+Check "with the keyboard in it" (Front-Is $note) ([W]::Cls([W]::GetForegroundWindow()))
+Shot "shown on the desktop"
+Check "and closes" (Wait-For { -not (Page) } 5)
+Keys "^z"
+Check "the note can undo that tick" (Has "$now,from find") (States)
+Keys "^f"
+Check "Ctrl+F on a note opens it too" ((Wait-For { Page } 10) -and (Front-Is (Page)))
+Start-Sleep 1; Keys "from"
+[void](Click-Part (Page) "from find" "Button")
+Check "with the desktop already shown, it stays shown" ((Front-Is $note) -and [W]::IsIconic($app) -and [W]::At($mid[0], $mid[1]) -eq $note) (Front $mid[0] $mid[1])
+Keys "!"
+Check "the keyboard is in the item" (Has "$now,from find!") (States)
+Keys "^z"; Start-Sleep 1; Keys "^z"
+Check "the note can undo what was added" (Has $now) (States)
+[W]::WinD(); Start-Sleep 2
+"  Win+D brings the app back: $(-not [W]::IsIconic($app))"
+[void](Pick-From-Menu "Settings" { Page }); Start-Sleep 2
+[void](Click-Part (Page) "Turn off" "Button")
+Check "the keys can be turned off" (Wait-For { $null -eq (Saved).findKeys } 5) "$((Saved).findKeys)"
+$settings = Page; Keys "^%n"; Start-Sleep 2
+Check "and then do nothing" (@(Windows-Of stickybase).Count -eq 2 -and [W]::GetForegroundWindow() -eq $settings)
+[void](Click-Part (Page) "Choose keys" "Button"); Keys "^%n"
+Check "and be chosen again" (Wait-For { (Saved).findKeys -eq "Control+Alt+KeyN" } 5) "$((Saved).findKeys)"
+Shot "keys chosen"
+[W]::Close((Page)); [void](Wait-For { -not (Page) } 5)
+
 # Keyboard only.
 Clear-Screen
 $c = [W]::Client($note)

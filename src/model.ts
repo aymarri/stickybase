@@ -33,6 +33,15 @@ export interface NoteView {
   generation: number;
 }
 
+/** An item as another window saw it. It may have moved since, so the text comes along. */
+export interface At {
+  index: number;
+  text: string;
+}
+
+/** What "Find or add" can ask a note to do. The names match `Change` in src-tauri/src/find.rs. */
+export type Change = ({ do: "tick"; done: boolean } & At) | { do: "add"; text: string };
+
 // The app cuts off anything over these limits, so a note must not show more than this.
 export const MAX_ITEMS = 2000;
 export const MAX_TEXT = 20_000;

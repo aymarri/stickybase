@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
+import { keysOf, shown } from "./find-keys";
 import { dayName, SettingsPage, type Settings, type SettingsActions } from "./settings";
 
 let root: HTMLElement;
@@ -8,6 +9,7 @@ let page: SettingsPage;
 const settings = (part: Partial<Settings> = {}): Settings => ({
   startAtLogin: true,
   newNotes: { background: "#ffe27a", font: "Nunito", fontSize: 15, finishedLast: false },
+  findKeys: { keys: "CommandOrControl+Alt+KeyN", problem: null },
   copies: [
     { name: "before-2026-12-27-140509.json", day: "2026-12-27", time: "140509", notes: ["Now"] },
     { name: "notes-2026-12-21.json", day: "2026-12-21", time: null, notes: ["Today", "", "Lisbon"] },
@@ -27,6 +29,7 @@ beforeEach(() => {
     load: vi.fn<SettingsActions["load"]>().mockResolvedValue(settings()),
     setStartAtLogin: vi.fn<SettingsActions["setStartAtLogin"]>().mockResolvedValue(false),
     setNewNotes: vi.fn<SettingsActions["setNewNotes"]>().mockResolvedValue(),
+    setFindKeys: vi.fn<SettingsActions["setFindKeys"]>().mockResolvedValue(),
     useCopy: vi.fn<SettingsActions["useCopy"]>().mockResolvedValue(),
     forgetDeleted: vi.fn<SettingsActions["forgetDeleted"]>().mockResolvedValue(),
     fonts: vi.fn<SettingsActions["fonts"]>().mockResolvedValue(["Arial"]),
@@ -91,4 +94,49 @@ it("saves how new notes look", async () => {
   expect(actions.setNewNotes).toHaveBeenLastCalledWith({
     background: "#2e3440", font: "Nunito", fontSize: 15, finishedLast: true,
   });
+});
+
+const press = (key: string, code: string, more: KeyboardEventInit = {}) =>
+  document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, code, bubbles: true, cancelable: true, ...more }));
+
+it("changes the keys for Find or add, and only to keys that can be used", async () => {
+  await page.refresh();
+  expect(text()).toContain("Press Ctrl + Alt + N in any app");
+  click("Change the keys");
+  press("Control", "ControlLeft", { ctrlKey: true });
+  press("c", "KeyC", { ctrlKey: true });
+  expect(actions.setFindKeys).not.toHaveBeenCalled();
+  expect(text()).toContain("Hold two of Ctrl, Alt and Shift");
+  actions.setFindKeys.mockRejectedValueOnce("Another app already uses these keys.");
+  press("J", "KeyJ", { ctrlKey: true, shiftKey: true });
+  await vi.waitFor(() => expect(text()).toContain("Ctrl + Shift + J: Another app already uses these keys."));
+  press("K", "KeyK", { ctrlKey: true, shiftKey: true });
+  await vi.waitFor(() => expect(text()).toContain("Press Ctrl + Shift + K in any app"));
+  expect(actions.setFindKeys).toHaveBeenLastCalledWith("Control+Shift+KeyK");
+});
+
+it("turns the keys off, and Escape leaves them as they were", async () => {
+  await page.refresh();
+  click("Change the keys");
+  press("Escape", "Escape");
+  expect(text()).toContain("Press Ctrl + Alt + N in any app");
+  click("Turn off");
+  await vi.waitFor(() => expect(text()).toContain("No keys are set."));
+  expect(actions.setFindKeys).toHaveBeenCalledWith(null);
+});
+
+it("says when the saved keys do not work", async () => {
+  actions.load.mockResolvedValue(settings({ findKeys: { keys: "Control+Alt+KeyN", problem: "Another app uses them." } }));
+  await page.refresh();
+  expect(text()).toContain("These keys don't work now. Another app uses them.");
+});
+
+it("reads keys by the letter that is on them", () => {
+  const key = (key: string, code: string, more: KeyboardEventInit) => keysOf(new KeyboardEvent("keydown", { key, code, ...more }));
+  // On a French keyboard, the A is where others have the Q.
+  expect(key("a", "KeyQ", { ctrlKey: true, altKey: true })).toBe("Control+Alt+KeyA");
+  expect(key("ń", "KeyN", { modifierAltGraph: true })).toBe("Control+Alt+KeyN");
+  expect(key("N", "KeyN", { shiftKey: true })).toBeUndefined();
+  expect(key("F9", "F9", { ctrlKey: true })).toBe("Control+F9");
+  expect(shown("Control+Shift+Digit1")).toBe("Ctrl + Shift + 1");
 });

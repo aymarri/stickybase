@@ -16,6 +16,8 @@ const MAX_ITEMS: usize = 2000;
 const MAX_TEXT: usize = 20_000;
 const DEFAULT_BACKGROUND: &str = "#ffe27a";
 const DEFAULT_FONT: &str = "Nunito";
+/// Command instead of Ctrl on a Mac.
+const DEFAULT_FIND_KEYS: &str = "CommandOrControl+Alt+KeyN";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -147,12 +149,22 @@ pub struct Board {
     pub deleted: Vec<Deleted>,
     #[serde(default)]
     pub new_notes: NewNotes,
+    /// The keys that open "Find or add" from any app. None when they are turned off.
+    #[serde(default = "default_find_keys")]
+    pub find_keys: Option<String>,
+    /// The note that "Find or add" last added something to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub add_to: Option<u64>,
     /// False until start at login has been set up once, so that turning it off sticks.
     #[serde(default)]
     pub startup_configured: bool,
     /// The highest id so far, so that a new note never gets the id of one that is closing.
     #[serde(skip)]
     last_id: u64,
+}
+
+fn default_find_keys() -> Option<String> {
+    Some(DEFAULT_FIND_KEYS.into())
 }
 
 impl Default for Board {
@@ -162,6 +174,8 @@ impl Default for Board {
             notes: Vec::new(),
             deleted: Vec::new(),
             new_notes: NewNotes::default(),
+            find_keys: default_find_keys(),
+            add_to: None,
             startup_configured: false,
             last_id: 0,
         }
@@ -212,6 +226,14 @@ impl Board {
         };
         self.notes.push(note.clone());
         note
+    }
+
+    /// Adds a note with one item on it.
+    pub fn add_with(&mut self, text: String) -> Note {
+        let mut note = self.add(None);
+        note.content.items[0].text = text;
+        self.set_content(note.id, note.content);
+        self.notes.last().expect("it was just added").clone()
     }
 
     /// Returns false when the note no longer exists.

@@ -28,20 +28,31 @@ pub fn home(frame: &Frame, screens: &[Screen]) -> Option<(i32, i32)> {
     let to = match &frame.screen {
         None => at,
         Some(was) => {
-            // Names can change when a screen is plugged in again, but then it is still
-            // the same size and in the same place.
-            let now = screens.iter().map(|s| &s.whole);
-            let same_place = |s: &&OnScreen| {
-                (s.x, s.y, s.width, s.height) == (was.x, was.y, was.width, was.height)
-            };
-            let now = now
-                .clone()
-                .find(|s| s.id == was.id)
-                .or_else(|| now.clone().find(same_place))?;
+            let now = same_screen(was, screens)?;
             (at.0 + now.x - was.x, at.1 + now.y - was.y)
         }
     };
     can_reach(to, size, screens).then_some(to)
+}
+
+/// Names can change when a screen is plugged in again, but then it is still the same size
+/// and in the same place.
+fn same_screen<'a>(was: &OnScreen, screens: &'a [Screen]) -> Option<&'a OnScreen> {
+    let mut all = screens.iter().map(|s| &s.whole);
+    let same_place =
+        |s: &&OnScreen| (s.x, s.y, s.width, s.height) == (was.x, was.y, was.width, was.height);
+    all.clone()
+        .find(|s| s.id == was.id)
+        .or_else(|| all.find(same_place))
+}
+
+/// Whether a note is on another screen than its own, although it could be at home.
+pub fn was_sent_away(frame: &Frame, now: &OnScreen, screens: &[Screen]) -> bool {
+    let own = frame.screen.as_ref();
+    home(frame, screens).is_some()
+        && own
+            .and_then(|was| same_screen(was, screens))
+            .is_some_and(|own| own != now)
 }
 
 pub fn can_reach(at: (i32, i32), size: (f64, f64), screens: &[Screen]) -> bool {
@@ -237,6 +248,16 @@ mod tests {
         let renamed = screen("other", -2560, (2560, 1440), 1.5);
         let frame = on(&left(), (-2000, 300));
         assert_eq!(home(&frame, &[main(), renamed]), Some((-2000, 300)));
+    }
+
+    #[test]
+    fn a_note_on_another_screen_was_sent_there_only_if_its_own_is_still_there() {
+        let note = on(&left(), (-1000, 100));
+        let (here, there) = (main().whole, left().whole);
+        assert!(was_sent_away(&note, &here, &[main(), left()]));
+        assert!(!was_sent_away(&note, &there, &[main(), left()]));
+        // Unplugged, so the app or Windows moved it.
+        assert!(!was_sent_away(&note, &here, &[main()]));
     }
 
     #[test]

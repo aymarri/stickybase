@@ -1,4 +1,5 @@
 import { el } from "./dom";
+import { FindKeysSetting, type FindKeys } from "./find-keys";
 import type { Style } from "./model";
 import { lookFields } from "./style-panel";
 
@@ -19,6 +20,7 @@ export interface Copy {
 export interface Settings {
   startAtLogin: boolean;
   newNotes: NewNotes;
+  findKeys: FindKeys;
   copies: Copy[];
   deleted: number;
 }
@@ -28,6 +30,8 @@ export interface SettingsActions {
   /** Gives what is really set. */
   setStartAtLogin(on: boolean): Promise<boolean>;
   setNewNotes(newNotes: NewNotes): Promise<void>;
+  /** Fails with a reason when the keys can't be used. The old ones then stay. */
+  setFindKeys(keys: string | null): Promise<void>;
   useCopy(name: string): Promise<void>;
   forgetDeleted(): Promise<void>;
   fonts(): Promise<string[]>;
@@ -44,6 +48,7 @@ export class SettingsPage {
     type: "checkbox",
     change: () => void this.actions.setStartAtLogin(this.login.checked).then((on) => (this.login.checked = on)),
   });
+  private readonly findKeys = new FindKeysSetting((keys) => this.actions.setFindKeys(keys));
   private readonly look = el("div", { class: "look" });
   private readonly copies = el("ul", { class: "copies" });
   private readonly deleted = el("p", {});
@@ -55,6 +60,9 @@ export class SettingsPage {
     root.replaceChildren(
       el("h1", {}, "Settings"),
       el("label", { class: "switch" }, this.login, "Start at login"),
+
+      el("h2", {}, "Find or add"),
+      this.findKeys.root,
 
       el("h2", {}, "New notes"),
       el(
@@ -82,6 +90,7 @@ export class SettingsPage {
   async refresh(): Promise<void> {
     const settings = await this.actions.load();
     this.login.checked = settings.startAtLogin;
+    this.findKeys.show(settings.findKeys);
     this.showLook(settings.newNotes);
     this.copies.replaceChildren(
       ...(settings.copies.length

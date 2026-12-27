@@ -15,6 +15,7 @@ const settings = new SettingsPage(document.getElementById("settings")!, {
   load: () => invoke("load_settings"),
   setStartAtLogin: (on) => invoke("set_start_at_login", { on }),
   setNewNotes: (newNotes) => invoke("set_new_notes", { newNotes }),
+  setFindKeys: (keys) => invoke("set_find_keys", { keys }),
   useCopy: (name) => invoke("use_copy", { name }),
   forgetDeleted: () => invoke("forget_deleted"),
   fonts: () => invoke("list_fonts"),

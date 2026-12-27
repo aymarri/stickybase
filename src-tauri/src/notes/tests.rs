@@ -199,6 +199,7 @@ fn a_file_from_0_2_0_loads_unchanged() {
     let extra = new.as_object_mut().unwrap();
     assert_eq!(extra.remove("deleted"), Some(serde_json::json!([])));
     assert!(extra.remove("newNotes").is_some());
+    assert!(extra.remove("findKeys").is_some());
     assert_eq!(new, old);
 }
 
@@ -272,4 +273,26 @@ fn going_back_to_a_copy_never_leaves_a_note_both_there_and_deleted() {
     assert_eq!(board.undo_delete(None), Some(c.clone()));
     assert_eq!(board.undo_delete(None), None);
     assert!(board.add(None).id > c.id);
+}
+
+#[test]
+fn the_keys_for_find_or_add_are_on_until_someone_turns_them_off() {
+    // From a version that did not have them.
+    let board: Board = serde_json::from_str(r#"{ "version": 1 }"#).unwrap();
+    assert!(board.find_keys.is_some());
+    let board = Board {
+        find_keys: None,
+        ..board
+    };
+    let again: Board = serde_json::from_str(&serde_json::to_string(&board).unwrap()).unwrap();
+    assert_eq!(again.find_keys, None);
+}
+
+#[test]
+fn a_note_can_start_with_an_item() {
+    let mut board = Board::default();
+    let note = board.add_with("Milk".into());
+    assert_eq!(note.content.items.len(), 1);
+    assert_eq!(note.content.items[0].text, "Milk");
+    assert_eq!(board.notes, [note]);
 }

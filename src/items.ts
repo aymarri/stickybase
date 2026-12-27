@@ -2,7 +2,7 @@ import { COMMAND } from "./browser-keys";
 import { isOn } from "./caret";
 import { el, fit, icon } from "./dom";
 import { linksIn } from "./links";
-import { MAX_ITEMS, MAX_TEXT, type Item, type Kind } from "./model";
+import { MAX_ITEMS, MAX_TEXT, type At, type Item, type Kind } from "./model";
 
 /** What the list needs from the note around it. */
 export interface Host {
@@ -21,7 +21,7 @@ export interface Host {
 
 /** A tick by mistake is easy to take back while the item is still in the same place. */
 const MOVE_AFTER = 700;
-const FULL = `This note is full. It holds ${MAX_ITEMS.toLocaleString("en")} items.`;
+export const FULL = `This note is full. It holds ${MAX_ITEMS.toLocaleString("en")} items.`;
 const TOO_LONG = "That was too long for one item, so the end was left out.";
 
 /**
@@ -75,17 +75,72 @@ export class ItemList {
   add(kind: Kind): void {
     if (!this.hasRoom()) return;
     const row = this.row({ kind, text: "", done: false });
+    this.root.insertBefore(row, this.end(kind));
+    this.host.changed();
+    focus(row);
+    row.scrollIntoView({ block: "nearest" });
+  }
+
+  /** Adds an item from another window, so the keyboard stays where it is. False when it is full. */
+  put(text: string): boolean {
+    const before = this.end("tick");
+    const last = before ? before.previousElementSibling : this.root.lastElementChild;
+    if (last && tickOf(last) && !isDone(last) && !textOf(last).value) {
+      // A new note starts with an empty item. That is where someone would write this.
+      textOf(last).value = text;
+      fit(textOf(last));
+      this.showLink(last as HTMLElement);
+    } else {
+      if (this.root.children.length >= MAX_ITEMS) return false;
+      const row = this.row({ kind: "tick", text, done: false });
+      this.root.insertBefore(row, before);
+      fit(textOf(row));
+    }
+    this.host.changed();
+    return true;
+  }
+
+  /** Ticks or unticks an item from another window. False when it is no longer there. */
+  tick(at: At, done: boolean): boolean {
+    const row = this.find(at);
+    const tick = row && tickOf(row);
+    if (!tick) return false;
+    if (tick.checked !== done) {
+      tick.checked = done;
+      this.ticked(row);
+    }
+    return true;
+  }
+
+  /** Puts the keyboard in an item, and that in the middle of the note. */
+  point(at: At): void {
+    const row = this.find(at);
+    if (!row) return;
+    focus(row);
+    row.scrollIntoView({ block: "center" });
+  }
+
+  /** The item that was at this place, or the nearest one with the same text. */
+  private find({ index, text }: At): HTMLElement | undefined {
+    const rows = this.rows().map((row, i) => ({ row, away: Math.abs(i - index) }));
+    const same = rows.filter(({ row }) => textOf(row).value === text);
+    return same.sort((a, b) => a.away - b.away)[0]?.row;
+  }
+
+  /** New items go before this row, which is not below the finished ones when those are last. */
+  private end(kind: Kind): HTMLElement | null {
     let before: HTMLElement | null = null;
-    // Not below the finished ones, when those belong at the bottom.
     if (this.finishedLast && kind === "tick")
       for (const other of this.rows().reverse()) {
         if (!isDone(other)) break;
         before = other;
       }
-    this.root.insertBefore(row, before);
-    this.host.changed();
-    focus(row);
-    row.scrollIntoView({ block: "nearest" });
+    return before;
+  }
+
+  private ticked(row: HTMLElement): void {
+    const step = this.host.changed();
+    if (this.finishedLast) this.moveSoon(row, step);
   }
 
   fitAll(): void {
@@ -190,10 +245,7 @@ export class ItemList {
       const box = el("input", {
         type: "checkbox",
         "aria-label": "Done",
-        change: () => {
-          const step = this.host.changed();
-          if (this.finishedLast) this.moveSoon(row, step);
-        },
+        change: () => this.ticked(row),
       });
       box.checked = item.done;
       row.append(box);

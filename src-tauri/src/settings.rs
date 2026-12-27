@@ -1,6 +1,13 @@
 //! What the Settings page shows and changes.
 
-use crate::{notes::NewNotes, startup, state::App, storage::Copy, tray, windows};
+use crate::{
+    notes::NewNotes,
+    shortcut::{self, FindKeys},
+    startup,
+    state::App,
+    storage::Copy,
+    tray, windows,
+};
 use serde::Serialize;
 use std::{thread, time::Duration};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -10,18 +17,21 @@ use tauri::{AppHandle, Emitter, Manager, State};
 pub struct Settings {
     start_at_login: bool,
     new_notes: NewNotes,
+    find_keys: FindKeys,
     copies: Vec<Copy>,
     /// How many deleted notes are kept.
     deleted: usize,
 }
 
 #[tauri::command]
-pub fn load_settings(app: State<'_, App>) -> Settings {
+pub fn load_settings(handle: AppHandle, app: State<'_, App>) -> Settings {
     let copies = app.copies();
+    let find_keys = shortcut::now(&handle);
     let inner = app.lock();
     Settings {
         start_at_login: startup::is_on(),
         new_notes: inner.board.new_notes.clone(),
+        find_keys,
         copies,
         deleted: inner.board.deleted.len(),
     }

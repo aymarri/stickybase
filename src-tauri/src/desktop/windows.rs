@@ -18,7 +18,7 @@ use std::{
 };
 use tauri::{AppHandle, Manager, WebviewWindow};
 use windows::{
-    core::{w, HSTRING, PWSTR},
+    core::{w, Result, HSTRING, PWSTR},
     Win32::{
         Foundation::{CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
@@ -26,6 +26,7 @@ use windows::{
             EnumDisplayDevicesW, GetMonitorInfoW, MonitorFromWindow, DISPLAY_DEVICEW, HMONITOR,
             MONITORINFO, MONITOR_DEFAULTTONEAREST,
         },
+        System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER},
         System::Threading::{
             GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
             PROCESS_QUERY_LIMITED_INFORMATION,
@@ -33,7 +34,13 @@ use windows::{
         UI::{
             Accessibility::{SetWinEventHook, HWINEVENTHOOK},
             HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI},
-            Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+            Input::KeyboardAndMouse::{
+                GetKeyboardLayoutList, MapVirtualKeyExW, ToUnicodeEx, HKL, MAPVK_VK_TO_VSC,
+                VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU, VK_SHIFT,
+            },
+            Shell::{
+                DefSubclassProc, IShellDispatch4, RemoveWindowSubclass, SetWindowSubclass, Shell,
+            },
             WindowsAndMessaging::*,
         },
     },
@@ -47,6 +54,8 @@ const BURST_MS: u32 = 60;
 const BURST_CHECKS: u32 = 25;
 /// Screens go and come back one by one, and Windows moves windows around in between.
 const SETTLE_MS: u32 = 1500;
+/// How many of the steady checks to wait after a note was moved.
+const QUIET_CHECKS: u32 = 3;
 const LOG_LINES: usize = 200;
 
 static APP: OnceLock<(AppHandle, Told)> = OnceLock::new();
@@ -59,6 +68,9 @@ thread_local! {
     static RESCALED: RefCell<Vec<(HWND, u32)>> = const { RefCell::new(Vec::new()) };
     /// Where a note was when a person started to move or resize it.
     static MOVING: Cell<Option<(HWND, Rect)>> = const { Cell::new(None) };
+    /// Notes that moved, and how many quiet checks ago. Windows also moves windows when a
+    /// screen comes or goes, and says so only a little later.
+    static MOVED: RefCell<Vec<(HWND, u32)>> = const { RefCell::new(Vec::new()) };
     /// The timer that runs while the screens are changing.
     static SETTLING: Cell<usize> = const { Cell::new(0) };
     static BURST: Cell<(usize, u32)> = const { Cell::new((0, 0)) };
@@ -168,6 +180,93 @@ pub fn show(window: &WebviewWindow, focus: bool) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Makes sure that a note can be seen, step by step. Gives true once it can. `asker` is about
+/// to close, so it does not count.
+pub fn uncover(note: &WebviewWindow, asker: &WebviewWindow, checks: u32) -> bool {
+    let (Ok(note), Ok(asker)) = (note.hwnd(), asker.hwnd()) else {
+        return true;
+    };
+    if !is_covered(note, asker) {
+        return true;
+    }
+    // The first is the same as Win+D, so pressing that brings everything back. It can also
+    // go the wrong way, when Windows thinks that the desktop is already shown.
+    let done = match checks {
+        0 => shell(|s| unsafe { s.ToggleDesktop() }),
+        15 => shell(|s| unsafe { s.MinimizeAll() }),
+        _ => return false,
+    };
+    log(&format!(
+        "showed the desktop, step {checks}: {}",
+        if done.is_ok() { "ok" } else { "failed" }
+    ));
+    false
+}
+
+fn shell(ask: impl FnOnce(&IShellDispatch4) -> Result<()>) -> Result<()> {
+    // Tauri has already started COM on this thread.
+    let shell: IShellDispatch4 = unsafe { CoCreateInstance(&Shell, None, CLSCTX_INPROC_SERVER)? };
+    ask(&shell)
+}
+
+/// Whether another app, or the desktop itself, hides a part of the note.
+fn is_covered(note: HWND, asker: HWND) -> bool {
+    let Some(at) = rect(note) else {
+        return false;
+    };
+    above(note).any(|h| {
+        // Windows let clicks through when they only draw something on top of everything.
+        let style = unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } as u32;
+        h != asker
+            && can_be_seen(h)
+            && style & WS_EX_TRANSPARENT.0 == 0
+            && class_name(h) != "Shell_TrayWnd"
+            && !NOTES.with_borrow(|n| n.contains(&h))
+            && rect(h).is_some_and(|r| overlap(at, r))
+    })
+}
+
+/// Windows have an invisible border, so a small overlap does not count.
+fn overlap(a: Rect, b: Rect) -> bool {
+    const BORDER: i32 = 12;
+    let along = |a: i32, a_size: i32, b: i32, b_size: i32| (a + a_size).min(b + b_size) - a.max(b);
+    along(a.0, a.2, b.0, b.2) > BORDER && along(a.1, a.3, b.1, b.3) > BORDER
+}
+
+/// The letter that these keys type on one of this computer's keyboards. Many keyboards have
+/// an AltGr key for extra letters, and Windows treats that as Ctrl and Alt together.
+pub fn letter_of(keys: &str) -> Option<String> {
+    let has = |name: &str| keys.split('+').any(|k| k.eq_ignore_ascii_case(name));
+    let key = keys.rsplit('+').next()?;
+    let key = key.strip_prefix("Key").or(key.strip_prefix("Digit"))?;
+    let key = u32::from(*key.as_bytes().first()?);
+    if !has("Alt") || !(has("Control") || has("CommandOrControl")) {
+        return None;
+    }
+    let mut state = [0u8; 256];
+    for held in [VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU] {
+        state[usize::from(held.0)] = 0x80;
+    }
+    if has("Shift") {
+        state[usize::from(VK_SHIFT.0)] = 0x80;
+    }
+    let mut keyboards = [HKL::default(); 32];
+    let count = unsafe { GetKeyboardLayoutList(Some(&mut keyboards)) };
+    keyboards.iter().take(count.max(0) as usize).find_map(|&k| {
+        /// Leaves accents that someone is typing alone.
+        const KEEP_STATE: u32 = 4;
+        let mut typed = [0u16; 8];
+        let length = unsafe {
+            let code = MapVirtualKeyExW(key, MAPVK_VK_TO_VSC, Some(k));
+            ToUnicodeEx(key, code, &state, &mut typed, KEEP_STATE, Some(k))
+        };
+        // Below zero for an accent that waits for a letter.
+        let length = (length.unsigned_abs() as usize).min(typed.len());
+        let text = String::from_utf16_lossy(&typed[..length]);
+        (!text.is_empty() && !text.chars().any(char::is_control)).then_some(text)
+    })
+}
+
 pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     unsafe {
         let _ = ShowWindow(window.hwnd()?, SW_HIDE);
@@ -208,6 +307,15 @@ unsafe extern "system" fn subclass(
         {
             return LRESULT(0);
         }
+        WM_WINDOWPOSCHANGED => {
+            let pos = &*(lparam.0 as *const WINDOWPOS);
+            if !pos.flags.contains(SWP_NOMOVE) {
+                MOVED.with_borrow_mut(|m| {
+                    m.retain(|(h, _)| *h != hwnd);
+                    m.push((hwnd, 0));
+                });
+            }
+        }
         WM_ENTERSIZEMOVE => MOVING.set(rect(hwnd).map(|at| (hwnd, at))),
         WM_EXITSIZEMOVE => {
             // A click on the bar also comes here, without a move.
@@ -223,6 +331,7 @@ unsafe extern "system" fn subclass(
             NOTES.with_borrow_mut(|n| n.retain(|h| *h != hwnd));
             LOCKED.with_borrow_mut(|l| l.retain(|h| *h != hwnd));
             RESCALED.with_borrow_mut(|r| r.retain(|(h, _)| *h != hwnd));
+            MOVED.with_borrow_mut(|m| m.retain(|(h, _)| *h != hwnd));
             let _ = RemoveWindowSubclass(hwnd, Some(subclass), SUBCLASS);
         }
         _ => {}
@@ -249,6 +358,7 @@ unsafe extern "system" fn on_change(
 unsafe extern "system" fn on_steady(_: HWND, _: u32, _: usize, _: u32) {
     restack();
     match_scale();
+    look_at_moved();
 }
 
 unsafe extern "system" fn on_burst(_: HWND, _: u32, id: usize, _: u32) {
@@ -328,6 +438,25 @@ fn restack() {
             class_name(after),
             if moved.is_ok() { "ok" } else { "failed" }
         ));
+    }
+}
+
+/// Tells the rest of the app about notes that were moved a while ago, for example with the
+/// keys that send a window to another screen.
+fn look_at_moved() {
+    let is_quiet = SETTLING.get() == 0 && !being_dragged();
+    let due = MOVED.with_borrow_mut(|moved| {
+        for (_, checks) in moved.iter_mut() {
+            *checks = if is_quiet { *checks + 1 } else { 0 };
+        }
+        moved
+            .extract_if(.., |(_, checks)| *checks >= QUIET_CHECKS)
+            .collect::<Vec<_>>()
+    });
+    for (note, _) in due {
+        if let Some((window, told)) = note_window(note) {
+            (told.moved_otherwise)(&window);
+        }
     }
 }
 

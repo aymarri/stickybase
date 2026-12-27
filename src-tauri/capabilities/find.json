@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "find",
+  "description": "What the window Find or add may ask the app to do",
+  "windows": [
+    "find"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-close",
+    "allow-find-notes",
+    "allow-find-tick",
+    "allow-find-add",
+    "allow-find-go"
+  ]
+}

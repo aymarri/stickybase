@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { NoteView } from "./model";
+import type { At, Change, NoteView } from "./model";
 import { blockBrowserKeys } from "./browser-keys";
 import { NoteEditor } from "./note";
 
@@ -19,6 +19,7 @@ function open(view: NoteView): NoteEditor {
     nudge: (x, y, wider, taller) => void invoke("nudge", { x, y, wider, taller }),
     nextNote: () => void invoke("next_note"),
     help: () => void invoke("open_help"),
+    find: () => void invoke("open_find"),
     resize: (corner) => void here.startResizeDragging(corner as "SouthEast"),
     openLink: (address) => invoke("open_link", { address }),
   });
@@ -43,13 +44,13 @@ if (view) {
   window.addEventListener("focus", () => away(false));
   window.addEventListener("blur", () => {
     away(true);
-    editor.flush();
+    void editor.flush();
   });
-  window.addEventListener("pagehide", () => editor.flush());
+  window.addEventListener("pagehide", () => void editor.flush());
   if (!view.blocked && editor.isBlank()) editor.focusFirst();
   await here.listen<boolean>("saved", (e) => editor.showSaved(e.payload));
   // The app is about to close for an update.
-  await here.listen("flush", () => editor.flush());
+  await here.listen("flush", () => void editor.flush());
   await here.listen("restored", () => editor.restored());
   // An older copy of the notes was put back.
   await here.listen("reload", async () => {
@@ -58,6 +59,17 @@ if (view) {
     editor.close();
     editor = open(view);
   });
+  await here.listen<At | null>("found", (e) => editor.point(e.payload));
+  // "Find or add" leaves its changes in the app, and the note collects them.
+  const takeEdits = async () => {
+    for (const { id, change } of await invoke<{ id: number; change: Change }[]>("take_edits")) {
+      const problem = editor.apply(change);
+      if (!problem) await editor.flush();
+      await invoke("edit_done", { id, problem });
+    }
+  };
+  await here.listen("edit", takeEdits);
+  await takeEdits();
 }
 
 blockBrowserKeys();

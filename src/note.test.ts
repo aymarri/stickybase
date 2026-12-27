@@ -75,6 +75,7 @@ beforeEach(() => {
     nudge: vi.fn(),
     nextNote: vi.fn(),
     help: vi.fn(),
+    find: vi.fn(),
     openLink: vi.fn<Actions["openLink"]>().mockResolvedValue(),
   };
 });
@@ -870,5 +871,75 @@ describe("messages", () => {
     open({}, { blocked: true, notice: "Install the newest version" });
     expect(root.textContent).toContain("Install the newest version");
     expect(root.querySelector("textarea")).toBeNull();
+  });
+});
+
+describe("Find or add", () => {
+  it("opens with Ctrl+F", () => {
+    key(open(), "f");
+    expect(actions.find).toHaveBeenCalled();
+  });
+
+  it("ticks an item that has moved, and that can be undone here", () => {
+    const editor = open();
+    expect(editor.apply({ do: "tick", index: 0, text: "Call the bank", done: true })).toBeNull();
+    expect(editor.read().items.map((i) => i.done)).toEqual([true, true, false]);
+    editor.undo();
+    expect(editor.read().items.map((i) => i.done)).toEqual([true, false, false]);
+  });
+
+  it("changes nothing when the item is gone or can't be ticked", () => {
+    const editor = open();
+    expect(editor.apply({ do: "tick", index: 0, text: "Buy bread", done: true })).toContain("gone");
+    expect(editor.apply({ do: "tick", index: 2, text: "Ask about fees", done: true })).toContain("gone");
+    expect(editor.read()).toEqual(content());
+  });
+
+  it("keeps what was being typed, and the cursor", async () => {
+    const editor = open();
+    type(boxes()[1]!, "!");
+    const cursor = boxes()[1]!.selectionStart;
+    editor.apply({ do: "add", text: "Eggs" });
+    await editor.flush();
+    expect(saved().items.map((i) => i.text)).toContain("Eggs");
+    expect(saved().items.some((i) => i.text.includes("!"))).toBe(true);
+    expect(document.activeElement).toBe(boxes()[1]);
+    expect(boxes()[1]!.selectionStart).toBe(cursor);
+  });
+
+  it("adds at the end, above finished items when those are last", () => {
+    const editor = open({ ...list("one", "two", "*old"), finishedLast: true });
+    editor.apply({ do: "add", text: "three" });
+    expect(texts(editor)).toEqual(["one", "two", "three", "old"]);
+    expect(texts(open({ ...list("one", "*old") }))).toEqual(["one", "old"]);
+  });
+
+  it("uses the empty item that a new note starts with", () => {
+    const editor = open(list(""));
+    editor.apply({ do: "add", text: "www.example.com" });
+    editor.apply({ do: "add", text: "two" });
+    expect(texts(editor)).toEqual(["www.example.com", "two"]);
+    expect(root.querySelectorAll(".link")).toHaveLength(1);
+  });
+
+  it("says so when the note is full", () => {
+    const editor = open(list(...Array.from({ length: 2000 }, () => "x")));
+    expect(editor.apply({ do: "add", text: "one more" })).toContain("full");
+  });
+
+  it("moves an item that was ticked there to the bottom", () => {
+    const editor = open({ ...list("one", "two"), finishedLast: true });
+    editor.apply({ do: "tick", index: 0, text: "one", done: true });
+    vi.advanceTimersByTime(1000);
+    expect(texts(editor)).toEqual(["two", "one"]);
+  });
+
+  it("shows where it is for a moment, with the keyboard in the item", () => {
+    const editor = open();
+    editor.point({ index: 1, text: "Call the bank" });
+    expect(document.activeElement).toBe(boxes()[1]);
+    expect(root.classList.contains("found")).toBe(true);
+    vi.advanceTimersByTime(2500);
+    expect(root.classList.contains("found")).toBe(false);
   });
 });
