@@ -40,8 +40,9 @@ pub fn open(app: &AppHandle, field: &str) -> tauri::Result<()> {
         .min_inner_size(320.0, 260.0)
         .maximizable(false)
         .center()
-        .build()?;
-    Ok(())
+        .build()?
+        // Windows may leave the keyboard with the app where the keys were pressed.
+        .set_focus()
 }
 
 /// Something that a note has to do to itself. The names match `Change` in src/model.ts.
