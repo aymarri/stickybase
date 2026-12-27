@@ -315,10 +315,22 @@ if ([W]::Resolution(1920, 1080)) {
     $c = [W]::Client($note); $s = 1
     Check "shrinks again at normal scale" ([W]::GetDpiForWindow($note) -eq 96 -and [math]::Abs($c.R - $c.L - $wide) -le 2) (Edges $note)
   } else { "SKIP  this machine cannot change its display scale" }
+  $place = Edges $note
   if ([W]::Resolution(1024, 768)) {
     Start-Sleep 3
     $c = [W]::Client($note)
     Check "comes back when its part of the screen is gone" ($c.L -ge -5 -and $c.L -lt 965 -and $c.T -ge 0 -and $c.T -lt 740) (Edges $note)
+    # The place it was given is on the part that is gone, and is not forgotten.
+    [void][W]::Resolution(1920, 1080)
+    Check "goes back to its place when the screen is back" (Wait-For { (Edges $note) -eq $place } 10) "$place now $(Edges $note)"
+    [void][W]::Resolution(1024, 768); Start-Sleep 4
+    Stop-Process -Name stickybase -Force; Start-Sleep 1; Start-Process $exe
+    [void](Wait-For { Note } 20); Start-Sleep 3
+    $note = Note; $c = [W]::Client($note)
+    Check "can be seen after a restart on the small screen" ($c.L -ge -5 -and $c.L -lt 965 -and $c.T -ge 0 -and $c.T -lt 740) (Edges $note)
+    [void][W]::Resolution(1920, 1080)
+    Check "goes back to its place, also after a restart" (Wait-For { (Edges $note) -eq $place } 10) "$place now $(Edges $note)"
+    Shot "back in its place"
   }
 } else { "SKIP  this machine cannot change its screen size" }
 
