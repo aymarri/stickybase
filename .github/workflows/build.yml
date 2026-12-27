@@ -125,26 +125,6 @@ jobs:
           name: desktop-check-${{ matrix.os }}
           path: desktop-check
 
-  probe:
-    needs: windows
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, windows-11-arm]
-        variant: [keys]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.ref }}
-      - uses: actions/download-artifact@v6
-        with:
-          name: Stickybase-Windows
-          path: installer
-      - shell: pwsh
-        run: ./scripts/probe.ps1 -Installer (Get-Item installer/*.exe).FullName -Variant ${{ matrix.variant }}
-
   update-check:
     needs: windows
     strategy:
