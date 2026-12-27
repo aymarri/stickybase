@@ -74,7 +74,15 @@ pub fn undo_delete(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
-    let window = WebviewWindowBuilder::new(app, label(note.id), WebviewUrl::default())
+    let probe = std::env::var("STICKYBASE_PROBE").unwrap_or_default();
+    let mut builder = WebviewWindowBuilder::new(app, label(note.id), WebviewUrl::default());
+    if probe == "occlusion" {
+        builder = builder.additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion");
+    }
+    if probe == "region" {
+        builder = builder.initialization_script("addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.bar .mover { app-region: drag }'; document.head.append(s); });");
+    }
+    let window = builder
         .title("Stickybase")
         .inner_size(note.frame.width, note.frame.height)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
