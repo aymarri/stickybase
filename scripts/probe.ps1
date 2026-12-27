@@ -37,8 +37,16 @@ function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k) }
 function Items { @((Saved).notes[0].items | ForEach-Object text) }
 Start-Process notepad; [void](Wait-For { Windows-Of notepad }); Start-Sleep 2
 $app = @(Windows-Of notepad)[0]
-$end = (Get-Date).AddMinutes(4); $round = 0; $bad = 0
+$end = (Get-Date).AddMinutes(2); $round = 0; $bad = 0
+function Usage {
+  $all = @(Get-CimInstance Win32_Process -Filter "Name='stickybase.exe' OR Name='msedgewebview2.exe'" |
+    Where-Object { $_.Name -eq "stickybase.exe" -or $_.CommandLine -like "*io.github.aymarri.stickybase*" } | ForEach-Object ProcessId)
+  $memory = (Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $_.IDProcess -in $all } | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB
+  $cpu = (Get-Process -Id $all -ErrorAction SilentlyContinue | ForEach-Object { $_.TotalProcessorTime.TotalMilliseconds } | Measure-Object -Sum).Sum
+  [pscustomobject]@{ Processes = $all.Count; Memory = [int]$memory; Cpu = $cpu }
+}
 if ($Variant -eq "keys") {
+  "RESULT memory before: $((Usage).Memory) MB"
   $typed = 0
   function In-App { $e = [Windows.Automation.AutomationElement]::FocusedElement; try { $e.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1).Trim() } catch { "? $($e.Current.ClassName)" } }
   while ((Get-Date) -lt $end) {
@@ -96,4 +104,5 @@ if ($Variant -eq "drag") {
     elseif ("$a$b" -match "CASC|Console|Core") { "round ${round}: fine, though ($a), ($b)" }
   }
 }
+if ($Variant -eq "keys") { Start-Sleep 5; "RESULT memory after, window closed: $((Usage).Memory) MB" }
 "RESULT $Variant failed $bad of $round"
