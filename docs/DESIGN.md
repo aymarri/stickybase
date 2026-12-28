@@ -33,7 +33,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Updates | Only when someone clicks **Check for updates**. On Windows the app then downloads and installs the new version. On a Mac it opens the releases page. |
 | Keyboard | Everything can be done without a mouse, including moving and resizing. |
 | Taskbar or Dock | No entry. |
-| Deleting | A deleted note can be undone for a short time in its place, and brought back from the icon's menu for 30 days. |
+| Deleting | A deleted note can be undone in its place for 5 seconds, or until someone clicks its cross, and brought back from the icon's menu for 30 days. |
 | Saving | Automatic, on the computer only, with daily copies. |
 
 ### Not planned for now
@@ -121,6 +121,8 @@ Before the first change of each day, the app copies the notes file to `backups/n
 
 Going back to a copy replaces every note. The notes from before that moment are first saved as `backups/before-<date and time>.json`, and the newest five of those are kept, so going back can be undone. Each note window has a number for the version it is showing. A window that is still sending typing from before the change has an old number, and the app ignores it.
 
+Windows refuses to swap a file that another program has open. An ordinary save then tries again every 3 seconds. Going back to a copy can't wait that long, so it tries its saves again for about a second before it gives up and changes nothing.
+
 The last 10 deleted notes stay in the notes file for 30 days. A note that was blank when it was deleted is not kept.
 
 ## Undo
@@ -153,7 +155,7 @@ The list of what is due shows items that aren't ticked, with the oldest date fir
 
 Going to a note uses the same Windows function as Win+D, and then gives the note the keyboard. The note never comes in front of an app. The desktop takes the keyboard for itself a moment after it is shown, so the app checks until the note has kept it for a quarter of a second.
 
-Loading the window's page takes up to half a second, and letters typed in that time would be lost. So closing the window only hides it. That costs about 25 to 35 MB after the first use, until Stickybase is quit. Someone who never opens it pays nothing.
+Loading the window's page takes up to half a second, and letters typed in that time are lost. So closing the window only hides it at first, and it opens again at once. The hidden page needs about 25 to 35 MB, so after 5 minutes without use the window really closes. The next opening then loads the page again. Someone who never opens it pays nothing.
 
 On Windows, Ctrl+Alt is the same as the AltGr key, which types letters on many keyboards. Ctrl+Alt+N would stop people from writing ń on a Polish keyboard. The app looks at every keyboard layout that is installed, doesn't take keys that type a letter, and says so in Settings.
 
