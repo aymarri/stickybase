@@ -261,6 +261,22 @@ Start-Sleep 2; Stop-Process -Name msedge, chrome, firefox -Force -ErrorAction Si
 foreach ($try in 1..4) { if ((States) -eq "one,two,three") { break }; Keys "^z"; Start-Sleep 1 }
 Check "the address can be undone too" (Has "one,two,three") (States)
 
+# No letter may get lost while the note has the keyboard. Something else on these machines
+# sometimes takes it, and then the letters go there.
+$lost = 0; $taken = 0
+foreach ($try in 1..30) {
+  [void](Click-Part $note "Item" "Edit"); Keys "{END} www.example.com"
+  if (-not (Wait-For { (States) -eq "one www.example.com,two,three" } 3)) {
+    $front = [W]::GetForegroundWindow(); $owner = (Get-Process -Id ([W]::Pid($front)) -ErrorAction SilentlyContinue).Name
+    if ($front -eq $note) { $lost++ } else { $taken++ }
+    "  try $try arrived as '$(States)', in front: $([W]::Cls($front)) of $owner"
+    Clear-Screen; [void](Click-Part $note "Item" "Edit")
+  }
+  foreach ($back in 1..4) { Keys "^z"; if (Wait-For { (States) -eq "one,two,three" } 1) { break } }
+}
+Check "no letter is lost in 30 tries" ($lost -eq 0) "$lost with the note in front, $taken with something else"
+Check "and all of it can be undone" (Has "one,two,three") (States)
+
 # Dates. The day is read from the clock of this machine, as the note does.
 function Dates { (@((Saved).notes[0].items) | ForEach-Object { "$($_.text) $($_.due)".Trim() }) -join "," }
 function Has-Dates([string]$items) { Wait-For { (Dates) -eq $items } 5 }
@@ -303,6 +319,8 @@ Check "a label turns late by itself when the day changes" (Wait-For { @(Parts $n
 Check "and that saves nothing" ((Get-Item "$env:APPDATA\io.github.aymarri.stickybase\notes.json").LastWriteTimeUtc -eq $written)
 Shot "late"
 tzutil /s $zone; [W]::ClockChanged(); Start-Sleep 1
+# PowerShell remembers the other zone, and would read the wrong day from the clock below.
+[TimeZoneInfo]::ClearCachedData()
 Stop-Process -Name stickybase -Force; Start-Sleep 1; Start-Process $exe
 [void](Wait-For { Note } 20); Start-Sleep 3; $note = Note
 Show-Copies "back in the own time zone"
@@ -379,7 +397,7 @@ $now = States
 Check "Settings opens from the icon's menu" (Pick-From-Menu "Settings" { Page })
 Start-Sleep 2; Shot "settings"
 Show-Copies "before going back"
-# The other time zone may have had another day, with a copy of its own.
+# The other time zone may have had another day, with a copy of its own. This is the newest one.
 $daily = @(Get-ChildItem $folder -Filter "notes-$(Day (Get-Date)).json")
 Check "there is a daily copy" ($daily.Count -eq 1) "$((Get-ChildItem $folder).Name)"
 $then = (@((Get-Content $daily[0].FullName -Raw | ConvertFrom-Json).notes[0].items) | ForEach-Object { "$(if ($_.done) { '*' })$($_.text)" }) -join ","
