@@ -169,6 +169,15 @@ foreach ($try in 1..2) {
 }
 Check "items are typed" $typed (Order)
 $text = (Saved).notes[0].title
+# What is in each copy of the notes, for when one is not what it should be.
+$folder = "$env:APPDATA\io.github.aymarri.stickybase\backups"
+function Show-Copies([string]$when) {
+  "  copies $when, at $([DateTime]::UtcNow.ToString('HH:mm:ss')) in $((tzutil /g)):"
+  foreach ($file in @(Get-ChildItem $folder -ErrorAction SilentlyContinue)) {
+    $items = try { @((Get-Content $file.FullName -Raw | ConvertFrom-Json).notes[0].items) | ForEach-Object { "$($_.text) $($_.due)".Trim() } } catch { "unreadable" }
+    "    $($file.Name), written $($file.LastWriteTimeUtc.ToString('HH:mm:ss')): $($items -join ',')"
+  }
+}
 [void](Click-Part $note "Hide title" "Button")
 Check "the button on the title hides it and keeps its text" (Wait-For { $n = (Saved).notes[0]; $n.hideTitle -and $n.title -and $n.title -eq $text } 5)
 [void](Click-Part $note "Hide subheading" "Button")
@@ -200,6 +209,7 @@ Check "and the title is still hidden" (@(Parts $note "Show title" "Button").Coun
 Check "both can be shown again" (Wait-For { $n = (Saved).notes[0]; -not $n.hideTitle -and -not $n.hideSubheading } 5)
 Check "with the same text and order" ((Saved).notes[0].title -eq $text -and (Order) -eq "two,three,one") (Order)
 Shot "headings shown again"
+Show-Copies "after the first restart"
 [void](Click-Part $note "Look and layout" "Button")
 
 # Undo, the arrow keys, finished items and links.
@@ -277,12 +287,14 @@ Keys "^d"; Keys "{ESC}"; Keys "!"
 Check "Escape closes the choice and typing goes on" (Has-Dates "one,two! $(Day $date),three") (Dates)
 Keys "{BACKSPACE}"; [void](Has-Dates "one,two $(Day $date),three")
 Shot "a date"
+Show-Copies "before the time zone changes"
 # Another time zone, 26 hours further on, stands in for midnight. Nobody touches the note.
 $zone = (Get-TimeZone).Id
 tzutil /s "Dateline Standard Time"; [W]::ClockChanged()
 [void](Click-Part $note "Item" "Edit"); Keys "{DOWN}"; Start-Sleep 65
 Keys "^d"; Keys "{ENTER}"; $there = [DateTime]::UtcNow.AddHours(-12)
 Check "today is the day in this time zone" (Has-Dates "one,two $(Day $there),three") (Dates)
+Show-Copies "in the first time zone"
 [void][W]::SetCursorPos(5, 400)
 $written = (Get-Item "$env:APPDATA\io.github.aymarri.stickybase\notes.json").LastWriteTimeUtc
 tzutil /s "Line Islands Standard Time"; [W]::ClockChanged(); $from = Get-Date
@@ -293,6 +305,7 @@ Shot "late"
 tzutil /s $zone; [W]::ClockChanged(); Start-Sleep 1
 Stop-Process -Name stickybase -Force; Start-Sleep 1; Start-Process $exe
 [void](Wait-For { Note } 20); Start-Sleep 3; $note = Note
+Show-Copies "back in the own time zone"
 Check "the date is there after a restart" (Has-Dates "one,two $(Day $there),three") (Dates)
 
 # Copying a note as text, and pasting it in Notepad.
@@ -365,7 +378,7 @@ function Use-Copy([string]$like) {
 $now = States
 Check "Settings opens from the icon's menu" (Pick-From-Menu "Settings" { Page })
 Start-Sleep 2; Shot "settings"
-$folder = "$env:APPDATA\io.github.aymarri.stickybase\backups"
+Show-Copies "before going back"
 # The other time zone may have had another day, with a copy of its own.
 $daily = @(Get-ChildItem $folder -Filter "notes-$(Day (Get-Date)).json")
 Check "there is a daily copy" ($daily.Count -eq 1) "$((Get-ChildItem $folder).Name)"
