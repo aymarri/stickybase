@@ -851,7 +851,9 @@ describe("deleting", () => {
     open();
     button("Delete note").click();
     await vi.waitFor(() => expect(root.querySelector(".undo")).not.toBeNull());
-    vi.advanceTimersByTime(20_000);
+    vi.advanceTimersByTime(4_000);
+    expect(actions.close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2_000);
     expect(actions.close).toHaveBeenCalledTimes(1);
   });
 

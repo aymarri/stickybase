@@ -56,6 +56,8 @@ interface Heading {
 
 const SAVE_DELAY = 250;
 const UNDO_SECONDS = 10;
+/** Shorter for a whole note, because the icon's menu can bring it back later. */
+const UNDO_NOTE_SECONDS = 5;
 const FOUND_SECONDS = 2;
 const COPIED_SECONDS = 3;
 /** The height of the strip along the top, and the space below a choice, in pixels. */
@@ -733,7 +735,7 @@ export class NoteEditor {
     this.root.classList.add("deleted");
     this.root.append(el("div", { class: "undo", role: "status" }, el("p", {}, "Note deleted"), undo, close));
     undo.focus();
-    this.closeTimer = window.setTimeout(() => this.actions.close(), UNDO_SECONDS * 1000);
+    this.closeTimer = window.setTimeout(() => this.actions.close(), UNDO_NOTE_SECONDS * 1000);
   }
 
   /** Undo right next to what happened, for as long as it is likely to be noticed. */
