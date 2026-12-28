@@ -311,9 +311,10 @@ Measured on 26 to 28 December 2026 on GitHub's Windows 11 (build 26200) and Wind
 | Going to a note, from another app or with the desktop shown | Works in all of 51 tries on both machines. The note can be seen within 0.13 s and has the keyboard within 0.16 s |
 | Searching 10,000 items, in Chromium | 9 to 63 ms for each letter |
 | Memory of Find or add, once it has been opened | About 25 to 35 MB |
-| The same measurement after opening Find or add, 1.0.0 and 1.1.0 | 79 to 106 MB with one note in 1.0.0, 82 and 93 MB in 1.1.0 |
+| The same measurement after opening Find or add, 1.0.0 and 1.1.0 | 79 to 106 MB with one note in 1.0.0, 79 to 108 MB in 1.1.0 |
 | Setting, changing, removing and undoing a date, with the mouse and with only the keyboard | Passes on both machines. The date is there after a restart and after going back to a copy |
-| The day changes while nobody touches the note, by moving the computer to a time zone 26 hours further on | The label turned red within 6 and 11 s, and nothing was saved |
+| The day changes while nobody touches the note, by moving the computer to a time zone 26 hours further on | The label turned red after 2 to 24 s, and nothing was saved |
+| Typing a web address 30 times on each machine | Every letter arrived each time |
 | The browser's own date picker, tried before the calendar was drawn in the note | Its window lay on top of Notepad, and its lower half was cut off near the bottom of the screen |
 | Copying a note and pasting it in Notepad | Every line arrives on both machines, also é, 日本 and an emoji |
 | **All settings** when Settings is closed, already open, or minimised | It opens in front with the keyboard in it, on both machines |
