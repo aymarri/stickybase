@@ -714,8 +714,24 @@ export class NoteEditor {
       },
       "Undo",
     );
+    const close = el(
+      "button",
+      {
+        type: "button",
+        class: "close",
+        title: "Close now",
+        "aria-label": "Close now",
+        click: (e: MouseEvent) => {
+          // It is where the bin was, so a double click on the bin must not take Undo away.
+          if (e.detail > 1) return;
+          clearTimeout(this.closeTimer);
+          this.actions.close();
+        },
+      },
+      icon("close"),
+    );
     this.root.classList.add("deleted");
-    this.root.append(el("div", { class: "undo", role: "status" }, el("p", {}, "Note deleted"), undo));
+    this.root.append(el("div", { class: "undo", role: "status" }, el("p", {}, "Note deleted"), undo, close));
     undo.focus();
     this.closeTimer = window.setTimeout(() => this.actions.close(), UNDO_SECONDS * 1000);
   }

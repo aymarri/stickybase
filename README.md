@@ -102,7 +102,7 @@ The buttons appear when you point at a note.
 | Keep it in place | Click the padlock. You can still tick and type. |
 | Make another note | Click the plus |
 | Find something, or add to a note from any app | Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd>. See [Find or add](#find-or-add). |
-| Delete a note | Click the bin. **Undo** stays there for 10 seconds. After that, the Stickybase icon can still bring the note back for 30 days. |
+| Delete a note | Click the bin. **Undo** stays there for 10 seconds, or until you click the cross. After that, the Stickybase icon can still bring the note back for 30 days. |
 
 ### Find or add
 

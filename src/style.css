@@ -703,6 +703,16 @@ textarea::placeholder {
   color: var(--paper);
 }
 
+.undo .close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  padding: 5px;
+  background: none;
+  color: var(--ink);
+}
+
 @media (forced-colors: active) {
   .dates .day {
     border-color: Canvas;

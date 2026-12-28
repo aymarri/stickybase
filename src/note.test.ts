@@ -855,6 +855,20 @@ describe("deleting", () => {
     expect(actions.close).toHaveBeenCalledTimes(1);
   });
 
+  it("closes straight away with the cross, but not with the second click of a double click", async () => {
+    open();
+    button("Delete note").click();
+    await vi.waitFor(() => expect(root.querySelector(".undo")).not.toBeNull());
+    expect(document.activeElement!.textContent).toBe("Undo");
+    button("Close now").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+    expect(actions.close).not.toHaveBeenCalled();
+    button("Close now").click();
+    expect(actions.close).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(60_000);
+    expect(actions.close).toHaveBeenCalledTimes(1);
+    expect(actions.undoDelete).not.toHaveBeenCalled();
+  });
+
   it("closes a blank note at once", async () => {
     open({ title: "", subheading: "", items: [{ kind: "tick", text: "", done: false }] });
     button("Delete note").click();
