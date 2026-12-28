@@ -1,5 +1,5 @@
 # Temporary. Goes back to a copy of the notes again and again, and says what happened when that fails.
-param([double]$Minutes = 13)
+param([double]$Minutes = 6, [string]$Read = "new")
 $ErrorActionPreference = "Stop"
 if (-not $env:CI) { throw "This script is for build machines only." }
 $Out = (New-Item -ItemType Directory -Force "copies-probe").FullName
@@ -69,6 +69,9 @@ while ((Get-Date) -lt $end) {
   $two = Click-Part $page "Replace my notes" "Button"
   $under = [W]::GetForegroundWindow(); [Watch]::Mark("agreed")
   if (-not $two) { $closed++ }
+  # Reads without a pause for the time that going back takes.
+  $until = (Get-Date).AddSeconds(1.5)
+  while ((Get-Date) -lt $until) { try { [void]$(if ($Read -eq "old") { Get-Content "$data\notes.json" -Raw -ErrorAction Stop } else { Read-Notes }) } catch { } }
   if (-not (Wait-For { (Text-Now) -eq $want } 5)) {
     $failed++
     "  FAILED $((Get-Date).ToString('HH:mm:ss')) try $tries, wanted '$want', has '$(Text-Now)', clicked $one $two, front was settings: $($under -eq $page)"
@@ -79,4 +82,4 @@ while ((Get-Date) -lt $end) {
   }
 }
 Shot "end"
-"RESULT tries $tries | failed $failed | the question was gone $closed"
+"RESULT reading the $Read way: tries $tries | failed $failed | the question was gone $closed"

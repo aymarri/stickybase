@@ -146,10 +146,15 @@ function Front($x, $y) { "$([W]::Cls([W]::At($x, $y))), app minimised: $([W]::Is
 function Note { @(Windows-Of stickybase)[0] }
 function Rect($h) { $r = New-Object W+RECT; [void][W]::GetWindowRect($h, [ref]$r); $r }
 function Click($x, $y) { [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 150; [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 400 }
-# The file can be missing for an instant while the app swaps in a new one.
+# The file can be missing for an instant while the app swaps in a new one. Get-Content keeps the
+# app from swapping it while it reads, and then going back to a copy fails. This way of opening doesn't.
+function Read-Notes {
+  $file = [IO.File]::Open("$env:APPDATA\io.github.aymarri.stickybase\notes.json", "Open", "Read", "ReadWrite, Delete")
+  try { (New-Object IO.StreamReader $file).ReadToEnd() } finally { $file.Dispose() }
+}
 function Saved {
   foreach ($try in 1..10) {
-    try { return Get-Content "$env:APPDATA\io.github.aymarri.stickybase\notes.json" -Raw -ErrorAction Stop | ConvertFrom-Json } catch { Start-Sleep -Milliseconds 50 }
+    try { return Read-Notes | ConvertFrom-Json } catch { Start-Sleep -Milliseconds 50 }
   }
   [pscustomobject]@{ notes = @() }
 }
