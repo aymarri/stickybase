@@ -21,6 +21,7 @@ pub fn open(app: &AppHandle, page: &str) -> tauri::Result<()> {
     let url = WebviewUrl::App(format!("info.html#{page}").into());
     let window = WebviewWindowBuilder::new(app, LABEL, url)
         .title("Stickybase")
+        .additional_browser_args(&crate::probe::args())
         .inner_size(560.0, 640.0)
         .min_inner_size(360.0, 320.0)
         .center()

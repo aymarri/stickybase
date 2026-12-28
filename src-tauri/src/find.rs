@@ -127,6 +127,7 @@ pub fn open(app: &AppHandle, field: &str) -> tauri::Result<()> {
     let url = WebviewUrl::App(format!("find.html#{field}").into());
     let window = WebviewWindowBuilder::new(app, LABEL, url)
         .title("Find or add")
+        .additional_browser_args(&crate::probe::args())
         .inner_size(460.0, 480.0)
         .min_inner_size(320.0, 260.0)
         .maximizable(false)
