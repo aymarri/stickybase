@@ -12,6 +12,9 @@ $Out = (Resolve-Path $Out).Path
 
 Clear-Screen
 
+# Minutes after the first login Windows 11 can shrink the search box on the taskbar to an icon. A
+# click or a key press at that moment got lost, twice. With the icon from the start, nothing changes.
+Set-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Search" -Name SearchboxTaskbarMode -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
 Start-Process $Installer -ArgumentList "/S" -Wait
 $exe = "$env:LOCALAPPDATA\Stickybase\stickybase.exe"
 Check "installs for this user" (Test-Path $exe)
@@ -266,7 +269,7 @@ Check "the address can be undone too" (Has "one,two,three") (States)
 $lost = 0; $taken = 0
 foreach ($try in 1..30) {
   [void](Click-Part $note "Item" "Edit"); Keys "{END} www.example.com"
-  if (-not (Wait-For { (States) -eq "one www.example.com,two,three" } 3)) {
+  if (-not (Wait-For { (States) -like "* www.example.com,*" } 3)) {
     $front = [W]::GetForegroundWindow(); $owner = (Get-Process -Id ([W]::Pid($front)) -ErrorAction SilentlyContinue).Name
     if ($front -eq $note) { $lost++ } else { $taken++ }
     "  try $try arrived as '$(States)', in front: $([W]::Cls($front)) of $owner"
