@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 28 December 2026. Status: version 1.0.0 is published, and 1.1.0 is being tested. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
+Date: 28 December 2026. Status: version 1.1.0 is the newest release. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
 
 ## Purpose
 
