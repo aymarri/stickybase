@@ -268,7 +268,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-**Don't run `desktop-check.ps1` or `update-check.ps1` on your own PC.** They close programs, change settings and delete the notes. GitHub runs them for every change.
+**Don't run `desktop-check.ps1` or `update-check.ps1` on your own PC.** They close programs, change settings and delete the notes. GitHub runs them before every release, and when someone starts them with **Run workflow** on the [Build page](https://github.com/aymarri/stickybase/actions/workflows/build.yml).
 
 After adding or updating a library or font, check that its licence works with AGPL-3.0 and run `scripts/licences.sh`. After changing how a note looks, `scripts/screenshots.cjs` makes the pictures again.
 
@@ -277,6 +277,8 @@ On Windows, don't change a note window's settings through Tauri after it is open
 ## Testing
 
 Automated tests cover note data, saving, recovery from damaged files and the note interface. GitHub Actions builds and tests on Windows and macOS for every change.
+
+The checks below take longer, so they run before every release and when someone starts them by hand. Start them for a change to windows, saving, updates or the keyboard.
 
 GitHub Actions updates the app from version 0.1.0 by hand and from a test version by itself, using a server on the same machine and a key made for that run.
 

@@ -4,13 +4,15 @@ on:
   push:
     branches: ["**"]
   pull_request:
-  # The "Run workflow" button on the Actions page. It also makes a draft release.
+  # The "Run workflow" button on the Actions page. Only this runs the long checks on real Windows
+  # desktops. On main it also makes a draft release, and only when all of them have passed.
   workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
+  FULL: ${{ github.event_name == 'workflow_dispatch' }}
   RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
 
 jobs:
@@ -79,6 +81,7 @@ jobs:
       # For update-check: the same app with a lower number, which asks a server on its own
       # machine for updates. The key is made here and thrown away. It is not the real one.
       - name: Build an older version to update from
+        if: env.FULL == 'true'
         shell: bash
         run: |
           mkdir update-test
@@ -89,7 +92,8 @@ jobs:
             endpoints: ["http://127.0.0.1:8765/latest.json"], pubkey: $key, dangerousInsecureTransportProtocol: true } } }' > older.json
           npm run tauri build -- --bundles nsis --config older.json -- --locked
           mv src-tauri/target/release/bundle/nsis/*0.1.9*-setup.exe update-test/old.exe
-      - uses: actions/upload-artifact@v6
+      - if: env.FULL == 'true'
+        uses: actions/upload-artifact@v6
         with:
           name: update-test
           path: update-test
@@ -101,6 +105,7 @@ jobs:
           if-no-files-found: error
 
   desktop-check:
+    if: github.event_name == 'workflow_dispatch'
     needs: windows
     strategy:
       fail-fast: false
@@ -126,6 +131,7 @@ jobs:
           path: desktop-check
 
   update-check:
+    if: github.event_name == 'workflow_dispatch'
     needs: windows
     strategy:
       fail-fast: false
