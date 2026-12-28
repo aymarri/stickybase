@@ -136,7 +136,16 @@ function Update-Now([string]$label) {
   }
   Start-Sleep 4
   $script:note = Note
-  Check "$label, there is one copy" (@(Get-Process stickybase -ErrorAction SilentlyContinue).Count -eq 1)
+  # A second copy closes itself when it finds the first, within 0.3 s in 420 tries. Whoever starts
+  # one, for example Windows at login, only one may be left. Says who it was.
+  $copies = @(Get-CimInstance Win32_Process -Filter "Name='stickybase.exe'")
+  if ($copies.Count -ne 1) {
+    "  $($copies.Count) copies at $((Get-Date).ToString('HH:mm:ss.fff')):"
+    foreach ($c in $copies) { "    $($c.ProcessId) from $($c.CreationDate.ToString('HH:mm:ss.fff')), $($c.CommandLine), started by $((Get-Process -Id $c.ParentProcessId -ErrorAction SilentlyContinue).Name)" }
+  }
+  $one = Wait-For { @(Get-Process stickybase -ErrorAction SilentlyContinue).Count -eq 1 } 5
+  Start-Sleep 1
+  Check "$label, there is one copy" ($one -and @(Get-Process stickybase -ErrorAction SilentlyContinue).Count -eq 1)
   Check "$label, the notes are the same" ((Notes) -eq $before) "$before now $(Notes)"
   Check "$label, the note is on the desktop" ([W]::IsWindowVisible($script:note))
   Check "$label, start at login is the same" ((At-Login) -eq $login) "'$login' now '$(At-Login)'"
