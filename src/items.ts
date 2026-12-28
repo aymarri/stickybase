@@ -584,7 +584,8 @@ function between(first: Element | null, end: Element | null): Element[] {
  */
 function fitRows(...rows: HTMLElement[]): void {
   const dated = rows.filter(dueOf);
-  dated.forEach((row) => row.classList.remove("under"));
+  // All of them, because the date may just have been removed.
+  rows.forEach((row) => row.classList.remove("under"));
   fit(...rows.map(textOf));
   if (!dated.length) return;
   const line = parseFloat(getComputedStyle(textOf(dated[0]!)).lineHeight);

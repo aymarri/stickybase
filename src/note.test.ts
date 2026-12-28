@@ -988,6 +988,19 @@ describe("dates", () => {
     expect([0, 1, 2, 3].map((i) => due(i).classList.contains("late"))).toEqual([false, true, false, false]);
   });
 
+  it("go below a text that is too long for one line, until the date is removed", () => {
+    const tall = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(40);
+    const editor = open(dated(["long", "2026-01-09"]));
+    boxes()[0]!.style.lineHeight = "20px";
+    editor.fitAll();
+    const row = root.querySelector(".item")!;
+    expect(row.classList.contains("under")).toBe(true);
+    due(0).click();
+    choose("Remove date");
+    expect(row.classList.contains("under")).toBe(false);
+    tall.mockRestore();
+  });
+
   it("can be set, changed and removed with the mouse, saved, and undone", () => {
     const editor = open(dated(["a"], ["b"]));
     due(0).click();
