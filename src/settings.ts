@@ -56,7 +56,7 @@ export class SettingsPage {
   private readonly said = el("p", { role: "status", class: "said" });
   private lookOf = "";
 
-  constructor(root: HTMLElement, private readonly actions: SettingsActions) {
+  constructor(private readonly root: HTMLElement, private readonly actions: SettingsActions) {
     root.replaceChildren(
       el("h1", {}, "Settings"),
       el("label", { class: "switch" }, this.login, "Start at login"),
@@ -88,7 +88,22 @@ export class SettingsPage {
   }
 
   async refresh(): Promise<void> {
+    this.show(await this.actions.load());
+  }
+
+  /** For when something may have changed elsewhere. A question that is open stays, also when
+      someone opened it while this was still loading. */
+  async lookAgain(): Promise<void> {
+    if (this.isAsking()) return;
     const settings = await this.actions.load();
+    if (!this.isAsking()) this.show(settings);
+  }
+
+  private isAsking(): boolean {
+    return this.root.querySelector(".question") !== null;
+  }
+
+  private show(settings: Settings): void {
     this.login.checked = settings.startAtLogin;
     this.findKeys.show(settings.findKeys);
     this.showLook(settings.newNotes);

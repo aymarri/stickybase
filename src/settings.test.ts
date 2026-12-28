@@ -57,6 +57,30 @@ it("asks before it replaces the notes", async () => {
   await vi.waitFor(() => expect(text()).toContain("Your notes are now the ones from Monday 21 December."));
 });
 
+it("keeps a question that is opened while it loads again", async () => {
+  await page.refresh();
+  let answer!: (now: Settings) => void;
+  actions.load.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  // What happens when someone switches to the window and clicks straight away.
+  const looking = page.lookAgain();
+  click("Use these notes: Monday 21 December");
+  answer(settings({ deleted: 3 }));
+  await looking;
+  click("Replace my notes");
+  expect(actions.useCopy).toHaveBeenCalledWith("notes-2026-12-21.json");
+  // Its own answer still closes it.
+  await vi.waitFor(() => expect(text()).toContain("Your notes are now the ones from Monday 21 December."));
+  await vi.waitFor(() => expect(text()).not.toContain("Replace my notes"));
+});
+
+it("does not look again while a question is open", async () => {
+  await page.refresh();
+  click("Remove deleted notes and old copies");
+  await page.lookAgain();
+  expect(actions.load).toHaveBeenCalledTimes(1);
+  expect(text()).toContain("Remove for good");
+});
+
 it("says so when it fails", async () => {
   actions.useCopy.mockRejectedValue("full");
   await page.refresh();

@@ -47,10 +47,9 @@ async function loadNotices(): Promise<void> {
 
 window.addEventListener("hashchange", () => show(location.hash.slice(1)));
 show(location.hash.slice(1));
-// Something may have changed on a note or in the icon's menu since. A question that is open stays.
+// Something may have changed on a note or in the icon's menu since.
 window.addEventListener("focus", () => {
-  const page = document.getElementById("settings")!;
-  if (!page.hidden && !page.querySelector(".question")) void settings.refresh();
+  if (!document.getElementById("settings")!.hidden) void settings.lookAgain();
 });
 blockBrowserKeys();
 document.addEventListener("contextmenu", (e) => e.preventDefault());
