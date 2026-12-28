@@ -290,7 +290,7 @@ GitHub Actions also installs the app on Windows 11 and Windows Server 2025 machi
 
 ### Results so far
 
-Measured on 26 and 27 December 2026 on GitHub's Windows 11 (build 26200) and Windows Server 2025 (build 26100) machines, and on the project owner's Windows 11 laptop.
+Measured on 26 to 28 December 2026 on GitHub's Windows 11 (build 26200) and Windows Server 2025 (build 26100) machines, and on the project owner's Windows 11 laptop.
 
 | Check | Result |
 |---|---|
@@ -311,6 +311,12 @@ Measured on 26 and 27 December 2026 on GitHub's Windows 11 (build 26200) and Win
 | Going to a note, from another app or with the desktop shown | Works in all of 51 tries on both machines. The note can be seen within 0.13 s and has the keyboard within 0.16 s |
 | Searching 10,000 items, in Chromium | 9 to 63 ms for each letter |
 | Memory of Find or add, once it has been opened | About 25 to 35 MB |
+| The same measurement after opening Find or add, 1.0.0 and 1.1.0 | 79 to 106 MB with one note in 1.0.0, 82 and 93 MB in 1.1.0 |
+| Setting, changing, removing and undoing a date, with the mouse and with only the keyboard | Passes on both machines. The date is there after a restart and after going back to a copy |
+| The day changes while nobody touches the note, by moving the computer to a time zone 26 hours further on | The label turned red within 6 and 11 s, and nothing was saved |
+| The browser's own date picker, tried before the calendar was drawn in the note | Its window lay on top of Notepad, and its lower half was cut off near the bottom of the screen |
+| Copying a note and pasting it in Notepad | Every line arrives on both machines, also é, 日本 and an emoji |
+| **All settings** when Settings is closed, already open, or minimised | It opens in front with the keyboard in it, on both machines |
 | Dragging and resizing a note 70 times each | Always works, except for 3 times when a terminal of the build machine came in front during the drag. Windows then ends any drag |
 | Memory, the app alone on the laptop | 3 to 4.5 MB with one note, 5 MB with three |
 | Processor time when idle, one note | 0 to 172 ms in 15 seconds |
@@ -321,7 +327,7 @@ Measured on 26 and 27 December 2026 on GitHub's Windows 11 (build 26200) and Win
 | Updating from inside the app, with "Start at login" on and off | Passes on both machines. The new version opens by itself with the same notes |
 | No connection, no newer version, an older version, a changed file | Each shows its own message, and nothing is installed |
 | 87 updates in a row on Windows 11, with the test leaving the program file alone | The installer never stopped. It does stop if another program is reading that file at the same moment, and then offers Retry |
-| A note with 600 items, in Chromium | A key press takes about 20 ms, and undo about 35 ms |
+| A note with 600 items, in Chromium | A key press takes about 20 ms, and undo about 35 ms. In 1.1.0 the app's own part of a key press is 2.3 ms, and 4 ms when every item has a date. It was 2.0 ms in 1.0.0 |
 | Several monitors, screen readers | Not tested |
 
 The macOS build is labelled as beta until someone has run the desktop checks on a real Mac.

@@ -329,8 +329,12 @@ function Is-Settings { (Wait-For { Settings-Page } 10) -and (Front-Is (Settings-
 All-Settings
 Check "All settings opens Settings with the keyboard in it" (Is-Settings) ([W]::Cls([W]::GetForegroundWindow()))
 Shot "all settings"
-All-Settings
-Check "also when it is open already" (Is-Settings) ([W]::Cls([W]::GetForegroundWindow()))
+# Beside the note, so that a click can reach it.
+[void][W]::MoveWindow((Settings-Page), 0, 0, [int](400 * $s), [int](600 * $s), $true); Start-Sleep 1
+[void](Click-Part $note "Look and layout" "Button")
+$first = Front-Is $note
+$clicked = Click-Part $note "All settings" "Button"
+Check "also when it is open already" ($first -and $clicked -and (Is-Settings)) "note in front: $first, clicked: $clicked, $([W]::Cls([W]::GetForegroundWindow()))"
 [void][W]::ShowWindow((Settings-Page), 6); Start-Sleep 1
 [void](Click-Part $note "Look and layout" "Button"); Keys "{TAB 15}"; Keys "{ENTER}"
 Check "and when it is minimised, with only the keyboard" (Is-Settings) ([W]::Cls([W]::GetForegroundWindow()))
@@ -362,8 +366,9 @@ $now = States
 Check "Settings opens from the icon's menu" (Pick-From-Menu "Settings" { Page })
 Start-Sleep 2; Shot "settings"
 $folder = "$env:APPDATA\io.github.aymarri.stickybase\backups"
-$daily = @(Get-ChildItem $folder -Filter "notes-*.json")
-Check "there is a daily copy" ($daily.Count -eq 1) "$($daily.Name)"
+# The other time zone may have had another day, with a copy of its own.
+$daily = @(Get-ChildItem $folder -Filter "notes-$(Day (Get-Date)).json")
+Check "there is a daily copy" ($daily.Count -eq 1) "$((Get-ChildItem $folder).Name)"
 $then = (@((Get-Content $daily[0].FullName -Raw | ConvertFrom-Json).notes[0].items) | ForEach-Object { "$(if ($_.done) { '*' })$($_.text)" }) -join ","
 "  now $now, in the copy $then"
 Use-Copy "Use these notes: *day *"
