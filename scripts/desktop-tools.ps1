@@ -56,6 +56,24 @@ public static class W {
         if (!GetMenuItemRect(IntPtr.Zero, menu, (uint)i, out r)) GetMenuItemRect(h, menu, (uint)i, out r);
         if (s.Length > 0) found.Add(s + "|" + (r.L + r.R) / 2 + "|" + (r.T + r.B) / 2); } }
     return found.ToArray(); }
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] struct USER {
+    public int Pid; public System.Runtime.InteropServices.ComTypes.FILETIME Started;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst=256)] public string Name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst=64)] public string Service;
+    public int Type; public uint Status; public uint Session; [MarshalAs(UnmanagedType.Bool)] public bool Restartable; }
+  [DllImport("rstrtmgr.dll", CharSet=CharSet.Unicode)] static extern int RmStartSession(out uint s, int f, StringBuilder key);
+  [DllImport("rstrtmgr.dll", CharSet=CharSet.Unicode)] static extern int RmRegisterResources(uint s, uint files, string[] names, uint a, IntPtr b, uint c, IntPtr d);
+  [DllImport("rstrtmgr.dll")] static extern int RmGetList(uint s, out uint needed, ref uint count, [In, Out] USER[] users, out uint reasons);
+  [DllImport("rstrtmgr.dll")] static extern int RmEndSession(uint s);
+  // The programs that have a file open. Asking Windows does not get in the way of an installer.
+  public static string UsersOf(string file) {
+    uint s; if (RmStartSession(out s, 0, new StringBuilder(64)) != 0) return "could not ask";
+    try {
+      uint needed, count = 20, why; var users = new USER[20];
+      if (RmRegisterResources(s, 1, new[] { file }, 0, IntPtr.Zero, 0, IntPtr.Zero) != 0) return "could not ask";
+      if (RmGetList(s, out needed, ref count, users, out why) != 0) return "could not ask";
+      var found = new List<string>(); for (int i = 0; i < count; i++) found.Add(users[i].Name + " " + users[i].Pid);
+      return string.Join(", ", found);
+    } finally { RmEndSession(s); } }
   [DllImport("user32.dll")] static extern bool SendNotifyMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   // What programs are told when the clock or the time zone changes.
   public static void ClockChanged() { SendNotifyMessageW((IntPtr)0xFFFF, 0x1E, IntPtr.Zero, IntPtr.Zero); }

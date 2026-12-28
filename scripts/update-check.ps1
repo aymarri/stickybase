@@ -19,6 +19,14 @@ function At-Login { "$((Get-ItemProperty $run -ErrorAction SilentlyContinue).Sti
 function Installed { if (Test-Path $exe) { (Get-Item $exe).VersionInfo.ProductVersion } }
 function Notes { (Saved).notes | ConvertTo-Json -Depth 9 -Compress }
 function Stop-App { Stop-Process -Name stickybase -Force -ErrorAction SilentlyContinue; Start-Sleep 1 }
+# A silent installer skips a file that another program is using, and doesn't say so.
+function Install-Old {
+  $before = [W]::UsersOf($exe)
+  $code = (Start-Process $Old -ArgumentList "/S" -Wait -PassThru).ExitCode
+  $after = [W]::UsersOf($exe); $got = Installed
+  Check "the installer puts its own version in place" ($got -like "0.1.9*") "$got, exit code $code, in use before: '$before', after: '$after'"
+  if ($got -notlike "0.1.9*") { Shot "not installed"; throw "Everything after this needs version 0.1.9." }
+}
 function Start-App { Start-Process $exe; [void](Wait-For { Note } 30); Start-Sleep 3 }
 function About { @(Windows-Of stickybase | Where-Object { $_ -ne $script:note })[0] }
 function Says([string]$words, [int]$seconds = 20) {
@@ -40,9 +48,8 @@ Check "version 0.1.0 has a note" (Wait-For { (Notes) -like '*Keep me*first*secon
 Start-Sleep 1; $kept = Notes; $login = At-Login
 Check "and starts at login" ($login -like "*stickybase.exe*") $login
 Stop-App
-Start-Process $Old -ArgumentList "/S" -Wait
+Install-Old
 Start-App; $note = Note
-"  installed: $(Installed)"
 Check "installing over 0.1.0 keeps the notes" ((Notes) -eq $kept) (Notes)
 Check "and start at login" ((At-Login) -eq $login) (At-Login)
 
@@ -145,7 +152,7 @@ Update-Now "starting at login"
 foreach ($round in 1..$Repeat) {
   Stop-Process -Name "Stickybase-*" -Force -ErrorAction SilentlyContinue
   Stop-App
-  Start-Process $Old -ArgumentList "/S" -Wait
+  Install-Old
   Start-App; $note = Note
   Remove-ItemProperty $run -Name Stickybase -ErrorAction SilentlyContinue
   if ($round -eq 1) { Clear-Screen }
