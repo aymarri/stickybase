@@ -3346,7 +3346,6 @@ dependencies = [
  "tauri-plugin-updater",
  "tempfile",
  "time",
- "webview2-com",
  "windows",
 ]
 

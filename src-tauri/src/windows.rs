@@ -243,7 +243,6 @@ fn set_hidden(app: &AppHandle, hidden: bool) {
             inner.hidden = hidden;
         }
         for (_, window) in notes(&handle) {
-            crate::probe::hidden(&window, hidden);
             let _ = if hidden {
                 desktop::hide(&window)
             } else {
