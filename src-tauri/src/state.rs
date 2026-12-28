@@ -18,6 +18,10 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager};
 
 const SAVE_DELAY: Duration = Duration::from_millis(300);
+/// How often to try a save that something else waits for, and how long in between. This is a
+/// second in all, and no note can save meanwhile.
+const SAVE_TRIES: u32 = 6;
+const SAVE_PAUSE: Duration = Duration::from_millis(200);
 /// How often to look for deleted notes that are old enough to forget.
 const TIDY_EVERY: Duration = Duration::from_secs(60 * 60);
 
@@ -156,13 +160,15 @@ impl App {
         inner.must_be_open()?;
         // The copy is made from the file, so that has to have everything.
         inner.unsaved = true;
-        inner.save()?;
+        inner.save_patiently()?;
         let copy = inner.storage.swap_for(name, &now.day, &now.time)?;
         let before = inner.board.clone();
         inner.board.take_notes_from(copy);
         inner.unsaved = true;
-        if let Err(error) = inner.save() {
+        if let Err(error) = inner.save_patiently() {
             inner.board = before;
+            // The file can be missing now, so this keeps trying without anyone waiting for it.
+            let _ = self.changed.send(());
             return Err(error);
         }
         inner.generation += 1;
@@ -210,11 +216,108 @@ impl Inner {
         Ok(())
     }
 
+    /// For when the notes have to be in the file before anything else happens. Another program,
+    /// such as a virus scanner, can have the file open for a moment, and Windows then refuses.
+    fn save_patiently(&mut self) -> std::io::Result<()> {
+        for _ in 1..SAVE_TRIES {
+            if self.save().is_ok() {
+                return Ok(());
+            }
+            thread::sleep(SAVE_PAUSE);
+        }
+        self.save()
+    }
+
     /// Nothing may be changed when the notes could not be opened.
     fn must_be_open(&self) -> std::io::Result<()> {
         if self.blocked {
             return Err(std::io::ErrorKind::PermissionDenied.into());
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn inner(folder: &std::path::Path) -> Inner {
+        let mut board = Board::default();
+        board.add(None);
+        Inner {
+            board,
+            storage: Storage::new(folder.into()),
+            unsaved: true,
+            first_run: false,
+            notice: None,
+            blocked: false,
+            placed: HashSet::new(),
+            hidden: false,
+            generation: 0,
+        }
+    }
+
+    fn names(folder: &std::path::Path) -> Vec<String> {
+        let files = fs::read_dir(folder).unwrap();
+        let mut names: Vec<_> = files
+            .map(|f| f.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn a_save_that_is_in_the_way_of_something_is_tried_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut inner = inner(dir.path());
+        // Stands in for a file that another program has open.
+        let in_the_way = dir.path().join("notes.new.json");
+        fs::create_dir(&in_the_way).unwrap();
+        assert!(inner.save().is_err());
+        let gone = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            fs::remove_dir(in_the_way).unwrap();
+        });
+        inner.save_patiently().unwrap();
+        gone.join().unwrap();
+        assert!(!inner.unsaved);
+        assert_eq!(names(dir.path()), ["notes.json"]);
+    }
+
+    #[test]
+    fn it_does_not_try_for_longer_than_about_a_second() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut inner = inner(dir.path());
+        fs::create_dir(dir.path().join("notes.new.json")).unwrap();
+        let from = std::time::Instant::now();
+        assert!(inner.save_patiently().is_err());
+        let took = from.elapsed();
+        assert!(took > Duration::from_millis(900) && took < Duration::from_secs(3));
+        assert!(inner.unsaved);
+    }
+
+    /// The real thing: Windows refuses to swap a file that a program has open like this.
+    #[cfg(windows)]
+    #[test]
+    fn notes_that_another_program_reads_are_saved_a_moment_later() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let mut inner = inner(dir.path());
+        inner.save().unwrap();
+        // Others may read and write, but not remove or rename.
+        let main = dir.path().join("notes.json");
+        let open = fs::OpenOptions::new().read(true).share_mode(3).open(main);
+        let open = open.unwrap();
+        inner.board.add(None);
+        inner.unsaved = true;
+        assert!(inner.save().is_err());
+        let closed = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            drop(open);
+        });
+        inner.save_patiently().unwrap();
+        closed.join().unwrap();
+        assert_eq!(names(dir.path()), ["notes.backup.json", "notes.json"]);
     }
 }

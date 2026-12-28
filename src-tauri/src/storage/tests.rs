@@ -55,6 +55,20 @@ fn a_crash_between_the_two_swaps_loses_nothing_older() {
 }
 
 #[test]
+fn trying_again_after_only_the_first_swap_worked_puts_it_right() {
+    let (_dir, mut s) = setup();
+    s.save(&board("One"), DAY).unwrap();
+    s.save(&board("Two"), DAY).unwrap();
+    // What a save leaves behind when the second swap is refused.
+    fs::rename(s.folder.join(MAIN), s.folder.join(BACKUP)).unwrap();
+    fs::write(s.folder.join(TEMP), "half").unwrap();
+    s.save(&board("Three"), DAY).unwrap();
+    assert_eq!(s.load(DAY).unwrap(), Loaded::Notes(board("Three")));
+    assert_eq!(read(&s.folder.join(BACKUP)).ok(), Some(board("Two")));
+    assert!(!s.folder.join(TEMP).exists());
+}
+
+#[test]
 fn an_empty_file_counts_as_damaged() {
     let (_dir, mut s) = setup();
     s.save(&board("One"), DAY).unwrap();
