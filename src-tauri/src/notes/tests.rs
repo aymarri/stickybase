@@ -5,6 +5,7 @@ fn tick(text: &str, done: bool) -> Item {
         kind: ItemKind::Tick,
         text: text.into(),
         done,
+        due: None,
     }
 }
 
@@ -295,4 +296,99 @@ fn a_note_can_start_with_an_item() {
     assert_eq!(note.content.items.len(), 1);
     assert_eq!(note.content.items[0].text, "Milk");
     assert_eq!(board.notes, [note]);
+}
+
+/// Written by version 1.0.0, apart from the text.
+const FROM_1_0_0: &str = r##"{
+  "version": 1,
+  "notes": [
+    {
+      "id": 3,
+      "title": "Today",
+      "subheading": "",
+      "hideTitle": false,
+      "hideSubheading": true,
+      "items": [
+        { "kind": "tick", "text": "Buy milk", "done": true },
+        { "kind": "text", "text": "Library shuts at 7", "done": false }
+      ],
+      "finishedLast": true,
+      "style": { "background": "#a9d5f7", "font": "Lora", "fontSize": 18.0 },
+      "locked": true,
+      "frame": {
+        "position": [1616, 24], "width": 280.0, "height": 300.0,
+        "screen": { "id": "DISPLAY1", "x": 0, "y": 0, "width": 1920, "height": 1080 }
+      }
+    }
+  ],
+  "deleted": [],
+  "newNotes": { "background": "#ffe27a", "font": "Nunito", "fontSize": 15.0, "finishedLast": false },
+  "findKeys": "Control+Alt+KeyN",
+  "addTo": 3,
+  "startupConfigured": true
+}"##;
+
+#[test]
+fn a_file_from_1_0_0_loads_and_saves_unchanged() {
+    let board = serde_json::from_str::<Board>(FROM_1_0_0).unwrap().cleaned();
+    let old: serde_json::Value = serde_json::from_str(FROM_1_0_0).unwrap();
+    assert_eq!(serde_json::to_value(&board).unwrap(), old);
+}
+
+fn cleaned_due(item: &str) -> Option<String> {
+    let file = format!(r#"{{"version":1,"notes":[{{"id":1,"items":[{item}]}}]}}"#);
+    let board = serde_json::from_str::<Board>(&file).unwrap().cleaned();
+    assert_eq!(board.notes[0].content.items[0].text, "Milk");
+    board.notes[0].content.items[0].due.clone()
+}
+
+#[test]
+fn a_date_survives_saving_deleting_and_coming_back() {
+    let mut board = Board::default();
+    let id = board.add(None).id;
+    let mut content = board.note(id).unwrap().content.clone();
+    content.items[0] = Item {
+        due: Some("2028-02-29".into()),
+        ..tick("Milk", true)
+    };
+    board.set_content(id, content.clone());
+    board.delete(id, NOW);
+    let saved = serde_json::to_string(&board).unwrap();
+    let mut board = serde_json::from_str::<Board>(&saved).unwrap().cleaned();
+    assert_eq!(board.undo_delete(None).unwrap().content, content);
+}
+
+#[test]
+fn a_bad_date_goes_and_everything_else_stays() {
+    let item = |due: &str| format!(r#"{{"kind":"tick","text":"Milk","due":{due}}}"#);
+    for good in ["2026-01-09", "2028-02-29", "1999-12-31"] {
+        assert_eq!(
+            cleaned_due(&item(&format!("{good:?}"))).as_deref(),
+            Some(good)
+        );
+    }
+    for bad in [
+        r#""2026-02-30""#,
+        r#""2026-02-29""#,
+        r#""2026-13-01""#,
+        r#""2026-00-10""#,
+        r#""2026-1-9""#,
+        r#""0002-01-09""#,
+        r#""+026-01-09""#,
+        r#""2026-01-09T00:00""#,
+        r#""tomorrow""#,
+        r#""""#,
+        "null",
+        "20260109",
+        r#"["2026-01-09"]"#,
+        r#"{"day":9}"#,
+    ] {
+        assert_eq!(cleaned_due(&item(bad)), None, "{bad}");
+    }
+}
+
+#[test]
+fn only_an_item_with_a_tickbox_has_a_date() {
+    let line = r#"{"kind":"text","text":"Milk","due":"2026-01-09"}"#;
+    assert_eq!(cleaned_due(line), None);
 }

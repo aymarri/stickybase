@@ -1,5 +1,6 @@
-import { COMMAND } from "./browser-keys";
+import { COMMAND, letterOf } from "./browser-keys";
 import { isOn } from "./caret";
+import { labelOf, today } from "./dates";
 import { el, fit, icon } from "./dom";
 import { linksIn } from "./links";
 import { MAX_ITEMS, MAX_TEXT, type At, type Item, type Kind } from "./model";
@@ -17,6 +18,8 @@ export interface Host {
   removed(message: string, putBack: () => void): void;
   say(message: string): void;
   openLink(address: string): void;
+  /** Asks for a day. Calls `set` with the answer, or without one when the date has to go. */
+  chooseDate(row: HTMLElement, now: string | undefined, set: (due?: string) => void): void;
 }
 
 /** A tick by mistake is easy to take back while the item is still in the same place. */
@@ -85,7 +88,7 @@ export class ItemList {
   put(text: string): boolean {
     const before = this.end("tick");
     const last = before ? before.previousElementSibling : this.root.lastElementChild;
-    if (last && tickOf(last) && !isDone(last) && !textOf(last).value) {
+    if (last && tickOf(last) && !isDone(last) && !textOf(last).value && !dueOf(last)) {
       // A new note starts with an empty item. That is where someone would write this.
       textOf(last).value = text;
       fit(textOf(last));
@@ -139,12 +142,20 @@ export class ItemList {
   }
 
   private ticked(row: HTMLElement): void {
+    this.showDue(row);
     const step = this.host.changed();
     if (this.finishedLast) this.moveSoon(row, step);
   }
 
   fitAll(): void {
     fit(...this.rows().map(textOf));
+  }
+
+  /** It has become another day. This changes no item, so there is nothing to save or undo. */
+  newDay(): void {
+    const dated = this.rows().filter(dueOf);
+    // First all the labels and then all the heights, so that a long note stays quick.
+    fit(...dated.filter((row) => this.showLabel(row)).map(textOf));
   }
 
   hasFinished(): boolean {
@@ -159,7 +170,10 @@ export class ItemList {
 
   untickAll(): void {
     this.stopMoving();
-    this.rows().filter(isDone).forEach((row) => (tickOf(row)!.checked = false));
+    for (const row of this.rows().filter(isDone)) {
+      tickOf(row)!.checked = false;
+      this.showDue(row);
+    }
     this.host.changed();
   }
 
@@ -250,9 +264,50 @@ export class ItemList {
       box.checked = item.done;
       row.append(box);
     }
-    row.append(text, remove);
+    row.append(text);
+    if (tick) {
+      row.append(el("button", { type: "button", class: "due", tabindex: "-1", click: () => this.askDate(row) }));
+      setDue(row, item.due);
+      this.showLabel(row);
+    }
+    row.append(remove);
     this.showLink(row);
     return row;
+  }
+
+  private askDate(row: HTMLElement): void {
+    this.host.chooseDate(row, dueOf(row), (due) => {
+      if (!row.isConnected || due === dueOf(row)) return;
+      setDue(row, due);
+      this.showDue(row);
+      this.host.changed();
+    });
+  }
+
+  private showDue(row: HTMLElement): void {
+    // The label takes room, so the text can need more lines.
+    if (this.showLabel(row)) fit(textOf(row));
+  }
+
+  /** The label of an item, or the button that adds one. Returns true when it looks different. */
+  private showLabel(row: HTMLElement): boolean {
+    const button = row.querySelector<HTMLButtonElement>(".due");
+    if (!button) return false;
+    const due = dueOf(row);
+    const label = due && labelOf(due, isDone(row), today());
+    const shows = label ? `${label.full}, ${label.text}` : "nothing";
+    if (button.dataset.shows === shows) return false;
+    button.dataset.shows = shows;
+    button.classList.toggle("none", !label);
+    button.classList.toggle("late", Boolean(label && label.late));
+    button.classList.toggle("today", label ? label.text === "Today" : false);
+    button.title = `${label ? `${label.full}.\nClick to change it` : "Add a date"} (${COMMAND}+D)`;
+    button.setAttribute("aria-label", label ? label.full : "Add a date");
+    button.replaceChildren(label ? label.text : icon("calendar"));
+    // People who can't see the label hear it when they are in the text.
+    if (label) textOf(row).setAttribute("aria-description", label.full);
+    else textOf(row).removeAttribute("aria-description");
+    return true;
   }
 
   /** A text box can't hold a link, so an item with a web address gets a button for it. */
@@ -317,9 +372,14 @@ export class ItemList {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       if (!this.hasRoom()) return;
-      const next = this.row({ kind, text: text.value.slice(text.selectionEnd), done: false });
+      const rest = text.value.slice(text.selectionEnd);
+      // The date stays with the upper part, unless all of the text goes down.
+      const due = text.selectionStart === 0 && rest ? dueOf(row) : undefined;
+      const next = this.row({ kind, text: rest, done: false, due });
       text.value = text.value.slice(0, text.selectionStart);
       row.after(next);
+      if (due) setDue(row, undefined);
+      this.showLabel(row);
       fit(text, textOf(next));
       this.showLink(row);
       focus(next, 0);
@@ -329,6 +389,10 @@ export class ItemList {
       this.remove(row);
     } else if (e.key === "Backspace" && text.selectionEnd === 0 && !e.altKey && !e.metaKey) {
       this.join(e, row);
+    } else if (letterOf(e) === "d" && (COMMAND === "Cmd" ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      if (kind === "tick") this.askDate(row);
+      else this.host.say("Only an item with a tickbox can have a date.");
     } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
       const other = e.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
@@ -354,6 +418,8 @@ export class ItemList {
     } else {
       if (meet + from.value.length > MAX_TEXT) return this.host.say("Together they are too long for one item.");
       into.value += from.value;
+      if (tickOf(above)) setDue(above, dueOf(above) ?? dueOf(row));
+      this.showLabel(above);
       row.remove();
       fit(into);
       this.showLink(above);
@@ -513,12 +579,23 @@ function between(first: Element | null, end: Element | null): Element[] {
 }
 
 export function sameItem(a: Item, b: Item): boolean {
-  return a === b || (a.text === b.text && a.done === b.done && a.kind === b.kind);
+  return a === b || (a.text === b.text && a.done === b.done && a.kind === b.kind && a.due === b.due);
 }
 
 function itemOf(row: Element): Item {
   const tick = tickOf(row);
-  return { kind: tick ? "tick" : "text", text: textOf(row).value, done: tick?.checked ?? false };
+  const due = dueOf(row);
+  const item: Item = { kind: tick ? "tick" : "text", text: textOf(row).value, done: tick?.checked ?? false };
+  return due ? { ...item, due } : item;
+}
+
+function dueOf(row: Element): string | undefined {
+  return (row as HTMLElement).dataset.due;
+}
+
+function setDue(row: HTMLElement, due: string | undefined): void {
+  if (due) row.dataset.due = due;
+  else delete row.dataset.due;
 }
 
 function tickOf(row: Element): HTMLInputElement | null {

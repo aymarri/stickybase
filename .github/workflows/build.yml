@@ -118,7 +118,7 @@ jobs:
           name: Stickybase-Windows
           path: installer
       - shell: pwsh
-        run: ./scripts/desktop-check.ps1 -Installer (Get-Item installer/*.exe).FullName
+        run: ./scripts/date-probe.ps1 -Installer (Get-Item installer/*.exe).FullName
       - if: always()
         uses: actions/upload-artifact@v6
         with:

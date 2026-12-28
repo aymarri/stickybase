@@ -57,6 +57,8 @@ const list = (...items: string[]): Partial<Content> => ({
 const key = (editor: NoteEditor, key: string, more: KeyboardEventInit = {}) =>
   editor.onKey(new KeyboardEvent("keydown", { key, ctrlKey: true, ...more }));
 const saved = () => actions.save.mock.lastCall![0];
+/** Long enough for everything that happens by itself after a change. */
+const settle = () => vi.advanceTimersByTime(20_000);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -99,7 +101,7 @@ describe("editing", () => {
       boxes()[1]!.dispatchEvent(new Event("input"));
     }
     expect(actions.save).not.toHaveBeenCalled();
-    vi.runAllTimers();
+    settle();
     expect(actions.save).toHaveBeenCalledTimes(1);
     expect(saved().items[1]!.text).toBe("Buy");
   });
@@ -107,7 +109,7 @@ describe("editing", () => {
   it("saves a tick, also when the note is locked", () => {
     open({ locked: true });
     ticks()[1]!.click();
-    vi.runAllTimers();
+    settle();
     expect(saved().items[1]!.done).toBe(true);
   });
 
@@ -155,19 +157,19 @@ describe("undo", () => {
     const editor = open(part);
     const before = editor.read();
     change(editor);
-    vi.runAllTimers();
+    settle();
     const after = editor.read();
     expect(after).not.toEqual(before);
     key(editor, "z");
     expect(editor.read()).toEqual(before);
-    vi.runAllTimers();
+    settle();
     expect(saved()).toEqual(before);
     key(editor, "y");
     expect(editor.read()).toEqual(after);
     button("Undo").click();
     expect(editor.read()).toEqual(before);
     button("Redo").click();
-    vi.runAllTimers();
+    settle();
     expect(saved()).toEqual(after);
     return editor;
   }
@@ -534,10 +536,10 @@ describe("a copy that is put back", () => {
     type(boxes()[0]!, "!");
     old.close();
     const editor = open(list("back"));
-    vi.runAllTimers();
+    settle();
     expect(actions.save).not.toHaveBeenCalled();
     type(boxes()[0]!, "?");
-    vi.runAllTimers();
+    settle();
     expect(actions.save).toHaveBeenCalledTimes(1);
     expect(saved().items[0]!.text).toBe("back?");
     key(editor, "z");
@@ -582,7 +584,7 @@ describe("hiding the headings", () => {
     expect(visible()[0]).toBe("Saturday errands");
     button("Hide subheading").click();
     expect(visible()[0]).toBe("Buy milk");
-    vi.runAllTimers();
+    settle();
     expect(saved()).toMatchObject({
       title: "Today", hideTitle: true, subheading: "Saturday errands", hideSubheading: true,
     });
@@ -647,7 +649,7 @@ describe("hiding the headings", () => {
     open();
     button("Look and layout").click();
     toggle("Title");
-    vi.runAllTimers();
+    settle();
     expect(saved()).toMatchObject({ title: "Today", hideTitle: true, hideSubheading: false });
   });
 
@@ -700,7 +702,7 @@ describe("dragging items", () => {
     layOut();
     drag(2, 40, 30);
     expect(order(editor)).toEqual(["Ask about fees", "Buy milk", "Call the bank"]);
-    vi.runAllTimers();
+    settle();
     expect(saved().items[0]!.text).toBe("Ask about fees");
   });
 

@@ -4,6 +4,8 @@ export interface Item {
   kind: Kind;
   text: string;
   done: boolean;
+  /** The day it is due, like "2026-01-09". Only an item with a tickbox can have one. */
+  due?: string;
 }
 
 export interface Style {

@@ -1,6 +1,8 @@
 import { COMMAND, letterOf } from "./browser-keys";
 import { caretOf, indexAt } from "./caret";
 import { inkFor } from "./colour";
+import { dateChoice } from "./date-choice";
+import { watchDay } from "./dates";
 import { el, fit, icon } from "./dom";
 import { History } from "./history";
 import { FULL, ItemList, sameItem } from "./items";
@@ -51,6 +53,9 @@ interface Heading {
 const SAVE_DELAY = 250;
 const UNDO_SECONDS = 10;
 const FOUND_SECONDS = 2;
+/** The height of the strip along the top, and the space below a choice, in pixels. */
+const BAR = 28;
+const EDGE = 4;
 
 export class NoteEditor {
   private readonly title: Heading;
@@ -80,6 +85,8 @@ export class NoteEditor {
   private style: Style;
   private locked: boolean;
   private panel?: HTMLElement;
+  /** The choice of a date that is open, and the item it is for. */
+  private dates?: { choice: HTMLElement; row: HTMLElement; cursor: [number, number] };
   private saveTimer?: number;
   private closeTimer?: number;
   private foundTimer?: number;
@@ -110,6 +117,7 @@ export class NoteEditor {
       openLink: (address) => {
         actions.openLink(address).catch(() => this.say("notice", "The link could not be opened."));
       },
+      chooseDate: (row, now, set) => this.openDates(row, now, set),
     });
     this.items.finishedLast = content.finishedLast;
     this.history = new History<Undoable, Cursor | null>(this.undoable(), sameNote);
@@ -221,6 +229,14 @@ export class NoteEditor {
       if (e.inputType === "historyUndo") this.undo();
       else this.redo();
     }, { signal: this.gone.signal });
+    // A click or the Tab key somewhere else on the note closes the choice of a date.
+    const elsewhere = (to: EventTarget | null) => {
+      if (this.dates && to instanceof Node && !this.dates.choice.contains(to)) this.closeDates(false);
+    };
+    this.root.addEventListener("pointerdown", (e) => elsewhere(e.target), first);
+    this.root.addEventListener("focusin", (e) => elsewhere(e.target), first);
+    // Someone can leave a note open for weeks without touching it.
+    this.gone.signal.addEventListener("abort", watchDay(() => this.items.newDay()));
   }
 
   /** Keys that work anywhere in the note. Returns true when it used the key. */
@@ -254,6 +270,7 @@ export class NoteEditor {
   fitAll(): void {
     fit(this.title.box, this.subheading.box);
     this.items.fitAll();
+    this.placeDates();
   }
 
   undo(): void {
@@ -276,6 +293,7 @@ export class NoteEditor {
 
   private show(step: { state: Undoable; cursor: Cursor | null } | undefined): void {
     if (!step) return;
+    this.closeDates(false);
     const { state, cursor } = step;
     this.title.box.value = state.title;
     this.subheading.box.value = state.subheading;
@@ -384,6 +402,7 @@ export class NoteEditor {
   /** Draws attention to this note, and to one item when there is one. */
   point(item: At | null): void {
     if (this.panel) this.togglePanel();
+    this.closeDates(false);
     if (item) this.items.point(item);
     else this.focusFirst();
     this.root.classList.remove("found");
@@ -598,7 +617,56 @@ export class NoteEditor {
     this.panel.querySelector<HTMLElement>(".headings input")?.focus();
   }
 
+  private openDates(row: HTMLElement, now: string | undefined, set: (due?: string) => void): void {
+    const again = this.dates?.row === row;
+    this.closeDates(true);
+    // The label also closes what it opened.
+    if (again) return;
+    const text = row.querySelector("textarea")!;
+    const choice = dateChoice(now, (day) => {
+      this.closeDates(true);
+      // Undo puts the cursor back in this item.
+      this.before = this.cursor();
+      set(day);
+    });
+    choice.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      this.closeDates(true);
+    });
+    this.dates = { choice, row, cursor: [text.selectionStart, text.selectionEnd] };
+    row.classList.add("dating");
+    this.root.append(choice);
+    this.placeDates();
+    choice.querySelector("button")!.focus();
+  }
+
+  /** Below the item, or above it when there is no room, and never outside the note. */
+  private placeDates(): void {
+    if (!this.dates) return;
+    const { choice, row } = this.dates;
+    const [note, item] = [this.root.getBoundingClientRect(), row.getBoundingClientRect()];
+    const [top, bottom] = [item.top - note.top, item.bottom - note.top];
+    const [tall, most] = [choice.offsetHeight, note.height - EDGE];
+    const best = bottom + tall <= most || top - tall < BAR ? bottom : top - tall;
+    choice.style.top = `${Math.max(BAR, Math.min(best, most - tall))}px`;
+  }
+
+  /** `back` puts the cursor in the item again, where it was. */
+  private closeDates(back: boolean): void {
+    if (!this.dates) return;
+    const { choice, row, cursor } = this.dates;
+    this.dates = undefined;
+    row.classList.remove("dating");
+    choice.remove();
+    if (!back || !row.isConnected) return;
+    const text = row.querySelector("textarea")!;
+    text.focus();
+    text.setSelectionRange(...cursor);
+  }
+
   private async delete(): Promise<void> {
+    this.closeDates(false);
     // The newest typing must be in the note that can be brought back.
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;

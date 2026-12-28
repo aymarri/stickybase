@@ -1,6 +1,7 @@
 //! Note data and the rules for changing it. Nothing here touches files or windows.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use time::{Date, Month};
 
 pub const FORMAT_VERSION: u32 = 1;
 pub const DEFAULT_WIDTH: f64 = 280.0;
@@ -33,6 +34,23 @@ pub struct Item {
     pub text: String,
     #[serde(default)]
     pub done: bool,
+    /// The day it is due, like `2026-01-09`, without a time or a time zone. Versions before
+    /// 1.1.0 did not have this.
+    #[serde(
+        default,
+        deserialize_with = "text_or_nothing",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub due: Option<String>,
+}
+
+/// Anything else than text becomes nothing, because one bad date must not make the whole
+/// file unreadable.
+fn text_or_nothing<'de, D: Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
+    Ok(match serde_json::Value::deserialize(from)? {
+        serde_json::Value::String(text) => Some(text),
+        _ => None,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -219,6 +237,7 @@ impl Board {
                     kind: ItemKind::Tick,
                     text: String::new(),
                     done: false,
+                    due: None,
                 }],
                 ..look
             },
@@ -341,7 +360,9 @@ impl Content {
             truncate(&mut item.text);
             if item.kind == ItemKind::Text {
                 item.done = false;
+                item.due = None;
             }
+            item.due = item.due.take().filter(|day| is_day(day));
         }
         self.style = self.style.cleaned();
         self
@@ -384,6 +405,26 @@ fn truncate(text: &mut String) {
     if let Some((end, _)) = text.char_indices().nth(MAX_TEXT) {
         text.truncate(end);
     }
+}
+
+/// A real day, written as `2026-01-09`.
+fn is_day(value: &str) -> bool {
+    let parts: Vec<&str> = value.split('-').collect();
+    let [year, month, day] = parts[..] else {
+        return false;
+    };
+    let digits = |text: &str, many: usize| {
+        (text.len() == many && text.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| text.parse::<u16>().ok())
+            .flatten()
+    };
+    let (Some(year), Some(month), Some(day)) = (digits(year, 4), digits(month, 2), digits(day, 2))
+    else {
+        return false;
+    };
+    // Nobody means an earlier year. It is a typing mistake.
+    let month = Month::try_from(month as u8);
+    year >= 1900 && month.is_ok_and(|m| Date::from_calendar_date(year.into(), m, day as u8).is_ok())
 }
 
 fn is_colour(value: &str) -> bool {
