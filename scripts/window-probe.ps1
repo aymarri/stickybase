@@ -6,7 +6,7 @@ $Out = (New-Item -ItemType Directory -Force "window-probe").FullName
 Clear-Screen
 Start-Process notepad; [void](Wait-For { Windows-Of notepad }); Start-Sleep 2
 $app = @(Windows-Of notepad)[0]; $b = [W]::Client($app)
-$names = "conhost.exe", "OpenConsole.exe", "WindowsTerminal.exe", "wt.exe", "cmd.exe", "powershell.exe", "pwsh.exe"
+$unused = "conhost.exe", "OpenConsole.exe", "WindowsTerminal.exe", "wt.exe", "cmd.exe", "powershell.exe", "pwsh.exe"
 function Measure-It([string]$what) {
   "== $what"
   Click ([int](($b.L + $b.R) / 2)) ([int](($b.T + $b.B) / 2))
@@ -30,10 +30,6 @@ function Measure-It([string]$what) {
   Unregister-Event starts; Get-Event | Remove-Event
   "RESULT $what | keyboard taken $taken times in 125 s"
 }
-$key = "HKCU:\Console\%%Startup"
-"default terminal before: $((Get-ItemProperty $key -ErrorAction SilentlyContinue).DelegationTerminal)"
-Measure-It "as it is"
-[void](New-Item $key -Force)
-foreach ($name in "DelegationConsole", "DelegationTerminal") { Set-ItemProperty $key $name "{B23D10C0-E52E-411E-9D5B-C09FDF709C7D}" }
-Measure-It "the old console window as the default"
+Measure-It "without wsl, part 1"
+Measure-It "without wsl, part 2"
 Shot "end"

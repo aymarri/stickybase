@@ -157,9 +157,16 @@ function Saved {
 $v = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
 "Windows build $($v.CurrentBuild).$($v.UBR), $env:PROCESSOR_ARCHITECTURE"
 
+# GitHub's own tool on the Windows 11 machines starts wsl.exe every 30 seconds. That opens a terminal,
+# which has the keyboard for up to half a second. Letters typed at that moment went there, in Notepad
+# and Edge too. Windows now starts systray.exe in its place, which does nothing and has no window.
+$instead = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe"
+[void](New-Item $instead -Force); Set-ItemProperty $instead Debugger "$env:SystemRoot\System32\systray.exe"
+Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue
+
 # These open by themselves on the Windows 11 machines, at any time, and take a click that was
-# meant for a note: an offer to install Linux, and a dialog left over from setting them up.
-[void](Start-Job { while ($true) { Stop-Process -Name wsl, WWAHost, SystemPropertiesPerformance -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } })
+# meant for a note: the welcome screen, and a dialog left over from setting them up.
+[void](Start-Job { while ($true) { Stop-Process -Name WWAHost, SystemPropertiesPerformance -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } })
 
 # Build machines start with terminals open, and Windows 11 ones show the welcome screen
 # and then the Start menu on top of everything. Looks at the middle of the screen and
