@@ -151,7 +151,7 @@ Text that you delete stays on your computer for a while, in deleted notes and in
 | macOS | Builds, but nobody has run it on a real Mac |
 | Display scaling | At 150%, a note grows with everything else, stays on the screen and keeps its size after a restart |
 | Several screens | Not tried with real monitors yet. At GitHub, a note moves into view when its part of the screen disappears, and goes back to its place when that part returns. |
-| Memory | Stickybase itself used 3 to 4.5 MB with one note and 5 MB with three on Windows 11. It draws notes with WebView2, a part of Windows that Task Manager lists separately. Together they used about 50 to 84 MB with one note and 80 to 122 MB with three. Find or add adds about 25 to 35 MB once you have opened it. |
+| Memory | Stickybase itself used 3 to 4.5 MB with one note and 5 MB with three on Windows 11. It draws notes with WebView2, a part of Windows that Task Manager lists separately. Together they used about 60 MB with one note and 100 MB with three, a minute after starting. That differed a lot between test machines: 40 to 84 MB and 72 to 122 MB. Find or add needs about 25 MB more, and gives it back when you haven't opened it for 5 minutes. |
 | Processor | Almost nothing when you are not using it |
 
 ## More

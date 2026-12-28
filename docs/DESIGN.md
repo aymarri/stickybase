@@ -155,7 +155,7 @@ The list of what is due shows items that aren't ticked, with the oldest date fir
 
 Going to a note uses the same Windows function as Win+D, and then gives the note the keyboard. The note never comes in front of an app. The desktop takes the keyboard for itself a moment after it is shown, so the app checks until the note has kept it for a quarter of a second.
 
-Loading the window's page takes up to half a second, and letters typed in that time are lost. So closing the window only hides it at first, and it opens again at once. The hidden page needs about 25 to 35 MB, so after 5 minutes without use the window really closes. The next opening then loads the page again. Someone who never opens it pays nothing.
+Loading the window's page takes up to half a second, and letters typed in that time are lost. So closing the window only hides it at first, and it opens again at once. The hidden page needs about 25 MB, so after 5 minutes without use the window really closes. The next opening then loads the page again. Someone who never opens it pays nothing.
 
 On Windows, Ctrl+Alt is the same as the AltGr key, which types letters on many keyboards. Ctrl+Alt+N would stop people from writing ń on a Polish keyboard. The app looks at every keyboard layout that is installed, doesn't take keys that type a letter, and says so in Settings.
 
@@ -164,6 +164,32 @@ On Windows, Ctrl+Alt is the same as the AltGr key, which types letters on many k
 For each note the app saves its home, which is the place where a person last put it, and the screen that was on. When that screen goes away, the note moves onto one that is left, and the saved home doesn't change. When the screen is back, the note goes home. The app waits until the screens have been quiet for a moment, because Windows reports several changes when one is plugged in.
 
 Only a person can change the home, by dragging, resizing or using the arrow keys on the top strip. <kbd>Win</kbd> + <kbd>Shift</kbd> + an arrow key also counts. Windows does that move itself and doesn't tell the app who asked, so the app accepts the new place when the note's own screen is still there, no screen has changed, and the note has been still for three seconds.
+
+## Memory
+
+Nearly all of the memory is for WebView2. The app itself needs 3 to 5 MB on an ordinary Windows PC, and about 15 MB on the ARM test machines, where Windows has to translate it.
+
+Windows has two numbers. Task Manager shows how much is in the computer's memory chips at that moment (private working set). The other is how much the programs have reserved (private bytes). A setting that lowers only the first frees nothing, so version 1.2.0 was measured with both.
+
+These are middle values in MB, from GitHub's Windows 11 and Windows Server 2025 machines. Each machine ran the versions in turns.
+
+| Situation | Task Manager, 1.1.0 | Task Manager, 1.2.0 | Reserved, 1.1.0 | Reserved, 1.2.0 |
+|---|---|---|---|---|
+| One note, after a minute | 64 | 64 | 109 | 110 |
+| One note, 6 minutes after Find or add was closed | 40 | 36 | 136 | 112 |
+| Three notes, after a minute | 102 | 103 | 171 | 174 |
+
+There were 12 measurements of each, on 6 machines. Only the second row really differs: 21 to 32 MB less was reserved each time. Task Manager shows less of it, because Windows moves memory to disk by itself after a few minutes without use.
+
+Three other ideas were tried and are not in the app:
+
+| Idea | Task Manager | Reserved | Why not |
+|---|---|---|---|
+| Asking WebView2 to use less while a note rests (`MemoryUsageTargetLevel`) | 36 MB less with one note, 72 MB less with three | About 1 MB more | It frees nothing. The memory is only moved out of the chips |
+| Pausing hidden notes (`TrySuspend`) | 71 MB less with three hidden notes | 5 MB less | The same, and a paused note can't answer Find or add |
+| Letting notes share a browser process (`--renderer-process-limit=1`) | 14 MB less with three notes | 25 MB less | It does free memory. But if the shared process crashes, the notes in it go blank together. Measured 4 times on 2 machines |
+
+The limit has to be set by the app. Setting it through the `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` variable had no effect.
 
 ## Privacy and security
 
@@ -310,12 +336,12 @@ Measured on 26 to 28 December 2026 on GitHub's Windows 11 (build 26200) and Wind
 | Bringing back a deleted note after quitting | Passes on both machines, with the same text, look and place |
 | Going back to a daily copy, and undoing that | Passes on both machines, while the note stays open |
 | Keyboard only: reach a note, move, resize, add, switch, open Help | Passes on both machines |
-| Memory, app and web view together, private working set | About 50 to 84 MB with one note, 80 to 122 MB with three |
+| Memory, app and web view together, as Task Manager shows it | About 60 MB with one note and 100 MB with three. It differed from 40 to 84 MB and from 72 to 122 MB. See [Memory](#memory) |
 | Find or add over another app, with typing straight after the keys | Works in all of 206 tries on Windows Server 2025 |
 | Going to a note, from another app or with the desktop shown | Works in all of 51 tries on both machines. The note can be seen within 0.13 s and has the keyboard within 0.16 s |
 | Searching 10,000 items, in Chromium | 9 to 63 ms for each letter |
-| Memory of Find or add, once it has been opened | About 25 to 35 MB |
-| The same measurement after opening Find or add, 1.0.0 and 1.1.0 | 79 to 106 MB with one note in 1.0.0, 79 to 108 MB in 1.1.0 |
+| Find or add, after 5 minutes without use | It closes for good on both machines, and the keys open it again in about 0.4 s |
+| The cross that closes a deleted note, and Undo after 5 seconds | Passes on both machines. The icon's menu still brings the note back |
 | Setting, changing, removing and undoing a date, with the mouse and with only the keyboard | Passes on both machines. The date is there after a restart and after going back to a copy |
 | The day changes while nobody touches the note, by moving the computer to a time zone 26 hours further on | The label turned red after 2 to 24 s, and nothing was saved |
 | Typing a web address 30 times on each machine | Every letter arrived each time |

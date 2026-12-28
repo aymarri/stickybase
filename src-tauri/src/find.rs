@@ -25,7 +25,7 @@ use tauri::{
 
 const LABEL: &str = "find";
 const PATIENCE: Duration = Duration::from_secs(5);
-/// How long the window stays ready after it was closed. Its page needs about 25 to 35 MB.
+/// How long the window stays ready after it was closed. Its page needs about 25 MB.
 const KEEP_READY: Duration = Duration::from_secs(5 * 60);
 /// Closing it for good takes a moment. A new one can't be made before that.
 const CLOSING: Duration = Duration::from_secs(2);
