@@ -80,7 +80,6 @@ pub fn undo_delete(app: &AppHandle) -> tauri::Result<()> {
 fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
     let window = WebviewWindowBuilder::new(app, label(note.id), WebviewUrl::default())
         .title("Stickybase")
-        .additional_browser_args(&crate::probe::args())
         .inner_size(note.frame.width, note.frame.height)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
         .background_color(colour(&note.content.style.background))

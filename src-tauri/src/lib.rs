@@ -5,7 +5,6 @@ mod find;
 mod info;
 mod notes;
 mod placement;
-mod probe;
 mod settings;
 mod shortcut;
 mod startup;
