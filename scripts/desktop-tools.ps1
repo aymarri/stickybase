@@ -143,6 +143,27 @@ function Shot([string]$name) {
 function Windows-Of([string]$name) { $ids = @(Get-Process $name -ErrorAction SilentlyContinue | ForEach-Object Id); if ($ids) { [W]::Of([int[]]$ids) } }
 # What is in front at a point, and whether the app meant to be there was minimised.
 function Front($x, $y) { "$([W]::Cls([W]::At($x, $y))), app minimised: $([W]::IsIconic($app))" }
+# Right after they start, the machines can need much longer than 10 seconds to open Notepad. Once it
+# had not opened by then, and the check stopped. Says how long it took, and starts it again if it closed.
+function Open-Notepad([string]$file = "") {
+  $from = Get-Date
+  if ($file) { Start-Process notepad $file } else { Start-Process notepad }
+  $next = (Get-Date).AddSeconds(30)
+  while (((Get-Date) - $from).TotalSeconds -lt 120) {
+    if (Windows-Of notepad) {
+      $took = [int]((Get-Date) - $from).TotalSeconds
+      if ($took -ge 10) { Write-Host "  Notepad needed $took s to open" }
+      return
+    }
+    if ((Get-Date) -ge $next -and -not (Get-Process notepad -ErrorAction SilentlyContinue)) {
+      if ($file) { Start-Process notepad $file } else { Start-Process notepad }
+      $next = (Get-Date).AddSeconds(30)
+    }
+    Start-Sleep -Milliseconds 200
+  }
+  Shot "no Notepad"
+  throw "Notepad did not open in 2 minutes. That is this machine and not Stickybase."
+}
 function Note { @(Windows-Of stickybase)[0] }
 function Rect($h) { $r = New-Object W+RECT; [void][W]::GetWindowRect($h, [ref]$r); $r }
 function Click($x, $y) { [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 150; [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 400 }

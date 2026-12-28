@@ -29,8 +29,7 @@ Shot "first run"
 Check "nothing covers it to begin with" ([W]::At($mid[0], $mid[1]) -eq $note) ([W]::Cls([W]::At($mid[0], $mid[1])))
 
 # An app over the right half of the note leaves the left half to click on.
-Start-Process notepad
-[void](Wait-For { Windows-Of notepad })
+Open-Notepad
 Start-Sleep 1
 $app = @(Windows-Of notepad)[0]
 [void][W]::ShowWindow($app, 9)
@@ -338,7 +337,7 @@ Shot "copied"
 $file = "$env:TEMP\copied.txt"
 function Pasted {
   Set-Content $file "" -NoNewline
-  Start-Process notepad $file; [void](Wait-For { Front-Is (@(Windows-Of notepad)[0]) } 10); Start-Sleep 2
+  Open-Notepad $file; [void](Wait-For { Front-Is (@(Windows-Of notepad)[0]) } 10); Start-Sleep 2
   Keys "^a"; Keys "^v"; Keys "^s"; [void](Wait-For { (Get-Item $file).Length -gt 0 } 5)
   Stop-Process -Name notepad -Force; Start-Sleep 1
   (Get-Content $file -Encoding utf8) -join "/"
@@ -422,7 +421,7 @@ Shot "copies removed"
 # Find or add, from inside another app.
 function Front-Is($h) { Wait-For { $h -and [W]::GetForegroundWindow() -eq $h } 5 }
 Clear-Screen
-Start-Process notepad; [void](Wait-For { Windows-Of notepad }); Start-Sleep 1
+Open-Notepad; Start-Sleep 1
 $app = @(Windows-Of notepad)[0]
 [void][W]::ShowWindow($app, 3); Start-Sleep 1
 $c = [W]::Client($note); $mid = @([int](($c.L + $c.R) / 2), [int](($c.T + $c.B) / 2))
