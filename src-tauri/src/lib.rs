@@ -5,6 +5,7 @@ mod find;
 mod info;
 mod notes;
 mod placement;
+mod probe;
 mod settings;
 mod shortcut;
 mod startup;
@@ -84,6 +85,7 @@ pub fn run() {
             tray::create(handle)?;
             windows::open_all(handle)?;
             shortcut::set_up(handle);
+            probe::start(handle);
             Ok(())
         })
         .build(tauri::generate_context!())

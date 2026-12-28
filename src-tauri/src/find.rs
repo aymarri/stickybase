@@ -104,7 +104,12 @@ pub fn put_away(window: &WebviewWindow) {
     let window = window.clone();
     thread::spawn(move || {
         let rest = window.state::<Rest>();
-        if rest.is_over(turn, KEEP_READY) && window.destroy().is_err() {
+        let wait = if crate::probe::on("find") {
+            Duration::from_secs(20)
+        } else {
+            KEEP_READY * 100
+        };
+        if rest.is_over(turn, wait) && window.destroy().is_err() {
             rest.closed();
         }
     });
