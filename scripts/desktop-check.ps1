@@ -251,6 +251,92 @@ Start-Sleep 2; Stop-Process -Name msedge, chrome, firefox -Force -ErrorAction Si
 foreach ($try in 1..4) { if ((States) -eq "one,two,three") { break }; Keys "^z"; Start-Sleep 1 }
 Check "the address can be undone too" (Has "one,two,three") (States)
 
+# Dates. The day is read from the clock of this machine, as the note does.
+function Dates { (@((Saved).notes[0].items) | ForEach-Object { "$($_.text) $($_.due)".Trim() }) -join "," }
+function Has-Dates([string]$items) { Wait-For { (Dates) -eq $items } 5 }
+function Day($date) { $date.ToString("yyyy-MM-dd") }
+function Full($date) { $date.ToString("dddd d MMMM yyyy", [Globalization.CultureInfo]::InvariantCulture) }
+$date = Get-Date
+[void](Click-Part $note "Item" "Edit"); Keys "{DOWN}"; Keys "^d"
+Shot "choosing a date"
+[void](Click-Part $note "Tomorrow" "Button")
+Check "Ctrl+D and a click give an item a date" (Has-Dates "one,two $(Day $date.AddDays(1)),three") (Dates)
+Check "it has a label" (Wait-For { @(Parts $note "Due $(Full $date.AddDays(1))" "Button").Count -eq 1 } 5) (Page-Text $note)
+Keys "^z"; Check "the date can be undone" (Has-Dates "one,two,three") (Dates)
+Keys "^d"; [void](Click-Part $note "Pick a date" "Button")
+Shot "calendar"
+Keys "{DOWN}{RIGHT}"; Keys "{ENTER}"
+Check "a day can be picked in the calendar with the arrow keys" (Has-Dates "one,two $(Day $date.AddDays(8)),three") (Dates)
+Keys "^d"; [void](Click-Part $note "Pick a date" "Button"); [void](Click-Part $note (Full $date.AddDays(9)) "Button")
+Check "and with a click" (Has-Dates "one,two $(Day $date.AddDays(9)),three") (Dates)
+Keys "^d"; [void](Click-Part $note "Remove date" "Button")
+Check "and removed" (Has-Dates "one,two,three") (Dates)
+Keys "^d"; Keys "{ENTER}"
+Check "and set with only the keyboard, with the cursor back in the item" (Has-Dates "one,two $(Day $date),three") (Dates)
+Keys "^d"; Keys "{ESC}"; Keys "!"
+Check "Escape closes the choice and typing goes on" (Has-Dates "one,two! $(Day $date),three") (Dates)
+Keys "{BACKSPACE}"; [void](Has-Dates "one,two $(Day $date),three")
+Shot "a date"
+# Another time zone, 26 hours further on, stands in for midnight. Nobody touches the note.
+$zone = (Get-TimeZone).Id
+tzutil /s "Dateline Standard Time"; [W]::ClockChanged()
+[void](Click-Part $note "Item" "Edit"); Keys "{DOWN}"; Start-Sleep 65
+Keys "^d"; Keys "{ENTER}"; $there = [DateTime]::UtcNow.AddHours(-12)
+Check "today is the day in this time zone" (Has-Dates "one,two $(Day $there),three") (Dates)
+[void][W]::SetCursorPos(5, 400)
+$written = (Get-Item "$env:APPDATA\io.github.aymarri.stickybase\notes.json").LastWriteTimeUtc
+tzutil /s "Line Islands Standard Time"; [W]::ClockChanged(); $from = Get-Date
+Check "a label turns late by itself when the day changes" (Wait-For { @(Parts $note "Late. Due $(Full $there)" "Button").Count -eq 1 } 75) (Page-Text $note)
+"  took $([int]((Get-Date) - $from).TotalSeconds) s"
+Check "and that saves nothing" ((Get-Item "$env:APPDATA\io.github.aymarri.stickybase\notes.json").LastWriteTimeUtc -eq $written)
+Shot "late"
+tzutil /s $zone; [W]::ClockChanged(); Start-Sleep 1
+Stop-Process -Name stickybase -Force; Start-Sleep 1; Start-Process $exe
+[void](Wait-For { Note } 20); Start-Sleep 3; $note = Note
+Check "the date is there after a restart" (Has-Dates "one,two $(Day $there),three") (Dates)
+
+# Copying a note as text, and pasting it in Notepad.
+$letters = "Caf`u{e9} `u{65e5}`u{672c} `u{1f44d}"
+[void](Click-Part $note "Item" "Edit"); Keys "{DOWN 2}{END}"; Set-Clipboard " $letters"; Keys "^v"
+[void](Has "one,two,three $letters")
+$before = @(Windows-Of stickybase).Count + @(Windows-Of msedgewebview2).Count
+Keys "^+c"
+Check "Ctrl+Shift+C says that it copied" (Wait-For { @(Parts $note "Copied").Count -ge 1 } 3) (Page-Text $note)
+Check "and opens no developer tools" (@(Windows-Of stickybase).Count + @(Windows-Of msedgewebview2).Count -eq $before)
+Shot "copied"
+$file = "$env:TEMP\copied.txt"
+function Pasted {
+  Set-Content $file "" -NoNewline
+  Start-Process notepad $file; [void](Wait-For { Front-Is (@(Windows-Of notepad)[0]) } 10); Start-Sleep 2
+  Keys "^a"; Keys "^v"; Keys "^s"; [void](Wait-For { (Get-Item $file).Length -gt 0 } 5)
+  Stop-Process -Name notepad -Force; Start-Sleep 1
+  (Get-Content $file -Encoding utf8) -join "/"
+}
+function Front-Is($h) { Wait-For { $h -and [W]::GetForegroundWindow() -eq $h } 5 }
+$lines = "$text/$(if ((Saved).notes[0].subheading) { "$((Saved).notes[0].subheading)/" })/[ ] one/[ ] two (due $($there.ToString('ddd d MMM yyyy', [Globalization.CultureInfo]::InvariantCulture)))/[ ] three $letters"
+$pasted = Pasted
+Check "Notepad gets every line and letter" ($pasted -eq $lines) "$pasted, not $lines"
+Set-Clipboard "x"
+[void](Click-Part $note "Look and layout" "Button"); [void](Click-Part $note "Copy as text" "Button"); Start-Sleep 1
+Check "the button in the panel copies the same" (((Get-Clipboard) -join "/") -eq $lines) "$((Get-Clipboard) -join '/')"
+[void](Click-Part $note "Item" "Edit"); Keys "^z"
+Check "copying is not a step to undo" (Has "one,two,three") (States)
+
+# All settings, from the panel.
+function Settings-Page { @(Windows-Of stickybase | Where-Object { $_ -ne $note })[0] }
+function All-Settings { [void](Click-Part $note "Look and layout" "Button"); [void](Click-Part $note "All settings" "Button") }
+function Is-Settings { (Wait-For { Settings-Page } 10) -and (Front-Is (Settings-Page)) -and -not [W]::IsIconic((Settings-Page)) -and (Wait-For { (Page-Text (Settings-Page)) -match "Copies of your notes" } 5) }
+All-Settings
+Check "All settings opens Settings with the keyboard in it" (Is-Settings) ([W]::Cls([W]::GetForegroundWindow()))
+Shot "all settings"
+All-Settings
+Check "also when it is open already" (Is-Settings) ([W]::Cls([W]::GetForegroundWindow()))
+[void][W]::ShowWindow((Settings-Page), 6); Start-Sleep 1
+[void](Click-Part $note "Look and layout" "Button"); Keys "{TAB 15}"; Keys "{ENTER}"
+Check "and when it is minimised, with only the keyboard" (Is-Settings) ([W]::Cls([W]::GetForegroundWindow()))
+[W]::Close((Settings-Page)); [void](Wait-For { -not (Settings-Page) } 5)
+Clear-Screen
+
 # A deleted note, after quitting.
 $all = @((Saved).notes)[0] | ConvertTo-Json -Depth 9 -Compress
 Press-Button $note 16
@@ -289,6 +375,7 @@ Check "and typing in it is saved" (Wait-For { (States) -like "*!*" } 5) (States)
 [void][W]::ShowWindow($page, 9); Start-Sleep 1
 Use-Copy "*Before you went back*"
 Check "going back can be undone" (Has $now) (States)
+Check "with the date" ((Dates) -eq "one,two $(Day $there),three") (Dates)
 [void](Click-Part (Page) "Remove deleted notes and old copies" "Button")
 [void](Click-Part (Page) "Remove for good" "Button")
 Check "old copies can be removed" (Wait-For { @(Get-ChildItem $folder).Count -eq 0 } 5) "$(Get-ChildItem $folder)"
@@ -336,6 +423,14 @@ Keys "!"
 Check "the keyboard is in the item" (Has "$now,from find!") (States)
 Keys "^z"; Start-Sleep 1; Keys "^z"
 Check "the note can undo what was added" (Has $now) (States)
+Keys "^f"; [void](Wait-For { Page } 10); [void](Front-Is (Page)); Start-Sleep 1
+Check "without a search it lists what is due" (Wait-For { (Page-Text (Page)) -match "(Late|Today) \| .*two" } 5) (Page-Text (Page))
+Shot "due"
+[void](Click-Part (Page) "two" "CheckBox")
+Check "an item can be ticked in that list" (Has $now.Replace("two", "*two")) (States)
+[void](Click-Part (Page) "two" "CheckBox")
+Check "and unticked again" (Has $now) (States)
+Keys "{ESC}"; [void](Wait-For { -not (Page) } 5)
 [W]::WinD(); Start-Sleep 2
 "  Win+D brings the app back: $(-not [W]::IsIconic($app))"
 [void](Pick-From-Menu "Settings" { Page }); Start-Sleep 2

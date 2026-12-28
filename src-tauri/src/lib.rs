@@ -44,6 +44,7 @@ pub fn run() {
             commands::nudge,
             commands::next_note,
             commands::open_help,
+            commands::open_settings,
             commands::open_find,
             commands::open_link,
             find::take_edits,

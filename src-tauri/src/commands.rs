@@ -128,6 +128,11 @@ pub async fn open_help(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn open_settings(app: AppHandle) -> Result<(), String> {
+    info::open(&app, "settings").map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub async fn open_find(app: AppHandle) -> Result<(), String> {
     find::open(&app, "find").map_err(|e| e.to_string())
 }

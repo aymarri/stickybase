@@ -92,9 +92,11 @@ The buttons appear when you point at a note.
 | Add a line without a tickbox | Click **Text** |
 | Undo or redo | Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> or <kbd>Ctrl</kbd> + <kbd>Y</kbd>, or click the curved arrows at the top |
 | Reorder items | Drag the dots on the left of an item. An outline shows where it will land. |
+| Give an item a date | Point at it and click the calendar, or press <kbd>Ctrl</kbd> + <kbd>D</kbd> |
 | Remove all finished items | Click **Clear finished** below your items |
 | Open a link | Click the small arrow at the end of the item |
 | Change colour, font or text size | Click the palette |
+| Copy a note as plain text | Click the palette, then **Copy as text** |
 | Hide the title or subheading | Point at it and click the crossed-out eye at its end. Your items move up, and you can drag any of them to the very top. |
 | Bring it back | Click **+ Title** or **+ Subheading** below your items. Your text is still there. |
 | Keep it in place | Click the padlock. You can still tick and type. |
@@ -110,6 +112,7 @@ Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> in any app. A small window
 
 - **To write something down,** type it, choose a note and press <kbd>Enter</kbd>. Press <kbd>Esc</kbd> and you are back in your app.
 - **To find something,** type a word in the second box. You can tick an item right there, or click it to see it on your desktop.
+- **To see what is due,** leave the second box empty. Everything with a date is listed, from all your notes, with the most overdue first.
 
 On a Mac the keys are <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd>. You can change them or turn them off in **Settings**. The window also opens from the Stickybase icon, and with <kbd>Ctrl</kbd> + <kbd>F</kbd> on a note.
 
@@ -152,7 +155,7 @@ Text that you delete stays on your computer for a while, in deleted notes and in
 
 ## More
 
-Reminders, sync and Linux are not planned for now. The [design and build plan](docs/DESIGN.md) explains the choices and lists the test results.
+An item can have a date, but nothing pops up when it is due. Pop-up reminders, sync and Linux are not planned for now. The [design and build plan](docs/DESIGN.md) explains the choices and lists the test results.
 
 Stickybase is built with [Tauri 2](https://v2.tauri.app/), Rust and TypeScript. If something doesn't work, [report a problem](https://github.com/aymarri/stickybase/issues/new/choose).
 

@@ -97,7 +97,7 @@ select {
 .results li {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 0 8px;
   padding: 2px 6px;
 }
 
@@ -140,4 +140,57 @@ mark {
 
 input[type="search"] + .hint {
   margin-top: 6px;
+}
+
+/* On the right of the text, or below it in a narrow window. */
+.results li:has(.tags:not(:empty)) {
+  flex-wrap: wrap;
+}
+
+.results li:has(.tags:not(:empty)) .text {
+  flex-basis: 125px;
+}
+
+.tags {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.tags:empty {
+  display: none;
+}
+
+/* The date of an item, and in the list of what is due also the note that it is on. */
+.results :is(.label, .from) {
+  flex: none;
+  margin-top: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.results .late.label {
+  border-color: #b3261e;
+  background: #b3261e;
+  color: #fff;
+  font-weight: 700;
+}
+
+.results .from {
+  flex-shrink: 1;
+  max-width: 120px;
+  border-color: transparent;
+  border-radius: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.due header {
+  border-bottom: 1px solid var(--line);
 }

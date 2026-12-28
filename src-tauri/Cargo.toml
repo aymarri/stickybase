@@ -1,6 +1,6 @@
 [package]
 name = "stickybase"
-version = "1.0.0"
+version = "1.1.0"
 description = "Sticky notes that live on your desktop, behind your apps"
 license = "AGPL-3.0-only"
 repository = "https://github.com/aymarri/stickybase"

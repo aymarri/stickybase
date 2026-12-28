@@ -7,6 +7,7 @@ import { el, fit, icon } from "./dom";
 import { History } from "./history";
 import { FULL, ItemList, sameItem } from "./items";
 import { MAX_TEXT, type At, type Change, type Content, type NoteView, type Style } from "./model";
+import { plainText } from "./plain-text";
 import { stylePanel } from "./style-panel";
 
 /** What a note asks the app to do. */
@@ -23,6 +24,9 @@ export interface Actions {
   nudge(x: number, y: number, wider: number, taller: number): void;
   nextNote(): void;
   help(): void;
+  /** Opens the Settings page. */
+  settings(): void;
+  copy(text: string): Promise<void>;
   /** Opens "Find or add". */
   find(): void;
   /** Opens a web address in the browser. */
@@ -40,7 +44,7 @@ interface Cursor {
 }
 
 /** Each kind of message has its own line, so that one never hides another. */
-type MessageKind = "save-error" | "notice" | "undo";
+type MessageKind = "save-error" | "notice" | "undo" | "copied";
 
 /** A line above the items that can be hidden. Its text is kept while it is hidden. */
 interface Heading {
@@ -53,6 +57,7 @@ interface Heading {
 const SAVE_DELAY = 250;
 const UNDO_SECONDS = 10;
 const FOUND_SECONDS = 2;
+const COPIED_SECONDS = 3;
 /** The height of the strip along the top, and the space below a choice, in pixels. */
 const BAR = 28;
 const EDGE = 4;
@@ -90,6 +95,7 @@ export class NoteEditor {
   private saveTimer?: number;
   private closeTimer?: number;
   private foundTimer?: number;
+  private copiedTimer?: number;
 
   constructor(
     private readonly root: HTMLElement,
@@ -196,7 +202,7 @@ export class NoteEditor {
   close(): void {
     this.gone.abort();
     this.items.stopMoving();
-    for (const timer of [this.saveTimer, this.closeTimer, this.undoTimer]) clearTimeout(timer);
+    for (const timer of [this.saveTimer, this.closeTimer, this.undoTimer, this.copiedTimer]) clearTimeout(timer);
     this.saveTimer = undefined;
   }
 
@@ -248,6 +254,7 @@ export class NoteEditor {
     else if (e.key === "Tab" && e.ctrlKey) this.actions.nextNote();
     else if (letter === "n" && !e.shiftKey) this.actions.newNote();
     else if (letter === "f" && !e.shiftKey) this.actions.find();
+    else if (letter === "c" && e.shiftKey) void this.copy();
     else return false;
     return true;
   }
@@ -612,9 +619,32 @@ export class NoteEditor {
       () => this.togglePanel(),
       [this.headingSwitch("Title", this.title), this.headingSwitch("Subheading", this.subheading)],
       this.finishedSwitch(),
+      [this.panelButton("Copy as text", () => void this.copy()), this.panelButton("All settings", () => this.actions.settings())],
     );
     this.root.append(this.panel);
     this.panel.querySelector<HTMLElement>(".headings input")?.focus();
+  }
+
+  private panelButton(name: string, click: () => void): HTMLElement {
+    const go = () => {
+      this.togglePanel();
+      click();
+    };
+    return el("button", { type: "button", class: "word", click: go }, name);
+  }
+
+  /** The whole note as plain text. Ctrl+C still copies only what is selected. */
+  private async copy(): Promise<void> {
+    if (this.blocked || this.isDeleted()) return;
+    let said = "Copied";
+    try {
+      await this.actions.copy(plainText(this.read()));
+    } catch {
+      said = "The note could not be copied. Try again.";
+    }
+    clearTimeout(this.copiedTimer);
+    this.message("copied", said);
+    this.copiedTimer = window.setTimeout(() => this.message("copied", ""), COPIED_SECONDS * 1000);
   }
 
   private openDates(row: HTMLElement, now: string | undefined, set: (due?: string) => void): void {
@@ -628,7 +658,7 @@ export class NoteEditor {
       // Undo puts the cursor back in this item.
       this.before = this.cursor();
       set(day);
-    });
+    }, () => this.placeDates());
     choice.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();

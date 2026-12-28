@@ -1,5 +1,6 @@
 import { letterOf } from "./browser-keys";
 import { inkFor } from "./colour";
+import { addDays, labelOf, today, watchDay } from "./dates";
 import { el } from "./dom";
 import { MAX_TEXT, type At, type Item } from "./model";
 import { match, wordsOf, type Part } from "./search";
@@ -36,7 +37,16 @@ const MOST = 200;
 /** A longer item is shown from just before the first word that was found. */
 const LONG = 240;
 const NEW_NOTE = "new";
+const LOOKS = "Looks through the titles and items of all your notes.";
 const nameOf = (note: FoundNote) => note.name || "Blank note";
+
+interface Dated {
+  note: FoundNote;
+  item: Item & { due: string };
+  index: number;
+}
+/** Stays the same when the item moves to another place on its note. */
+const dueKey = ({ note, item }: Dated) => JSON.stringify([note.id, item.due, item.text]);
 
 export class FindPage {
   private readonly text = el("input", {
@@ -63,6 +73,8 @@ export class FindPage {
   private found: Found = { notes: [], addTo: null, blocked: false };
   /** The note that was picked here. Until then it is the one that was used last. */
   private chosen?: string;
+  /** What was ticked in the list of what is due. It stays there, so that a mistake can be undone. */
+  private readonly ticked = new Set<string>();
 
   constructor(root: HTMLElement, private readonly actions: FindActions) {
     root.replaceChildren(
@@ -84,11 +96,13 @@ export class FindPage {
       this.count,
       this.results,
     );
+    watchDay(() => this.show());
   }
 
   /** Forgets what was typed, but not the note that was picked. */
   reset(): void {
     this.text.value = this.query.value = "";
+    this.ticked.clear();
     this.say("");
     this.show();
   }
@@ -154,13 +168,66 @@ export class FindPage {
     }
   }
 
-  /** Shows what fits the words, grouped by note. */
+  /** Shows what fits the words, or what is due while there are none. */
   private show(): void {
     const words = wordsOf(this.query.value);
     const kept = document.activeElement?.closest<HTMLElement>("[data-key]")?.dataset.key;
+    if (words.length) this.showFound(words);
+    else this.showDue();
+    if (kept) [...this.results.querySelectorAll<HTMLElement>("[data-key]")].find((e) => e.dataset.key === kept)?.focus();
+  }
+
+  /** Every item with a date that is not done yet, from all notes, the most overdue first. */
+  private showDue(): void {
+    const all: Dated[] = [];
+    for (const note of this.found.notes)
+      note.items.forEach((item, index) => {
+        if (!item.due || !item.text.trim()) return;
+        const dated = { note, item: { ...item, due: item.due }, index };
+        if (!item.done || this.ticked.has(dueKey(dated))) all.push(dated);
+      });
+    // Text in this form sorts by date.
+    all.sort((a, b) => (a.item.due < b.item.due ? -1 : a.item.due > b.item.due ? 1 : 0));
+    const now = today();
+    const next = addDays(now, 1);
+    const shown = all.slice(0, MOST);
+    const groups: [name: string, has: (due: string) => boolean][] = [
+      ["Late", (due) => due < now],
+      ["Today", (due) => due === now],
+      ["Tomorrow", (due) => due === next],
+      ["Later", (due) => due > next],
+    ];
+    this.results.replaceChildren(
+      ...groups.flatMap(([name, has]) => {
+        const rows = shown.filter(({ item }) => has(item.due));
+        if (!rows.length) return [];
+        // In these two, every row would say the same as the heading.
+        const withLabel = name === "Late" || name === "Later";
+        const list = el("ul", {}, ...rows.map((dated) => this.dueRow(dated, withLabel)));
+        return [el("section", { class: `due ${name.toLowerCase()}`, "aria-label": name }, el("header", {}, el("h2", {}, name)), list)];
+      }),
+    );
+    const notes = new Set(all.map(({ note }) => note.id)).size;
+    this.count.textContent = all.length
+      ? `${many(all.length, "item")} with a date, on ${many(notes, "note")}.${all.length > MOST ? ` These are the first ${MOST}.` : ""}`
+      : LOOKS;
+  }
+
+  private dueRow(dated: Dated, withLabel: boolean): HTMLElement {
+    const { note, item, index } = dated;
+    const row = this.row(note, item, index, [], dueKey(dated), withLabel);
+    const from = el("span", { class: "from" }, nameOf(note));
+    from.style.background = note.background;
+    from.style.color = inkFor(note.background);
+    row.querySelector(".tags")!.append(from);
+    return row;
+  }
+
+  /** Shows what fits the words, grouped by note. */
+  private showFound(words: string[]): void {
     let [items, shown, inNotes] = [0, 0, 0];
     const groups: HTMLElement[] = [];
-    for (const note of words.length ? this.found.notes : []) {
+    for (const note of this.found.notes) {
       const rows: HTMLElement[] = [];
       note.items.forEach((item, index) => {
         const parts = match(item.text, words);
@@ -168,7 +235,7 @@ export class FindPage {
         items += 1;
         if (shown >= MOST) return;
         shown += 1;
-        rows.push(this.row(note, item, index, parts));
+        rows.push(this.row(note, item, index, parts, `${note.id}-${index}`));
       });
       const heading = [note.title, note.subheading].some((text) => match(text, words));
       if (rows.length || heading) {
@@ -177,14 +244,11 @@ export class FindPage {
       }
     }
     this.results.replaceChildren(...groups);
-    this.count.textContent = this.summary(words, items, inNotes);
-    if (kept) this.results.querySelector<HTMLElement>(`[data-key="${kept}"]`)?.focus();
+    this.count.textContent = this.summary(items, inNotes);
   }
 
-  private summary(words: string[], items: number, notes: number): string {
-    if (!words.length) return "Looks through the titles and items of all your notes.";
+  private summary(items: number, notes: number): string {
     if (!notes) return "Nothing found.";
-    const many = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
     const more = items > MOST ? ` These are the first ${MOST}. Type more to find fewer.` : "";
     return `${items ? `${many(items, "item")} in ` : ""}${many(notes, "note")}.${more}`;
   }
@@ -217,14 +281,14 @@ export class FindPage {
     );
   }
 
-  private row(note: FoundNote, item: Item, index: number, parts: Part[]): HTMLElement {
+  private row(note: FoundNote, item: Item, index: number, parts: Part[], key: string, withLabel = true): HTMLElement {
     const at: At = { index, text: item.text };
     const text = el(
       "button",
       {
         type: "button",
         class: "text",
-        "data-key": `${note.id}-${index}-text`,
+        "data-key": `${key}-text`,
         title: "Show this on your desktop",
         click: () => void this.go(note.id, at),
       },
@@ -233,12 +297,21 @@ export class FindPage {
     if (item.kind === "text") return el("li", {}, text);
     const tick = el("input", {
       type: "checkbox",
-      "data-key": `${note.id}-${index}`,
+      "data-key": key,
       "aria-label": item.text.slice(0, LONG),
-      change: () => void this.tick(note.id, at, tick.checked),
+      change: () => {
+        if (item.due) this.ticked.add(key);
+        void this.tick(note.id, at, tick.checked);
+      },
     });
     tick.checked = item.done;
-    return el("li", { class: item.done ? "done" : "" }, tick, text);
+    const tags = el("span", { class: "tags" });
+    const row = el("li", { class: item.done ? "done" : "" }, tick, text, tags);
+    if (item.due && withLabel) {
+      const { text, full, late } = labelOf(item.due, item.done, today());
+      tags.append(el("span", { class: late ? "label late" : "label", title: full }, text));
+    }
+    return row;
   }
 
   private async tick(note: number, item: At, done: boolean): Promise<void> {
@@ -260,6 +333,8 @@ export class FindPage {
     }
   }
 }
+
+const many = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 /** The text, with the parts that were found marked. */
 function marked(text: string, parts: Part[]): (Node | string)[] {

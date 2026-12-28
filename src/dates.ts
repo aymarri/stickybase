@@ -3,7 +3,7 @@
  * so that Friday stays Friday when someone travels.
  */
 
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -31,10 +31,12 @@ export function addDays(day: string, days: number): string {
   return dayOf(date);
 }
 
-function addMonths(day: string, months: number): string {
+/** The same day of another month, or the last day when that month is shorter. */
+export function addMonths(day: string, months: number): string {
   const date = dateOf(day);
-  date.setMonth(date.getMonth() + months);
-  return dayOf(date);
+  const target = new Date(date.getFullYear(), date.getMonth() + months + 1, 0);
+  target.setDate(Math.min(date.getDate(), target.getDate()));
+  return dayOf(target);
 }
 
 /** The coming Monday. On a Monday, the one after. */

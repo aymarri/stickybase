@@ -72,7 +72,7 @@ export function lookFields(
   ];
 }
 
-/** Which headings to show, how the note looks, and what happens to finished items. */
+/** Which headings to show, how the note looks, what happens to finished items, and more to do. */
 export function stylePanel(
   style: Style,
   changed: (style: Style) => void,
@@ -80,6 +80,7 @@ export function stylePanel(
   close: () => void,
   headings: HTMLElement[],
   finished: HTMLElement,
+  buttons: HTMLElement[],
 ): HTMLElement {
   return el(
     "section",
@@ -104,5 +105,6 @@ export function stylePanel(
     ),
     ...lookFields(style, changed, installedFonts),
     finished,
+    el("div", { class: "buttons" }, ...buttons),
   );
 }

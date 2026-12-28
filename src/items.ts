@@ -71,7 +71,7 @@ export class ItemList {
     else if (rows[start]) rows[start]!.before(...fresh);
     else this.root.append(...fresh);
     old.forEach((row) => row.remove());
-    fit(...fresh.map(textOf));
+    fitRows(...fresh);
     (fresh[0] ?? this.rows()[start] ?? this.root.lastElementChild)?.scrollIntoView({ block: "nearest" });
   }
 
@@ -91,13 +91,13 @@ export class ItemList {
     if (last && tickOf(last) && !isDone(last) && !textOf(last).value && !dueOf(last)) {
       // A new note starts with an empty item. That is where someone would write this.
       textOf(last).value = text;
-      fit(textOf(last));
+      fitRows(last as HTMLElement);
       this.showLink(last as HTMLElement);
     } else {
       if (this.root.children.length >= MAX_ITEMS) return false;
       const row = this.row({ kind: "tick", text, done: false });
       this.root.insertBefore(row, before);
-      fit(textOf(row));
+      fitRows(row);
     }
     this.host.changed();
     return true;
@@ -148,14 +148,14 @@ export class ItemList {
   }
 
   fitAll(): void {
-    fit(...this.rows().map(textOf));
+    fitRows(...this.rows());
   }
 
   /** It has become another day. This changes no item, so there is nothing to save or undo. */
   newDay(): void {
     const dated = this.rows().filter(dueOf);
     // First all the labels and then all the heights, so that a long note stays quick.
-    fit(...dated.filter((row) => this.showLabel(row)).map(textOf));
+    fitRows(...dated.filter((row) => this.showLabel(row)));
   }
 
   hasFinished(): boolean {
@@ -218,7 +218,7 @@ export class ItemList {
       placeholder: tick ? "To do" : "Text",
       spellcheck: "false",
       input: () => {
-        fit(text);
+        fitRows(row);
         this.showLink(row);
         this.host.changed({ typing: true });
       },
@@ -286,7 +286,7 @@ export class ItemList {
 
   private showDue(row: HTMLElement): void {
     // The label takes room, so the text can need more lines.
-    if (this.showLabel(row)) fit(textOf(row));
+    if (this.showLabel(row)) fitRows(row);
   }
 
   /** The label of an item, or the button that adds one. Returns true when it looks different. */
@@ -357,7 +357,7 @@ export class ItemList {
         if (!this.hasRoom()) break;
         const row = this.row(item);
         this.root.insertBefore(row, this.root.children[index] ?? null);
-        fit(textOf(row));
+        fitRows(row);
         if (taken.length === 1) focus(row);
       }
       this.host.changed();
@@ -380,7 +380,7 @@ export class ItemList {
       row.after(next);
       if (due) setDue(row, undefined);
       this.showLabel(row);
-      fit(text, textOf(next));
+      fitRows(row, next);
       this.showLink(row);
       focus(next, 0);
       this.host.changed();
@@ -421,7 +421,7 @@ export class ItemList {
       if (tickOf(above)) setDue(above, dueOf(above) ?? dueOf(row));
       this.showLabel(above);
       row.remove();
-      fit(into);
+      fitRows(above);
       this.showLink(above);
       focus(above, meet);
     }
@@ -461,7 +461,7 @@ export class ItemList {
     this.showLink(row);
     const rows = lines.slice(1).map((line) => this.row({ kind, text: line, done: false }));
     row.after(...rows);
-    fit(text, ...rows.map(textOf));
+    fitRows(row, ...rows);
     focus(rows.at(-1) ?? row, end);
     this.host.changed();
   }
@@ -576,6 +576,21 @@ function between(first: Element | null, end: Element | null): Element[] {
   const found: Element[] = [];
   for (let at = first; at && at !== end; at = at.nextElementSibling) found.push(at);
   return found;
+}
+
+/**
+ * Makes rows as tall as their text. A label that would make the text wrap goes below it, so
+ * that a long item, or one on a narrow note, keeps the whole width.
+ */
+function fitRows(...rows: HTMLElement[]): void {
+  const dated = rows.filter(dueOf);
+  dated.forEach((row) => row.classList.remove("under"));
+  fit(...rows.map(textOf));
+  if (!dated.length) return;
+  const line = parseFloat(getComputedStyle(textOf(dated[0]!)).lineHeight);
+  const long = dated.filter((row) => parseFloat(textOf(row).style.height) > line * 1.5);
+  long.forEach((row) => row.classList.add("under"));
+  fit(...long.map(textOf));
 }
 
 export function sameItem(a: Item, b: Item): boolean {

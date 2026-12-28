@@ -19,6 +19,8 @@ function open(view: NoteView): NoteEditor {
     nudge: (x, y, wider, taller) => void invoke("nudge", { x, y, wider, taller }),
     nextNote: () => void invoke("next_note"),
     help: () => void invoke("open_help"),
+    settings: () => void invoke("open_settings"),
+    copy: (text) => navigator.clipboard.writeText(text),
     find: () => void invoke("open_find"),
     resize: (corner) => void here.startResizeDragging(corner as "SouthEast"),
     openLink: (address) => invoke("open_link", { address }),

@@ -11,6 +11,7 @@ const COMMANDS: &[&str] = &[
     "nudge",
     "next_note",
     "open_help",
+    "open_settings",
     "open_find",
     "open_link",
     "take_edits",

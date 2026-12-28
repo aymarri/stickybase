@@ -77,6 +77,8 @@ beforeEach(() => {
     nudge: vi.fn(),
     nextNote: vi.fn(),
     help: vi.fn(),
+    settings: vi.fn(),
+    copy: vi.fn<Actions["copy"]>().mockResolvedValue(),
     find: vi.fn(),
     openLink: vi.fn<Actions["openLink"]>().mockResolvedValue(),
   };
@@ -943,5 +945,260 @@ describe("Find or add", () => {
     expect(root.classList.contains("found")).toBe(true);
     vi.advanceTimersByTime(2500);
     expect(root.classList.contains("found")).toBe(false);
+  });
+});
+
+describe("dates", () => {
+  // A Monday.
+  beforeEach(() => vi.setSystemTime(new Date(2026, 0, 5, 10)));
+  const dated = (...items: [text: string, due?: string][]): Partial<Content> => ({
+    items: items.map(([text, due]) => ({
+      kind: text.startsWith("#") ? ("text" as const) : ("tick" as const),
+      text: text.replace(/^[#*]/, ""),
+      done: text.startsWith("*"),
+      ...(due && { due }),
+    })),
+  });
+  const dates = (editor: NoteEditor) => editor.read().items.map((i) => `${i.done ? "*" : ""}${i.text} ${i.due ?? "-"}`);
+  const labels = () => [...root.querySelectorAll<HTMLElement>(".item .due")].map((b) => b.textContent);
+  const due = (i: number) => root.querySelectorAll<HTMLButtonElement>(".item .due")[i]!;
+  const choice = () => root.querySelector<HTMLElement>(".dates");
+  const choose = (name: string) =>
+    [...choice()!.querySelectorAll("button")].find((b) => b.textContent === name)!.click();
+  const at = (i: number, start: number, end = start) => {
+    boxes()[i]!.focus();
+    boxes()[i]!.setSelectionRange(start, end);
+  };
+  const ctrlD = (i: number) => press(boxes()[i]!, "d", { ctrlKey: true });
+
+  it("an item without one has only a button that is hidden, and a text line has nothing", () => {
+    const editor = open(dated(["a"], ["#b"]));
+    expect(labels()).toEqual([""]);
+    expect(due(0).classList.contains("none")).toBe(true);
+    expect(editor.read().items[0]).not.toHaveProperty("due");
+    expect(boxes()[0]!.hasAttribute("aria-description")).toBe(false);
+  });
+
+  it("are shown as a label, with the full date for the tooltip and screen readers", () => {
+    open(dated(["a", "2026-01-05"], ["b", "2026-01-02"], ["*c", "2026-01-02"], ["d", "2026-01-09"]));
+    expect(labels()).toEqual(["Today", "3 days late", "Fri 2 Jan", "Fri 9 Jan"]);
+    expect(due(1).getAttribute("aria-label")).toBe("Late. Due Friday 2 January 2026");
+    expect(due(1).title).toContain("Late. Due Friday 2 January 2026");
+    expect(boxes()[1]!.getAttribute("aria-description")).toBe("Late. Due Friday 2 January 2026");
+    expect([0, 1, 2, 3].map((i) => due(i).classList.contains("late"))).toEqual([false, true, false, false]);
+  });
+
+  it("can be set, changed and removed with the mouse, saved, and undone", () => {
+    const editor = open(dated(["a"], ["b"]));
+    due(0).click();
+    expect(document.activeElement!.textContent).toBe("Today");
+    choose("Tomorrow");
+    expect(choice()).toBeNull();
+    expect(document.activeElement).toBe(boxes()[0]);
+    settle();
+    expect(saved().items[0]!.due).toBe("2026-01-06");
+    due(0).click();
+    choose("Next week");
+    expect(dates(editor)).toEqual(["a 2026-01-12", "b -"]);
+    due(0).click();
+    choose("Remove date");
+    expect(dates(editor)).toEqual(["a -", "b -"]);
+    key(editor, "z");
+    expect(dates(editor)).toEqual(["a 2026-01-12", "b -"]);
+    key(editor, "z");
+    expect(labels()).toEqual(["Tomorrow", ""]);
+    key(editor, "z");
+    expect(dates(editor)).toEqual(["a -", "b -"]);
+    expect(button("Undo").hidden).toBe(true);
+    key(editor, "y");
+    settle();
+    expect(saved().items[0]!.due).toBe("2026-01-06");
+  });
+
+  it("Ctrl+D opens the choice, and Escape puts the cursor back", () => {
+    const editor = open(dated(["abc"], ["#d"]));
+    at(0, 1, 2);
+    ctrlD(0);
+    expect(choice()).not.toBeNull();
+    expect(choice()!.textContent).not.toContain("Remove date");
+    press(document.activeElement!, "Escape");
+    expect(choice()).toBeNull();
+    expect([document.activeElement, boxes()[0]!.selectionStart, boxes()[0]!.selectionEnd]).toEqual([boxes()[0], 1, 2]);
+    expect(button("Undo").hidden).toBe(true);
+    ctrlD(1);
+    expect(choice()).toBeNull();
+    expect(root.textContent).toContain("Only an item with a tickbox can have a date.");
+    expect(dates(editor)).toEqual(["abc -", "d -"]);
+  });
+
+  it("the choice closes when someone goes on with something else", () => {
+    const editor = open(dated(["a"], ["b"]));
+    due(0).click();
+    boxes()[1]!.focus();
+    expect(choice()).toBeNull();
+    due(0).click();
+    due(1).click();
+    expect(root.querySelectorAll(".dates")).toHaveLength(1);
+    due(1).click();
+    expect(choice()).toBeNull();
+    type(boxes()[1]!, "!");
+    due(0).click();
+    key(editor, "z");
+    expect(choice()).toBeNull();
+    expect(texts(editor)).toEqual(["a", "b"]);
+  });
+
+  it("choosing the same day again changes nothing", () => {
+    open(dated(["a", "2026-01-05"]));
+    due(0).click();
+    choose("Today");
+    expect(button("Undo").hidden).toBe(true);
+  });
+
+  it("stay with the upper part when an item is split, or go along with all of the text", () => {
+    let editor = open(dated(["*ab", "2026-01-09"]));
+    at(0, 1);
+    press(boxes()[0]!, "Enter");
+    expect(dates(editor)).toEqual(["*a 2026-01-09", "b -"]);
+    editor = open(dated(["ab", "2026-01-09"]));
+    at(0, 0);
+    press(boxes()[0]!, "Enter");
+    expect(dates(editor)).toEqual([" -", "ab 2026-01-09"]);
+    expect(labels()).toEqual(["", "Fri 9 Jan"]);
+    key(editor, "z");
+    expect(dates(editor)).toEqual(["ab 2026-01-09"]);
+    editor = open(dated(["", "2026-01-09"]));
+    at(0, 0);
+    press(boxes()[0]!, "Enter");
+    expect(dates(editor)).toEqual([" 2026-01-09", " -"]);
+  });
+
+  it("the upper one stays when two items are joined, or else the lower one", () => {
+    const join = (...items: Parameters<typeof dated>) => {
+      const editor = open(dated(...items));
+      at(1, 0);
+      press(boxes()[1]!, "Backspace");
+      return dates(editor);
+    };
+    expect(join(["a", "2026-01-07"], ["b", "2026-01-09"])).toEqual(["ab 2026-01-07"]);
+    expect(join(["a"], ["b", "2026-01-09"])).toEqual(["ab 2026-01-09"]);
+    expect(labels()).toEqual(["Fri 9 Jan"]);
+    expect(join([""], ["*b", "2026-01-09"])).toEqual(["*b 2026-01-09"]);
+    expect(join(["#a"], ["b", "2026-01-09"])).toEqual(["ab -"]);
+  });
+
+  it("are not copied to new items when a list is pasted", () => {
+    const editor = open(dated(["a", "2026-01-09"]));
+    at(0, 1);
+    paste(boxes()[0]!, "1\n2\n3");
+    expect(dates(editor)).toEqual(["a1 2026-01-09", "2 -", "3 -"]);
+  });
+
+  it("stay when an item is ticked and unticked, and when it moves", () => {
+    const editor = open(dated(["a", "2026-01-02"], ["b"]));
+    ticks()[0]!.click();
+    expect(labels()).toEqual(["Fri 2 Jan", ""]);
+    ticks()[0]!.click();
+    expect(labels()).toEqual(["3 days late", ""]);
+    ticks()[0]!.click();
+    [...root.querySelectorAll("button")].find((b) => b.textContent === "Untick all")!.click();
+    expect(labels()).toEqual(["3 days late", ""]);
+    press(boxes()[0]!, "ArrowDown", { altKey: true });
+    expect(dates(editor)).toEqual(["b -", "a 2026-01-02"]);
+  });
+
+  it("go and come back with a deleted item", () => {
+    const editor = open(dated(["a", "2026-01-09"], ["*b", "2026-01-02"]));
+    root.querySelectorAll<HTMLElement>(".remove")[0]!.click();
+    root.querySelector<HTMLElement>(".messages button")!.click();
+    [...root.querySelectorAll("button")].find((b) => b.textContent === "Clear finished")!.click();
+    type(boxes()[0]!, "!");
+    // The button in the message, which now has to put the item back by itself.
+    root.querySelector<HTMLElement>(".messages button")!.click();
+    expect(dates(editor)).toEqual(["a! 2026-01-09", "*b 2026-01-02"]);
+  });
+
+  it("an empty item that has one is not used for something that is added", () => {
+    const editor = open(dated(["a"], ["", "2026-01-09"]));
+    editor.apply({ do: "add", text: "Milk" });
+    expect(dates(editor)).toEqual(["a -", " 2026-01-09", "Milk -"]);
+  });
+
+  it("labels are right after midnight, without a change to save or undo", () => {
+    vi.setSystemTime(new Date(2026, 0, 5, 23, 58));
+    const editor = open(dated(["a", "2026-01-05"], ["b", "2026-01-06"], ["*c", "2026-01-05"]));
+    vi.advanceTimersByTime(3 * 60_000);
+    expect(labels()).toEqual(["Yesterday", "Today", "Mon 5 Jan"]);
+    // After sleep the clock jumps, and someone clicks on the note.
+    vi.setSystemTime(new Date(2026, 0, 9, 8));
+    window.dispatchEvent(new Event("focus"));
+    expect(labels()).toEqual(["4 days late", "3 days late", "Mon 5 Jan"]);
+    settle();
+    expect(actions.save).not.toHaveBeenCalled();
+    expect(button("Undo").hidden).toBe(true);
+    editor.close();
+    vi.setSystemTime(new Date(2026, 0, 10, 8));
+    window.dispatchEvent(new Event("focus"));
+    expect(labels()[0]).toBe("4 days late");
+  });
+});
+
+describe("the buttons at the bottom of the panel", () => {
+  const press_ = (name: string) => {
+    button("Look and layout").click();
+    [...root.querySelectorAll<HTMLButtonElement>(".panel button")].find((b) => b.textContent === name)!.click();
+  };
+  const ctrlC = (editor: NoteEditor, more: KeyboardEventInit = { shiftKey: true }) => key(editor, "C", more);
+
+  it("All settings opens Settings and closes the panel", () => {
+    open();
+    press_("All settings");
+    expect(actions.settings).toHaveBeenCalledTimes(1);
+    expect(root.querySelector(".panel")).toBeNull();
+  });
+
+  it("Copy as text copies the note and says so for a moment, without a step to undo", async () => {
+    open({ locked: true });
+    press_("Copy as text");
+    expect(actions.copy).toHaveBeenCalledWith(
+      "Today\nSaturday errands\n\n[x] Buy milk\n[ ] Call the bank\nAsk about fees",
+    );
+    expect(root.querySelector(".panel")).toBeNull();
+    await vi.waitFor(() => expect(root.textContent).toContain("Copied"));
+    vi.advanceTimersByTime(5_000);
+    expect(root.textContent).not.toContain("Copied");
+    expect(button("Undo").hidden).toBe(true);
+    expect(actions.save).not.toHaveBeenCalled();
+  });
+
+  it("Ctrl+Shift+C does it too, and Ctrl+C is left to the browser", () => {
+    const editor = open();
+    expect(ctrlC(editor, {})).toBe(false);
+    expect(actions.copy).not.toHaveBeenCalled();
+    expect(ctrlC(editor)).toBe(true);
+    expect(actions.copy).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when it could not copy, and never hides that saving failed", async () => {
+    const editor = open();
+    editor.showSaved(false);
+    actions.copy.mockRejectedValue(new Error("no"));
+    ctrlC(editor);
+    await vi.waitFor(() => expect(root.textContent).toContain("could not be copied"));
+    actions.copy.mockResolvedValue();
+    ctrlC(editor);
+    await vi.waitFor(() => expect(root.textContent).toContain("Copied"));
+    expect(root.textContent).not.toContain("could not be copied");
+    expect(root.textContent).toContain("could not be saved");
+  });
+
+  it("does nothing on a note that was deleted or could not be opened", async () => {
+    let editor = open({}, { blocked: true });
+    ctrlC(editor);
+    editor = open();
+    button("Delete note").click();
+    await vi.waitFor(() => expect(root.querySelector(".undo")).not.toBeNull());
+    ctrlC(editor);
+    expect(actions.copy).not.toHaveBeenCalled();
   });
 });

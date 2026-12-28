@@ -56,6 +56,9 @@ public static class W {
         if (!GetMenuItemRect(IntPtr.Zero, menu, (uint)i, out r)) GetMenuItemRect(h, menu, (uint)i, out r);
         if (s.Length > 0) found.Add(s + "|" + (r.L + r.R) / 2 + "|" + (r.T + r.B) / 2); } }
     return found.ToArray(); }
+  [DllImport("user32.dll")] static extern bool SendNotifyMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  // What programs are told when the clock or the time zone changes.
+  public static void ClockChanged() { SendNotifyMessageW((IntPtr)0xFFFF, 0x1E, IntPtr.Zero, IntPtr.Zero); }
   public static void Close(IntPtr h) { PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d, int mode, byte[] m);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettingsW(byte[] m, uint f);

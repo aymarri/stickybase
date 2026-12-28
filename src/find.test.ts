@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FindPage, type FindActions, type Found } from "./find-page";
 import type { Item } from "./model";
 
@@ -171,4 +171,98 @@ it("can't be used when the notes could not be opened", async () => {
   await page.refresh();
   expect(text().disabled).toBe(true);
   expect(said()).toContain("could not be opened");
+});
+
+describe("what is due", () => {
+  // A Monday. Only the clock is held still.
+  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 0, 5, 10) }));
+  afterEach(() => vi.useRealTimers());
+  const due = (text: string, day?: string, done = false): Item => ({ ...item(text, done), ...(day && { due: day }) });
+  const notes = (today: Item[], lisbon: Item[]) =>
+    found({ notes: [{ ...found().notes[0]!, items: today }, { ...found().notes[1]!, items: lisbon }] });
+  const show = async (now: Found) => {
+    actions.load.mockResolvedValue(now);
+    await page.refresh();
+  };
+  const groups = () =>
+    [...root.querySelectorAll(".results section")].map((s) => [
+      s.querySelector("h2")!.textContent,
+      ...[...s.querySelectorAll("li")].map((li) => [...li.querySelectorAll(".text, .label, .from")].map((e) => e.textContent).join("|")),
+    ]);
+  const list = notes(
+    [due("later", "2026-01-09"), due("milk"), due("today", "2026-01-05"), due("old", "2026-01-04"), due("done", "2026-01-01", true)],
+    [due("tomorrow", "2026-01-06"), due("oldest", "2026-01-02"), due("", "2026-01-02"), due("today too", "2026-01-05")],
+  );
+
+  it("is listed while nothing is searched for, over all notes, the most overdue first", async () => {
+    await show(list);
+    expect(groups()).toEqual([
+      ["Late", "oldest|3 days late|Lisbon", "old|Yesterday|Today"],
+      ["Today", "today|Today", "today too|Lisbon"],
+      ["Tomorrow", "tomorrow|Lisbon"],
+      ["Later", "later|Fri 9 Jan|Today"],
+    ]);
+    expect(root.querySelector(".hint")!.textContent).toBe("6 items with a date, on 2 notes.");
+    expect(root.querySelector<HTMLElement>(".label")!.title).toBe("Late. Due Friday 2 January 2026");
+    search("milk");
+    expect(groups()).toEqual([["Today", "milk"], ["Lisbon"]]);
+    search("");
+    expect(groups()).toHaveLength(4);
+  });
+
+  it("is not there when nothing has a date", async () => {
+    await show(notes([due("milk")], [due("done", "2026-01-01", true)]));
+    expect(groups()).toEqual([]);
+    expect(root.querySelector(".hint")!.textContent).toBe("Looks through the titles and items of all your notes.");
+  });
+
+  it("search results show the date too", async () => {
+    await show(list);
+    search("old");
+    expect(groups()).toEqual([["Today", "old|Yesterday"], ["Lisbon", "oldest|3 days late"]]);
+    search("done");
+    expect(groups()).toEqual([["Today", "done|Thu 1 Jan"]]);
+    expect(root.querySelector(".label.late")).toBeNull();
+  });
+
+  it("goes to an item, and ticks it", async () => {
+    await show(list);
+    root.querySelector<HTMLButtonElement>(".results .text")!.click();
+    expect(actions.go).toHaveBeenCalledWith(3, { index: 1, text: "oldest" });
+    root.querySelector<HTMLInputElement>(".results input")!.click();
+    expect(actions.tick).toHaveBeenCalledWith(3, { index: 1, text: "oldest" }, true);
+  });
+
+  it("an item that was ticked here stays until the window is closed, so that it can be unticked", async () => {
+    await show(list);
+    const box = root.querySelector<HTMLInputElement>(".results input")!;
+    box.focus();
+    // The note moves finished items to the bottom, so its place changes.
+    const after = notes(list.notes[0]!.items, [
+      due("tomorrow", "2026-01-06"), due("today too", "2026-01-05"), due("oldest", "2026-01-02", true),
+    ]);
+    actions.load.mockResolvedValue(after);
+    box.click();
+    await vi.waitFor(() => expect(root.contains(box)).toBe(false));
+    expect(groups()[0]).toEqual(["Late", "oldest|Fri 2 Jan|Lisbon", "old|Yesterday|Today"]);
+    const now = root.querySelector<HTMLInputElement>(".results input")!;
+    expect(now.checked).toBe(true);
+    expect(document.activeElement).toBe(now);
+    page.reset();
+    expect(groups()[0]).toEqual(["Late", "old|Yesterday|Today"]);
+  });
+
+  it("shows at most 200 and says so", async () => {
+    await show(notes(Array.from({ length: 300 }, (_, i) => due(`a${i}`, "2026-01-09")), []));
+    expect(root.querySelectorAll(".results li")).toHaveLength(200);
+    expect(root.querySelector(".hint")!.textContent).toBe("300 items with a date, on 1 note. These are the first 200.");
+  });
+
+  it("is right after midnight", async () => {
+    await show(notes([due("a", "2026-01-05")], []));
+    expect(groups()[0]![0]).toBe("Today");
+    vi.setSystemTime(new Date(2026, 0, 6, 0, 1));
+    window.dispatchEvent(new Event("focus"));
+    expect(groups()[0]).toEqual(["Late", "a|Yesterday|Today"]);
+  });
 });

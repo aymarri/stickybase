@@ -19,13 +19,14 @@ pub fn open(app: &AppHandle, page: &str) -> tauri::Result<()> {
         return window.set_focus();
     }
     let url = WebviewUrl::App(format!("info.html#{page}").into());
-    WebviewWindowBuilder::new(app, LABEL, url)
+    let window = WebviewWindowBuilder::new(app, LABEL, url)
         .title("Stickybase")
         .inner_size(560.0, 640.0)
         .min_inner_size(360.0, 320.0)
         .center()
         .build()?;
-    Ok(())
+    // Windows may leave the keyboard with the note that it was opened from.
+    window.set_focus()
 }
 
 #[derive(Serialize)]

@@ -4,10 +4,12 @@ To install Stickybase, follow the steps in the [README](../README.md#download).
 
 - [Your first note](#your-first-note)
 - [Items](#items)
+- [Dates](#dates)
 - [Find or add](#find-or-add)
 - [Undo](#undo)
 - [Finished items](#finished-items)
 - [Links](#links)
+- [Copying a note](#copying-a-note)
 - [Hiding the title and subheading](#hiding-the-title-and-subheading)
 - [Colour, font and size](#colour-font-and-size)
 - [The Stickybase icon](#the-stickybase-icon)
@@ -30,7 +32,7 @@ If you unplug a screen, the notes on it move to one that is left. When you plug 
 
 ## Items
 
-<img src="images/note.jpg" alt="A note with the pointer over the third item, showing the dots on its left and a cross on its right" width="290">
+<img src="images/note.jpg" alt="A note with the pointer over the third item, showing the dots on its left and a cross on its right. Two items have a date." width="290">
 
 - **Tick:** click the box.
 - **Add:** press <kbd>Enter</kbd> at the end of an item, or click **Item**. **Text** adds a line without a tickbox.
@@ -40,6 +42,24 @@ If you unplug a screen, the notes on it move to one that is left. When you plug 
 - **Paste a list:** each line becomes its own item.
 
 The up and down arrow keys move from one item to the next. In an item that is several lines long, they go through its lines first.
+
+## Dates
+
+Point at an item and click the small calendar at its end, or press <kbd>Ctrl</kbd> + <kbd>D</kbd> (<kbd>Cmd</kbd> + <kbd>D</kbd> on a Mac) while you type in it. Choose **Today**, **Tomorrow** or **Next week**, which is the coming Monday, or pick any other day.
+
+| The label says | It means |
+|---|---|
+| **Today**, **Tomorrow** | It is due then |
+| **Fri 9 Jan** | It is due on that day. A day more than six months away also has its year. |
+| **Yesterday** or **3 days late**, in red | The day has passed and the item isn't ticked |
+
+Point at the label to see the full date. Click it to change the date, or to remove it with **Remove date**. A ticked item keeps its date, which is then never red.
+
+Only items with a tickbox can have a date. There is no time of day, and nothing pops up when something is due. To see everything that has a date, on all your notes, open [Find or add](#find-or-add).
+
+If you split an item in two with <kbd>Enter</kbd>, the date stays with the first part. If you join two items that both have a date, the upper one's date stays.
+
+**If you go back to version 1.0.0,** it doesn't know about dates, and removes them all when it next saves your notes. Copy `notes.json` first, as described in [Your notes file](#your-notes-file).
 
 ## Find or add
 
@@ -52,6 +72,8 @@ One small window looks through all your notes and adds items to them, without go
 <img src="images/find.png" alt="The Find or add window. A search for the word print shows items from three notes, grouped under the title and colour of each note." width="460">
 
 **To add an item,** type it in the first box and press <kbd>Enter</kbd>. The list next to it shows which note it goes to. It starts with the note you added to last time, and its last choice makes a new note. The box is then empty again for the next item.
+
+**To see what is due,** leave the second box empty. Every unticked item with a date is there, from all your notes, under **Late**, **Today**, **Tomorrow** and **Later**. What you tick stays in the list until you close the window, so you can untick it if that was a mistake.
 
 **To find something,** type in the second box. Capitals and accents don't matter, so `cafe` also finds "Café". If you type several words, you see the items that have all of them.
 
@@ -70,7 +92,7 @@ On some keyboards, such as Polish, <kbd>Ctrl</kbd> + <kbd>Alt</kbd> with a lette
 
 ## Undo
 
-Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>Cmd</kbd> + <kbd>Z</kbd> on a Mac), or click the curved arrow at the top of the note, which appears after your first change. It takes back your last change to the text or the list: typing, ticking, deleting, joining, reordering, pasting or hiding a heading. <kbd>Ctrl</kbd> + <kbd>Y</kbd>, or the arrow next to it, does the change again.
+Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>Cmd</kbd> + <kbd>Z</kbd> on a Mac), or click the curved arrow at the top of the note, which appears after your first change. It takes back your last change to the text or the list: typing, ticking, setting a date, deleting, joining, reordering, pasting or hiding a heading. <kbd>Ctrl</kbd> + <kbd>Y</kbd>, or the arrow next to it, does the change again.
 
 After you delete an item, a message with an **Undo** button also appears at the bottom of the note for a few seconds.
 
@@ -93,6 +115,21 @@ When an item has a web address in it, a small arrow appears at its end. Point at
 
 This works for addresses that start with `http://`, `https://` or `www.`. For your safety, Stickybase doesn't open an address with a name and an @ in front of the website, such as `https://bank.example@other.example`, because it leads somewhere else than it seems to.
 
+## Copying a note
+
+Click the palette and then **Copy as text**, or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> anywhere in the note (<kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> on a Mac). Then paste it into an email, a document or any other app:
+
+```text
+Today
+Saturday errands
+
+[x] Buy milk
+[ ] Return library books (due Fri 9 Jan 2026)
+Library shuts at 7
+```
+
+A title or subheading that is hidden is left out, and so are empty items. <kbd>Ctrl</kbd> + <kbd>C</kbd> still copies only the text you have selected.
+
 ## Hiding the title and subheading
 
 Point at the title or the subheading and click the crossed-out eye at the end of the line. Your items move up. With both hidden, the first item is at the very top of the note, where the title was, and you can drag any item there. This works on a locked note too.
@@ -106,6 +143,8 @@ The same choice is at the top of the panel that opens when you click the palette
 <img src="images/style.jpg" alt="The choices for headings, colour, font and size at the bottom of a note" width="290">
 
 Click the palette. The last square, with the rainbow edge, lets you pick any colour. The text switches between dark and light so that you can read it. The font list has four fonts that come with Stickybase and every font on your computer. If you move your notes to a computer without that font, a similar one is used.
+
+At the bottom of the panel, **All settings** opens the [Settings](#settings) page.
 
 Each note has its own look. A new note made from the plus button starts with the look of the note you clicked it on, including hidden headings. One made from the Stickybase icon has the look you chose in [Settings](#settings).
 
@@ -130,7 +169,7 @@ Windows hides new icons. Click the small **^** arrow next to the clock, then dra
 
 ## Settings
 
-Choose **Settings** from the Stickybase icon's menu.
+Choose **Settings** from the Stickybase icon's menu, or click the palette on a note and then **All settings**.
 
 <img src="images/settings.png" alt="The Settings page, with Start at login, the keys for Find or add, the look of new notes, copies of your notes and deleted notes" width="520">
 
@@ -166,7 +205,7 @@ Version 0.1.0 doesn't have this menu item. Quit it, then [download](../README.md
 
 ## Keyboard
 
-On a Mac, use <kbd>Cmd</kbd> for a new note, for undo and for Find or add, <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> for redo, and <kbd>Option</kbd> in place of <kbd>Alt</kbd>.
+On a Mac, use <kbd>Cmd</kbd> for a new note, for undo, for dates, for copying a note and for Find or add, <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> for redo, and <kbd>Option</kbd> in place of <kbd>Alt</kbd>.
 
 | To do this | Press |
 |---|---|
@@ -178,6 +217,8 @@ On a Mac, use <kbd>Cmd</kbd> for a new note, for undo and for Find or add, <kbd>
 | Undo | <kbd>Ctrl</kbd> + <kbd>Z</kbd> |
 | Redo | <kbd>Ctrl</kbd> + <kbd>Y</kbd> |
 | Add an item | <kbd>Enter</kbd> |
+| Set the date of an item | <kbd>Ctrl</kbd> + <kbd>D</kbd> |
+| Copy the whole note as text | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> |
 | Go to the item above or below | <kbd>↑</kbd> or <kbd>↓</kbd> |
 | New line inside an item | <kbd>Shift</kbd> + <kbd>Enter</kbd> |
 | Move an item up or down | <kbd>Alt</kbd> + <kbd>↑</kbd> or <kbd>↓</kbd> |

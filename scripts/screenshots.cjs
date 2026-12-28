@@ -6,20 +6,23 @@ const out = path.join(__dirname, "..", "docs", "images");
 const version = /^version = "(.*)"/m.exec(require("fs").readFileSync(path.join(__dirname, "../src-tauri/Cargo.toml"), "utf8"))[1];
 const base = "http://localhost:4173";
 
-const item = (text, done = false, kind = "tick") => ({ kind, text, done });
+// The labels depend on the day, so the clock always says this. It is a Saturday.
+const NOW = new Date(2027, 0, 9, 10);
+const item = (text, done = false, kind = "tick", due) => ({ kind, text, done, due });
+const dated = (text, due) => item(text, false, "tick", due);
 const note = (title, subheading, items, background, font, fontSize = 15, hidden = false) => ({
   title, subheading, items, style: { background, font, fontSize }, locked: false, finishedLast: false, hideTitle: hidden, hideSubheading: hidden || !subheading,
 });
 const notes = {
   today: note("Today", "Saturday errands",
-    [item("Buy milk", true), item("Call the bank", true), item("Return library books"), item("Water the plants"), item("Library shuts at 7", false, "text")],
+    [item("Buy milk", true), item("Call the bank", true), dated("Return library books", "2027-01-09"), item("Water the plants"), item("Library shuts at 7", false, "text")],
     "#ffe27a", "Nunito"),
   trip: note("Lisbon", "Leaving on the 14th",
-    [item("Passports", true), item("Print the tickets", true), item("Phone charger"), item("Ask Sam to feed the cat")],
+    [item("Passports", true), item("Print the tickets", true), dated("Phone charger", "2027-01-13"), item("Ask Sam to feed the cat")],
     "#a9d5f7", "Patrick Hand", 18),
   shop: note("", "", [item("Eggs"), item("Bread", true), item("Coffee"), item("Olive oil"), item("Tomatoes")], "#f9b4cf", "Nunito", 15, true),
   work: note("This week", "Work",
-    [item("Send the invoice", true), item("Book the dentist"), item("Slides for Thursday"), item("Reply to Priya")],
+    [item("Send the invoice", true), dated("Book the dentist", "2027-01-07"), dated("Slides for Thursday", "2027-01-14"), item("Reply to Priya")],
     "#2e3440", "Nunito"),
 };
 
@@ -33,6 +36,7 @@ const found = [
   const browser = await chromium.launch();
   async function open(url, size, content, scale = 2) {
     const page = await browser.newPage({ viewport: size, deviceScaleFactor: scale });
+    await page.clock.setFixedTime(NOW);
     await page.addInitScript(([content, version, found]) => {
       let id = 0;
       const answers = {
@@ -45,9 +49,9 @@ const found = [
           findKeys: { keys: "CommandOrControl+Alt+KeyN", problem: null },
           newNotes: { background: "#ffe27a", font: "Nunito", fontSize: 15, finishedLast: false },
           copies: [
-            { name: "notes-2026-12-27.json", day: "2026-12-27", time: null, notes: ["Today", "Lisbon", "This week"] },
-            { name: "notes-2026-12-24.json", day: "2026-12-24", time: null, notes: ["Today", "Lisbon"] },
-            { name: "notes-2026-12-22.json", day: "2026-12-22", time: null, notes: ["Today"] },
+            { name: "notes-2027-01-08.json", day: "2027-01-08", time: null, notes: ["Today", "Lisbon", "This week"] },
+            { name: "notes-2027-01-05.json", day: "2027-01-05", time: null, notes: ["Today", "Lisbon"] },
+            { name: "notes-2027-01-02.json", day: "2027-01-02", time: null, notes: ["Today"] },
           ],
           deleted: 2,
         },
