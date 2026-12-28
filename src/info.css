@@ -79,7 +79,14 @@ h1 {
 
 h2 {
   margin: 28px 0 8px;
+  scroll-margin-top: 16px;
   font-size: 18px;
+}
+
+h3 {
+  margin: 20px 0 4px;
+  color: var(--soft);
+  font-size: 15px;
 }
 
 p {
@@ -99,6 +106,12 @@ dt {
 
 dd {
   margin: 0;
+}
+
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
 }
 
 details {

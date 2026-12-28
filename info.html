@@ -16,6 +16,11 @@
     <main tabindex="-1">
       <section id="help">
         <h1>Help</h1>
+        <p class="jump">
+          <button type="button" class="link" data-jump="questions">Questions</button>
+          <button type="button" class="link" data-jump="keyboard">Keyboard</button>
+          <button type="button" class="link" data-jump="broken">Something isn't working</button>
+        </p>
 
         <h2>The basics</h2>
         <dl class="basics">
@@ -50,60 +55,128 @@
         </dl>
         <p>The buttons on a note appear when you point at it or type in it.</p>
 
-        <h2>Questions</h2>
-        <details>
-          <summary>Where did my note go?</summary>
-          <p>It is probably behind an app, which is where notes live. <span class="win">Press <kbd>Win</kbd> + <kbd>D</kbd> to see the desktop.</span></p>
-          <p>You can also open <b>Find or add</b> from the Stickybase icon's menu, type a word that is on the note, and click <b>Show note</b>.</p>
-          <p>If it is not there, open the Stickybase icon's menu. Choose <b>Show notes</b> if notes are hidden, or <b>Bring back deleted note</b> if you deleted it. Your last 10 deleted notes are kept for 30 days.</p>
-        </details>
-        <details class="win">
-          <summary>I can't see the Stickybase icon near the clock</summary>
-          <p>Windows hides new icons. Click the small arrow (<b>^</b>) next to the clock, then drag the yellow note icon onto the taskbar to keep it visible.</p>
-        </details>
-        <details>
-          <summary>Can a note stay in front of my apps?</summary>
-          <p>No. Notes always stay behind apps, so they never cover your work.</p>
-        </details>
-        <details>
-          <summary>My note won't move or resize</summary>
-          <p>It is locked. Click the padlock at the top of the note to unlock it.</p>
-        </details>
-        <details>
-          <summary>How do I stop it starting when I log in?</summary>
-          <p>Open <a href="#settings">Settings</a>, or the Stickybase icon's menu, and untick <b>Start at login</b>.</p>
-        </details>
-        <details>
-          <summary>How do I update Stickybase?</summary>
-          <p class="win">Open the Stickybase icon's menu and choose <b>Check for updates</b>. If there is a new version, click <b>Update and restart</b>. Your notes are saved first, and they stay as they are.</p>
-          <p class="mac">Quit Stickybase from its menu, download the new version and drag it into Applications. Your notes stay.</p>
-          <p>Stickybase never checks by itself.</p>
-          <p><button type="button" data-page="releases">See all versions</button></p>
-        </details>
-        <details>
-          <summary>Can I go back to how my notes were?</summary>
-          <p>Yes. On each day that you change something, Stickybase first keeps a copy of all your notes. Open <a href="#settings">Settings</a>, find the day, and click <b>Use these notes</b>. The notes you have now are kept too, so you can change your mind.</p>
-        </details>
-        <details>
-          <summary>What happens when I unplug a screen?</summary>
-          <p>Notes on that screen move to one that is left. When you plug it in again, they go back to where you put them. If you move a note in the meantime, it stays where you moved it.</p>
-        </details>
-        <details>
-          <summary>How do I back up my notes, or move them to another computer?</summary>
-          <p>Quit Stickybase first. Your notes are in one file, <code>notes.json</code>. Copy it somewhere safe, or into the same folder on the other computer.</p>
-          <p><button type="button" data-do="open_notes_folder">Open the notes folder</button></p>
-        </details>
-        <details>
-          <summary>Can anyone else see my notes?</summary>
-          <p>Stickybase does not send them anywhere, and it goes online only when you check for updates. It has no account, tracking or sync. The files are not encrypted, so anyone who can use your computer account can read them. Don't keep passwords in a note.</p>
-          <p>Text that you delete stays on this computer for a while, in deleted notes and in the daily copies. To remove it for good, open <a href="#settings">Settings</a> and click <b>Remove deleted notes and old copies</b>.</p>
-        </details>
-        <details>
-          <summary>Are there reminders, or sync between computers?</summary>
-          <p>Not in this version. An item can have a date, and it turns red on your note when it is late, but nothing pops up.</p>
-        </details>
+        <h2 id="questions">Questions</h2>
+        <h3>Finding and moving notes</h3>
+        <div class="questions">
+          <details>
+            <summary>Where did my note go?</summary>
+            <p>It is probably behind an app, which is where notes live. <span class="win">Press <kbd>Win</kbd> + <kbd>D</kbd> to see the desktop.</span></p>
+            <p>You can also open <b>Find or add</b> from the Stickybase icon's menu, type a word that is on the note, and click <b>Show note</b>.</p>
+            <p>If it isn't there, look in the icon's menu. Choose <b>Show notes</b> if your notes are hidden, or <b>Bring back deleted note</b> if you deleted it.</p>
+          </details>
+          <details class="win">
+            <summary>I can't see the Stickybase icon near the clock</summary>
+            <p>Windows hides new icons. Click the small arrow (^) next to the clock, then drag the yellow note onto the taskbar to keep it in view.</p>
+          </details>
+          <details>
+            <summary>My note won't move or resize</summary>
+            <p>It is locked. Click the padlock at the top of the note to unlock it.</p>
+          </details>
+          <details>
+            <summary>Can a note stay in front of my apps?</summary>
+            <p>No. Notes always stay behind apps, so they never cover your work.</p>
+          </details>
+          <details>
+            <summary>What happens when I unplug a screen?</summary>
+            <p>Notes on that screen move to one that is left. When you plug it in again, they go back to where you put them. A note that you move in the meantime stays where you moved it.</p>
+          </details>
+        </div>
 
-        <h2>Keyboard</h2>
+        <h3>Deleting and getting back</h3>
+        <div class="questions">
+          <details>
+            <summary>I deleted a note by mistake</summary>
+            <p>Click <b>Undo</b> on the note within 5 seconds. After that, open the Stickybase icon's menu and choose <b>Bring back deleted note</b>. It returns your last 10 deleted notes, one at a time, for 30 days.</p>
+            <p>If the note is older than that, go back to an earlier day, as described below.</p>
+          </details>
+          <details>
+            <summary>I deleted an item or some text</summary>
+            <p>Press <kbd class="mod">Ctrl</kbd> + <kbd>Z</kbd> in that note, or click the curved arrow at its top. Each note remembers your last 50 changes until Stickybase closes. After you delete an item, an <b>Undo</b> button also stays at the bottom of the note for 10 seconds.</p>
+          </details>
+          <details>
+            <summary>How do I go back to how my notes were on an earlier day?</summary>
+            <p>Open <a href="#settings">Settings</a>, find the day under <b>Copies of your notes</b>, and click <b>Use these notes</b>. There is a copy for each of the last 7 days that you changed something, from before that day's first change.</p>
+            <p>This replaces all your notes. The ones you have now are kept as a copy too, so you can change your mind.</p>
+          </details>
+          <details>
+            <summary>How do I close the "Note deleted" message?</summary>
+            <p>Click the cross in its corner. It also goes away by itself after 5 seconds.</p>
+          </details>
+          <details>
+            <summary>How do I remove something for good?</summary>
+            <p>Delete it, then open <a href="#settings">Settings</a> and click <b>Remove deleted notes and old copies</b>. Until then, deleted text stays on this computer for a while, so that you can get it back.</p>
+          </details>
+        </div>
+
+        <h3>Dates</h3>
+        <div class="questions">
+          <details>
+            <summary>How do I put a date on an item?</summary>
+            <p>Point at the item and click the calendar at its end, or press <kbd class="mod">Ctrl</kbd> + <kbd>D</kbd> while you type in it. Only items with a tickbox can have a date.</p>
+          </details>
+          <details>
+            <summary>Where do I see everything that is due?</summary>
+            <p>Open <b>Find or add</b> and leave the <b>Find</b> box empty. It lists every unticked item that has a date, from all your notes, with the oldest date first.</p>
+          </details>
+          <details>
+            <summary>Will Stickybase remind me?</summary>
+            <p>No, nothing pops up. The date on the item turns red when it is late.</p>
+          </details>
+        </div>
+
+        <h3>Settings and updates</h3>
+        <div class="questions">
+          <details>
+            <summary>The keys for Find or add don't work</summary>
+            <p>Another app probably uses the same keys. Open <a href="#settings">Settings</a>, click <b>Change the keys</b> under <b>Find or add</b>, and press others. You can always open it from the Stickybase icon's menu.</p>
+          </details>
+          <details>
+            <summary>How do I make it start when I log in, or stop that?</summary>
+            <p>Tick or untick <b>Start at login</b> in <a href="#settings">Settings</a> or in the Stickybase icon's menu. <span class="win">Windows lists Stickybase under Startup in its own settings too. That is the same switch, so you need only one of them.</span></p>
+          </details>
+          <details>
+            <summary>How do I update Stickybase?</summary>
+            <p class="win">Open the Stickybase icon's menu and choose <b>Check for updates</b>. If there is a new version, click <b>Update and restart</b>. Your notes stay as they are.</p>
+            <p class="mac">Quit Stickybase from its menu, download the new version and drag it into Applications. Your notes stay.</p>
+            <p>Stickybase never checks by itself. <button type="button" class="link" data-page="releases">See all versions</button></p>
+          </details>
+          <details class="win">
+            <summary>Why does Task Manager show so much memory?</summary>
+            <p>Windows draws the notes with WebView2, the engine of the Edge browser, and nearly all of the memory is for that. With one note that is about 50 to 84 MB, and with three notes about 80 to 122 MB.</p>
+          </details>
+          <details>
+            <summary>How do I remove Stickybase, and do my notes stay?</summary>
+            <p class="win">Open Windows' own settings, then Apps and Installed apps, and uninstall Stickybase. Your notes stay on the computer, unless you tick "Delete the application data" while it uninstalls.</p>
+            <p class="mac">Untick <b>Start at login</b> in its menu, quit it, and move it from Applications to the Bin. Your notes stay on the computer.</p>
+          </details>
+        </div>
+
+        <h3>Your files and privacy</h3>
+        <div class="questions">
+          <details>
+            <summary>How do I back up my notes, or move them to another computer?</summary>
+            <p>Quit Stickybase first. All your notes are in one file, <code>notes.json</code>. Copy it somewhere safe, or into the same folder on the other computer.</p>
+            <p><button type="button" data-do="open_notes_folder">Open the notes folder</button></p>
+          </details>
+          <details>
+            <summary>Can I copy or print a note?</summary>
+            <p>You can copy it. Click the palette and then <b>Copy as text</b>, or press <kbd class="mod">Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd>. Stickybase can't print, so paste the note into another app and print it there.</p>
+          </details>
+          <details>
+            <summary>Can anyone else see my notes?</summary>
+            <p>Only someone who can use your computer account. The files are not encrypted, but Stickybase doesn't send them anywhere. It has no account and no tracking.</p>
+          </details>
+          <details>
+            <summary>Does it work without internet?</summary>
+            <p>Yes. Stickybase goes online only when you check for updates. A link in a note opens in your browser.</p>
+          </details>
+          <details>
+            <summary>Is there a phone app, or sync between computers?</summary>
+            <p>No. Your notes stay on this computer, without an account. A phone app or sync would change that.</p>
+          </details>
+        </div>
+
+        <h2 id="keyboard">Keyboard</h2>
         <table>
           <tbody>
             <tr><td>New note</td><td><kbd class="mod">Ctrl</kbd> + <kbd>N</kbd></td></tr>
@@ -126,7 +199,7 @@
         </table>
         <p>Notes are not in <span class="win">Alt+Tab</span><span class="mac">Cmd+Tab</span>. To reach one with the keyboard, start Stickybase again<span class="win"> from the Start menu</span>.</p>
 
-        <h2>Something isn't working</h2>
+        <h2 id="broken">Something isn't working</h2>
         <p>If a note is in the wrong place, make a report while you can see the problem. It lists the kinds of windows that are open and the programs they belong to. It does not include window titles or anything from your notes.</p>
         <p class="actions">
           <button type="button" data-do="save_report">Make a report</button>

@@ -57,7 +57,9 @@ document.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("click", async (e) => {
   const button = (e.target as Element).closest<HTMLButtonElement>("button");
   if (!button) return;
-  const { page, do: command } = button.dataset;
+  const { page, do: command, jump } = button.dataset;
+  // Not an ordinary link, because the part of the address after the # is the page.
+  if (jump) return document.getElementById(jump)!.scrollIntoView();
   const problem = document.getElementById("problem")!;
   problem.textContent = "";
   try {

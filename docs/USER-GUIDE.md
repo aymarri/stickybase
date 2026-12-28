@@ -18,7 +18,7 @@ To install Stickybase, follow the steps in the [README](../README.md#download).
 - [Updating](#updating)
 - [Keyboard](#keyboard)
 - [Your notes file](#your-notes-file)
-- [Fixing problems](#fixing-problems)
+- [Questions and problems](#questions-and-problems)
 
 ## Your first note
 
@@ -98,7 +98,9 @@ On some keyboards, such as Polish, <kbd>Ctrl</kbd> + <kbd>Alt</kbd> with a lette
 
 Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>Cmd</kbd> + <kbd>Z</kbd> on a Mac), or click the curved arrow at the top of the note, which appears after your first change. It takes back your last change to the text or the list: typing, ticking, setting a date, deleting, joining, reordering, pasting or hiding a heading. <kbd>Ctrl</kbd> + <kbd>Y</kbd>, or the arrow next to it, does the change again.
 
-After you delete an item, a message with an **Undo** button also appears at the bottom of the note for a few seconds.
+After you delete an item, a message with an **Undo** button also appears at the bottom of the note for 10 seconds.
+
+After you delete a whole note with the bin, **Undo** is there for 5 seconds, or until you click the cross. Then the note closes, and the [Stickybase icon](#the-stickybase-icon) can still bring it back.
 
 Each note remembers its last 50 changes until you quit Stickybase. Undo doesn't change a note's colour, font, size or place.
 
@@ -237,7 +239,7 @@ Notes don't appear in Alt+Tab. To reach one without a mouse, open Stickybase aga
 
 ## Your notes file
 
-Choose **Help** from the icon, open **How do I back up my notes**, and click **Open the notes folder**. The folder is:
+Choose **Help** from the icon, open the question about backing up your notes, and click **Open the notes folder**. The folder is:
 
 | System | Folder |
 |---|---|
@@ -256,18 +258,54 @@ The files are not encrypted, so anyone who can use your computer account can rea
 2. Copy your `notes.json` into the folder above on that computer, replacing the one there.
 3. Open Stickybase.
 
-## Fixing problems
+## Questions and problems
 
-**I deleted something by mistake.** For an item or some text, press <kbd>Ctrl</kbd> + <kbd>Z</kbd> in that note. For a whole note, click the Stickybase icon and choose **Bring back deleted note**. If that is no longer possible, [go back to an earlier day](#going-back-to-an-earlier-day).
+**Help** in the icon's menu has short answers to the most common questions. The longer ones are here.
 
-**I can't find a note.** Open [Find or add](#find-or-add), type a word that is on it, and click **Show note**. Or look behind your apps: on Windows, press <kbd>Win</kbd> + <kbd>D</kbd>. If it isn't on the desktop, click the Stickybase icon and choose **Show notes** or **Bring back deleted note**.
+### Notes that are gone
 
-**A note won't move or resize.** Click its padlock to unlock it.
+**I deleted a note by mistake.** Click the Stickybase icon and choose **Bring back deleted note**. Each click returns one note, starting with the one you deleted last. Stickybase keeps the last 10 for 30 days. A note that was blank when you deleted it isn't kept.
 
-**Stickybase doesn't start when I log in.** Click its icon and check that **Start at login** is ticked. On Windows, also look in **Settings**, **Apps**, **Startup**, where Stickybase must be on.
+If the note is older than that, [go back to an earlier day](#going-back-to-an-earlier-day) on which it was still there. This replaces all your notes. To keep today's notes and get only that one back:
+
+1. Go back to the earlier day, and use **Copy as text** on the note you want.
+2. Open **Settings** again and go back to the copy marked **Before you went back**.
+3. Make a new note and paste the text.
+
+**I can't find a note.** Open [Find or add](#find-or-add), type a word that is on it, and click **Show note**. If nothing is found, the note was probably deleted. If you see no notes on the desktop at all, click the Stickybase icon and choose **Show notes**.
+
+### Messages on a note
+
+**"Your changes could not be saved. Trying again."** Your disk may be full, or another program has the notes file open. Leave Stickybase running. It tries again every few seconds, and the message goes away when it works.
+
+**"Your notes file was damaged."** Stickybase opened the save before it, or the newest daily copy if that was damaged too. The newest changes may be missing. The damaged file stays in the [notes folder](#your-notes-file) with a name that starts with `damaged`.
+
+**"Your notes file could not be opened."** Another program has the file open, such as a backup program. Quit Stickybase from its icon, wait a moment and start it again. Nothing in the file has been changed.
+
+**"These notes were saved by a newer version of Stickybase."** [Download](../README.md#download) the newest version and install it over this one.
+
+### Settings and updates
+
+**Stickybase doesn't start when I log in.** Click its icon and tick **Start at login**. This also turns it on in the Startup list in Windows' own settings, and turning it off there unticks it here. Windows can take up to a minute after you log in before it starts apps.
+
+**The keys for Find or add don't work.** Another app probably uses them. See [Changing the keys](#changing-the-keys).
+
+**Going back to an earlier day didn't work.** Another program probably had the notes file open. Your notes are as they were, so wait a moment and try again.
 
 **Check for updates can't reach GitHub.** Check that you are online and try again. A company or school network may block it. You can still download the new version in your browser and install it over the old one.
 
+**Can I go back to an older version?** Yes, from the [releases page](https://github.com/aymarri/stickybase/releases). Quit Stickybase, copy `notes.json` first, and install the older version over this one. Version 1.0.0 removes your [dates](#dates).
+
+### Windows
+
+**Why does Windows warn me about the installer?** Windows doesn't know Stickybase yet. The README explains [what the warning means](../README.md#why-is-there-a-warning) and how to get past it.
+
+**Why does Task Manager show so much memory?** Windows draws the notes with WebView2, the engine of the Edge browser, and nearly all of the memory is for that. Stickybase itself needs 3 to 5 MB. The README has the [measurements](../README.md#what-has-been-tested).
+
+**How do I remove Stickybase?** The steps are in the [README](../README.md#updating-and-removing). Your notes stay on the computer unless you tick **Delete the application data**.
+
+### Reporting a problem
+
 **A note is in front of an app, or vanishes with the desktop.** That should never happen. While you can see the problem, choose **Help** from the icon and click **Make a report**. Then [tell us on GitHub](https://github.com/aymarri/stickybase/issues/new/choose) and add the report. It lists the kinds of windows that are open and the programs they belong to, so read it before you post it. It does not include window titles or anything from your notes.
 
-**A note says it was opened from a backup.** The notes file was damaged, so Stickybase used the save before it, or the newest daily copy if that was damaged too. The damaged file is kept in the notes folder with a name that starts with `damaged`.
+**Something else is wrong.** [Tell us on GitHub](https://github.com/aymarri/stickybase/issues/new/choose) what you did, what happened, and which version you have. The version is in **About Stickybase** in the icon's menu.

@@ -123,7 +123,7 @@ On a Mac the keys are <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd>. You can
 
 **Settings** is where you choose how new notes look, change the keys for Find or add, and go back to an earlier day.
 
-The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, going back to an earlier day, moving to another computer and fixing problems.
+The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, going back to an earlier day and moving to another computer. It also answers [questions and problems](docs/USER-GUIDE.md#questions-and-problems).
 
 ## Updating and removing
 
