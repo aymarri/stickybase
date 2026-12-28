@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 27 December 2026. Status: version 0.2.0 is published, and 1.0.0 is being tested. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
+Date: 28 December 2026. Status: version 1.0.0 is published, and 1.1.0 is being tested. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
 
 ## Purpose
 
@@ -17,6 +17,9 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Notes | Any number. Each has its own position, size and style. |
 | Content | Title, subheading, plain text lines and tickbox items. Items can be added, edited, ticked, deleted and dragged into a new order. The title and subheading can each be hidden, which keeps their text and moves the items up. With both hidden, an item can be dragged to the very top. |
 | Find or add | One window that looks through all notes and adds an item to one of them. It opens from the icon's menu, with Ctrl+F on a note, and with keys that work in any app. Those keys can be changed or turned off. |
+| Dates | An item with a tickbox can have a day. A label on the item says Today, Tomorrow or the date, and turns red when the day has passed. |
+| What is due | Find or add lists every unticked item with a date, from all notes, until someone types a word to find. |
+| Copying | A whole note can be copied as plain text, to paste into another app. |
 | Undo | Every change to a note's text and list can be undone and done again, with the keyboard or with two buttons in the bar. |
 | Finished items | They can be removed or unticked all at once. A switch on each note moves them to the bottom by themselves. It is off unless someone turns it on. |
 | Links | An item with a web address has a button that opens it in the browser. |
@@ -25,7 +28,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size. |
 | Startup | Starts at login. This can be turned off. |
 | Tray or menu bar icon | New note, find or add, show or hide notes, bring back a deleted note, start at login, settings, help, about, check for updates, quit. |
-| Settings | A page next to Help and About: start at login, the keys for Find or add, the look of new notes, going back to an earlier day, and removing deleted notes and old copies for good. |
+| Settings | A page next to Help and About: start at login, the keys for Find or add, the look of new notes, going back to an earlier day, and removing deleted notes and old copies for good. It opens from the icon's menu and from **All settings** in a note's own choices. |
 | Help and About | An ordinary window with common questions, keyboard shortcuts, the version, updates and the licences. |
 | Updates | Only when someone clicks **Check for updates**. On Windows the app then downloads and installs the new version. On a Mac it opens the releases page. |
 | Keyboard | Everything can be done without a mouse, including moving and resizing. |
@@ -35,7 +38,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 
 ### Not planned for now
 
-Reminders, recurring tasks, cloud sync, accounts, images, Markdown and Linux. The app also never checks for updates by itself.
+Pop-up reminders, a time of day, recurring tasks, cloud sync, accounts, images, Markdown and Linux. The app also never checks for updates by itself.
 
 ### First run
 
@@ -126,11 +129,27 @@ Each note remembers its last 50 changes in memory. A change holds the text and l
 
 Colour, font, size and position are not part of undo, because they can be set back directly.
 
+## Dates
+
+A date is a day with no time and no time zone, saved as `2027-01-09`. Someone who flies to another country still sees the same day. The label is worked out from the computer's own clock. Each note looks once a minute, and when it gets the keyboard or is shown again, whether the day has changed. That covers midnight, a computer that wakes up the next morning and a changed time zone. A new day only changes the labels, so nothing is saved.
+
+The calendar is drawn inside the note. The browser has a date picker of its own, and it was tried first on GitHub's Windows machines. It opens a separate window that lay on top of another app, and near the bottom of the screen half of it was cut off. A note must never cover an app, so that ruled it out. A calendar inside the note can't do either, and will be the same on a Mac.
+
+The label sits beside the text when both fit on one line, and below the text otherwise. Always putting it beside the text would squeeze a longer item into a narrow column.
+
+Items stay in the order someone gave them. A date never moves an item, and the app doesn't look for dates in what is typed, because a wrong guess is worse than one click.
+
+**There are no pop-up reminders.** They need a time of day, a way to put them off, and a decision about what happens when the computer was asleep. They would also interrupt, which the rest of the app never does. If people ask for them, the next step to discuss is one message a day that says what is due, off unless someone turns it on.
+
+The version number of the notes file stayed the same, so 1.0.0 can still open it. It doesn't know about dates and removes them when it saves. A date that can't be read, for example after editing the file by hand, is ignored and the item is kept.
+
 ## Find or add
 
 A note's own window is the only place that changes its text. If two windows could write the same note, the one that saves last would undo the other. So Find or add gives a tick or a new item to the app, which passes it to the note's window. That window makes the change as a step of its own undo, saves, and reports back. If no answer comes within five seconds, the app withdraws the change and says that it didn't work, so it can't happen later by surprise.
 
 An item is named by its place and its text. If it has moved, the nearest item with the same text is used. If its text has changed, nothing happens and the window says so.
+
+The list of what is due shows items that aren't ticked, with the oldest date first. One that is ticked there stays until the window closes, so a wrong click can be put right.
 
 Going to a note uses the same Windows function as Win+D, and then gives the note the keyboard. The note never comes in front of an app. The desktop takes the keyboard for itself a moment after it is shown, so the app checks until the note has kept it for a quarter of a second.
 

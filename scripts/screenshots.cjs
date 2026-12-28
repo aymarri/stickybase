@@ -6,7 +6,7 @@ const out = path.join(__dirname, "..", "docs", "images");
 const version = /^version = "(.*)"/m.exec(require("fs").readFileSync(path.join(__dirname, "../src-tauri/Cargo.toml"), "utf8"))[1];
 const base = "http://localhost:4173";
 
-// The labels depend on the day, so the clock always says this. It is a Saturday.
+// The labels depend on the day, so the clock always says this. It is a Saturday. desktop-picture.html shows the same day.
 const NOW = new Date(2027, 0, 9, 10);
 const item = (text, done = false, kind = "tick", due) => ({ kind, text, done, due });
 const dated = (text, due) => item(text, false, "tick", due);
@@ -14,8 +14,8 @@ const note = (title, subheading, items, background, font, fontSize = 15, hidden 
   title, subheading, items, style: { background, font, fontSize }, locked: false, finishedLast: false, hideTitle: hidden, hideSubheading: hidden || !subheading,
 });
 const notes = {
-  today: note("Today", "Saturday errands",
-    [item("Buy milk", true), item("Call the bank", true), dated("Return library books", "2027-01-09"), item("Water the plants"), item("Library shuts at 7", false, "text")],
+  today: note("Saturday", "Errands",
+    [item("Buy milk", true), item("Call the bank", true), dated("Return library books", "2027-01-09"), dated("Water the plants", "2027-01-08"), item("Library shuts at 7", false, "text")],
     "#ffe27a", "Nunito"),
   trip: note("Lisbon", "Leaving on the 14th",
     [item("Passports", true), item("Print the tickets", true), dated("Phone charger", "2027-01-13"), item("Ask Sam to feed the cat")],
@@ -49,9 +49,9 @@ const found = [
           findKeys: { keys: "CommandOrControl+Alt+KeyN", problem: null },
           newNotes: { background: "#ffe27a", font: "Nunito", fontSize: 15, finishedLast: false },
           copies: [
-            { name: "notes-2027-01-08.json", day: "2027-01-08", time: null, notes: ["Today", "Lisbon", "This week"] },
-            { name: "notes-2027-01-05.json", day: "2027-01-05", time: null, notes: ["Today", "Lisbon"] },
-            { name: "notes-2027-01-02.json", day: "2027-01-02", time: null, notes: ["Today"] },
+            { name: "notes-2027-01-08.json", day: "2027-01-08", time: null, notes: ["Saturday", "Lisbon", "This week"] },
+            { name: "notes-2027-01-05.json", day: "2027-01-05", time: null, notes: ["Saturday", "Lisbon"] },
+            { name: "notes-2027-01-02.json", day: "2027-01-02", time: null, notes: ["Saturday"] },
           ],
           deleted: 2,
         },
@@ -99,20 +99,28 @@ const found = [
   await desktop.addStyleTag({ content: "body > :not(.wall) { display: none !important }" });
   const wall = `data:image/jpeg;base64,${(await desktop.screenshot({ type: "jpeg", quality: 90 })).toString("base64")}`;
   const small = { width: 290, height: 340 };
-  async function onWallpaper(page, name) {
+  async function onWallpaper(page, name, height = 340) {
     const picture = `data:image/png;base64,${(await page.screenshot()).toString("base64")}`;
-    const around = await browser.newPage({ viewport: { width: 350, height: 400 }, deviceScaleFactor: 2 });
+    const around = await browser.newPage({ viewport: { width: 350, height: height + 60 }, deviceScaleFactor: 2 });
     await around.setContent(`<style>body { margin: 0; background: url(${wall}) 62% 60% / 1500px; }
       img { display: block; margin: 30px; box-shadow: 0 2px 5px rgb(10 8 30 / .3), 0 12px 28px rgb(10 8 30 / .38); }</style><img src="${picture}" width="290">`);
     await around.waitForTimeout(200);
     await around.screenshot({ path: path.join(out, name), quality: 90 });
   }
 
-  const hover = await open("/index.html", small, notes.today);
+  const before = { ...notes.today, items: notes.today.items.map((i) => (i.text === "Call the bank" ? { ...i, done: false } : i)) };
+  const hover = await open("/index.html", small, before);
   // A change, so that the undo button is there.
-  await hover.click(".item:nth-child(3) input");
+  await hover.click(".item:nth-child(2) input");
   await hover.hover(".item:nth-child(3)");
   await onWallpaper(hover, "note.jpg");
+
+  const dates = await open("/index.html", { width: 290, height: 400 }, notes.today);
+  await dates.click(".item:nth-child(3) .due");
+  await dates.click(".dates button:has-text('Pick a date')");
+  await dates.mouse.move(-10, -10);
+  await dates.waitForTimeout(200);
+  await onWallpaper(dates, "dates.jpg", 400);
 
   const style = await open("/index.html", small, notes.trip);
   await style.click('[aria-label="Look and layout"]');
@@ -133,6 +141,9 @@ const found = [
   await help.screenshot({ path: path.join(out, "help.png") });
 
   const find = await open("/find.html#find", { width: 460, height: 480 }, null);
+  await find.setViewportSize({ width: 460, height: 610 });
+  await find.screenshot({ path: path.join(out, "due.png") });
+  await find.setViewportSize({ width: 460, height: 480 });
   await find.keyboard.type("print");
   await find.waitForTimeout(200);
   await find.screenshot({ path: path.join(out, "find.png") });

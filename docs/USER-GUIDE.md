@@ -32,7 +32,7 @@ If you unplug a screen, the notes on it move to one that is left. When you plug 
 
 ## Items
 
-<img src="images/note.jpg" alt="A note with the pointer over the third item, showing the dots on its left and a cross on its right. Two items have a date." width="290">
+<img src="images/note.jpg" alt="A note with the pointer over the third item, showing the dots on its left and a cross on its right. Two items have a date, and the late one is red." width="290">
 
 - **Tick:** click the box.
 - **Add:** press <kbd>Enter</kbd> at the end of an item, or click **Item**. **Text** adds a line without a tickbox.
@@ -44,6 +44,8 @@ If you unplug a screen, the notes on it move to one that is left. When you plug 
 The up and down arrow keys move from one item to the next. In an item that is several lines long, they go through its lines first.
 
 ## Dates
+
+<img src="images/dates.jpg" alt="A note with a small calendar open under one of its items. Two items have a date, and the late one is red." width="290">
 
 Point at an item and click the small calendar at its end, or press <kbd>Ctrl</kbd> + <kbd>D</kbd> (<kbd>Cmd</kbd> + <kbd>D</kbd> on a Mac) while you type in it. Choose **Today**, **Tomorrow** or **Next week**, which is the coming Monday, or pick any other day.
 
@@ -74,6 +76,8 @@ One small window looks through all your notes and adds items to them, without go
 **To add an item,** type it in the first box and press <kbd>Enter</kbd>. The list next to it shows which note it goes to. It starts with the note you added to last time, and its last choice makes a new note. The box is then empty again for the next item.
 
 **To see what is due,** leave the second box empty. Every unticked item with a date is there, from all your notes, under **Late**, **Today**, **Tomorrow** and **Later**. What you tick stays in the list until you close the window, so you can untick it if that was a mistake.
+
+<img src="images/due.png" alt="Find or add with nothing typed. Items with a date are listed under Late, Today and Later, each with the name of its note." width="460">
 
 **To find something,** type in the second box. Capitals and accents don't matter, so `cafe` also finds "Café". If you type several words, you see the items that have all of them.
 

@@ -106,7 +106,8 @@ The buttons appear when you point at a note.
 
 ### Find or add
 
-<img src="docs/images/find.png" alt="The Find or add window. A search for the word print shows items from three notes, grouped under the title and colour of each note." width="460">
+<img src="docs/images/find.png" alt="The Find or add window. A search for the word print shows items from three notes, grouped under the title and colour of each note." width="400">
+<img src="docs/images/due.png" alt="The same window with nothing typed. Items with a date are listed under Late, Today and Later, each with the name of its note." width="400">
 
 Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> in any app. A small window opens in front of it:
 
