@@ -149,9 +149,36 @@ function Delete-Note($h, [scriptblock]$worked) {
 }
 Check "a blank note is deleted at once" (Delete-Note $second { @(Windows-Of stickybase).Count -eq 1 })
 Check "a deleted note leaves the file" (Delete-Note $note { @((Saved).notes).Count -eq 0 })
-Shot "deleted"
+# Undo is there for only 5 seconds, so nothing slow may come before this.
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
 Check "undo brings it back" (Wait-For { (Saved).notes[0].title -eq "Desktop check" } 5)
+
+# The cross, and the message going away by itself. The icon's menu brings the note back each time.
+Start-Sleep 1
+$place = Edges $note; $all = @((Saved).notes)[0] | ConvertTo-Json -Depth 9 -Compress
+# The first look at a window's parts is slow, and there is no time for that afterwards.
+[void](Page-Text $note)
+[void](Delete-Note $note { @((Saved).notes).Count -eq 0 })
+$from = Get-Date
+$clicked = Click-Part $note "Close now" "Button"
+$gone = Wait-For { -not (Note) } 3; $took = ((Get-Date) - $from).TotalSeconds
+Check "the cross closes a deleted note at once" ($clicked -and $gone -and $took -lt 4.5) "clicked $clicked, gone $gone, took $took s"
+Check "and it stays out of the file" (@((Saved).notes).Count -eq 0)
+Check "the icon's menu brings it back" (Pick-From-Menu "Bring back deleted note" { Note })
+Start-Sleep 3; $note = Note
+Check "with everything on it" ((@((Saved).notes)[0] | ConvertTo-Json -Depth 9 -Compress) -eq $all -and (Edges $note) -eq $place) "$(Edges $note), was $place"
+# A double click on the bin deletes the note, but must not close the message as well.
+$c = [W]::Client($note); [void][W]::SetCursorPos($c.R - [int](16 * $s), $c.T + [int](14 * $s)); Start-Sleep -Milliseconds 300
+foreach ($press in 1..2) { [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 40; [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 120 }
+$from = Get-Date
+Check "a double click on the bin deletes it" (Wait-For { @((Saved).notes).Count -eq 0 } 3)
+Shot "deleted"
+Check "and leaves the message with Undo" ([bool](Note))
+$gone = Wait-For { -not (Note) } 8; $took = ((Get-Date) - $from).TotalSeconds
+Check "the message goes by itself after 5 seconds" ($gone -and $took -gt 4 -and $took -lt 8) "gone $gone after $took s"
+[void](Pick-From-Menu "Bring back deleted note" { Note })
+Start-Sleep 3; $note = Note
+Check "and the menu brings that one back too" ((@((Saved).notes)[0] | ConvertTo-Json -Depth 9 -Compress) -eq $all) "$((Saved).notes | ConvertTo-Json -Depth 9 -Compress)"
 
 # Hiding the headings, and dragging an item to where the title was.
 Clear-Screen
@@ -465,7 +492,8 @@ Shot "due"
 Check "an item can be ticked in that list" (Has $now.Replace("two", "*two")) (States)
 [void](Click-Part (Page) "two" "CheckBox")
 Check "and unticked again" (Has $now) (States)
-Keys "{ESC}"; [void](Wait-For { -not (Page) } 5)
+Keys "{ESC}"; [void](Wait-For { -not (Page) } 5); $away = Get-Date
+Check "Find or add stays ready after it is closed" ([W]::Exists("Find or add"))
 [W]::WinD(); Start-Sleep 2
 "  Win+D brings the app back: $(-not [W]::IsIconic($app))"
 [void](Pick-From-Menu "Settings" { Page }); Start-Sleep 2
@@ -535,6 +563,24 @@ Check "blank notes are gone again" (Wait-For { @(Windows-Of stickybase).Count -e
 [void][W]::SetCursorPos(5, 400); Start-Sleep 5
 $one = Usage; Start-Sleep 15; $later = Usage
 "  USAGE 1 note: $($later.Memory) MB in $($later.Processes) processes, $([int]($later.Cpu - $one.Cpu)) ms of processor time in 15 seconds"
+
+# Nobody has opened Find or add since, so after 5 minutes its page is let go.
+$left = 300 - ((Get-Date) - $away).TotalSeconds
+"  waiting $([int]$left) s for Find or add to close for good"
+$early = $left -gt 5 -and -not [W]::Exists("Find or add")
+Check "it closes for good after 5 minutes" ((Wait-For { -not [W]::Exists("Find or add") } ([math]::Max($left, 0) + 15)) -and -not $early) "too early: $early"
+Start-Sleep 10; $after = Usage
+"  USAGE 1 note, after that: $($after.Memory) MB in $($after.Processes) processes"
+$from = Get-Date; Keys "^%n"
+Check "and opens again after that" ((Wait-For { Page } 10) -and (Front-Is (Page)))
+"  took $([int]((Get-Date) - $from).TotalMilliseconds) ms"
+Start-Sleep 1; Keys "after the break{ENTER}"
+Check "and works" (Wait-For { (Order) -like "*,after the break" } 5) (Order)
+Keys "{ESC}"; [void](Wait-For { -not (Page) } 5)
+$from = Get-Date; Keys "^%n"
+Check "the next time it is there at once" ((Wait-For { Page } 2) -and (Front-Is (Page)))
+"  took $([int]((Get-Date) - $from).TotalMilliseconds) ms"
+Keys "{ESC}"; [void](Wait-For { -not (Page) } 5)
 
 Clear-Screen
 Press-Button $note 42

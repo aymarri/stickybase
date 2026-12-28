@@ -77,6 +77,8 @@ public static class W {
   [DllImport("user32.dll")] static extern bool SendNotifyMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   // What programs are told when the clock or the time zone changes.
   public static void ClockChanged() { SendNotifyMessageW((IntPtr)0xFFFF, 0x1E, IntPtr.Zero, IntPtr.Zero); }
+  // Also finds a window that is hidden.
+  public static bool Exists(string title) { return FindWindowW(null, title) != IntPtr.Zero; }
   public static void Close(IntPtr h) { PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d, int mode, byte[] m);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettingsW(byte[] m, uint f);
