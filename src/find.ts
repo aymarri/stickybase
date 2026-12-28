@@ -21,7 +21,7 @@ const page = new FindPage(document.getElementById("page")!, {
 
 const goTo = (field: string) => page.focus(field === "#add" || field === "add" ? "add" : "find");
 goTo(location.hash);
-// Closing the window only hides it, so it can open again at once.
+// Closing the window only hides it for the first minutes, so it can open again at once.
 await listen<{ field: string; fresh: boolean }>("open", ({ payload: { field, fresh } }) => {
   if (fresh) page.reset();
   goTo(field);

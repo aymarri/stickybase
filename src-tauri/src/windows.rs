@@ -1,7 +1,7 @@
 //! One window for each note: opening, placing, showing and hiding.
 
 use crate::{
-    desktop,
+    desktop, find,
     notes::{Frame, Note, OnScreen, MIN_HEIGHT, MIN_WIDTH},
     placement::{self, can_reach, place, Screen},
     state::App,
@@ -162,12 +162,12 @@ pub fn focus_after(app: &AppHandle, id: Option<u64>) {
 }
 
 /// Shows a note that may be behind other windows, and gives it the keyboard. `asker` is the
-/// window where that was asked, which closes.
+/// window "Find or add", where that was asked. It closes.
 /// Takes a moment, so it must not be called on the main thread.
 pub fn go_to(app: &AppHandle, note: &WebviewWindow, asker: &WebviewWindow) {
     show_all(app);
     // First, so that showing the desktop does not minimise it and bring it back later.
-    let _ = asker.hide();
+    find::put_away(asker);
     for checks in 0..desktop::UNCOVER_CHECKS {
         let note = note.clone();
         let free = on_main_thread(app, move || desktop::uncover(&note, checks));

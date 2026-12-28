@@ -13,8 +13,9 @@ use serde::{Deserialize, Serialize};
 use std::{
     sync::{
         mpsc::{channel, Receiver, RecvTimeoutError, Sender},
-        Mutex, MutexGuard, PoisonError,
+        Condvar, Mutex, MutexGuard, PoisonError,
     },
+    thread,
     time::Duration,
 };
 use tauri::{
@@ -24,6 +25,10 @@ use tauri::{
 
 const LABEL: &str = "find";
 const PATIENCE: Duration = Duration::from_secs(5);
+/// How long the window stays ready after it was closed. Its page needs about 25 to 35 MB.
+const KEEP_READY: Duration = Duration::from_secs(5 * 60);
+/// Closing it for good takes a moment. A new one can't be made before that.
+const CLOSING: Duration = Duration::from_secs(2);
 const GONE: &str = "That note is no longer there.";
 const NO_ANSWER: &str = "The note did not answer, so nothing was changed. Try again.";
 const UNSURE: &str = "The note took too long to answer. Look at it before you try again.";
@@ -36,12 +41,82 @@ struct Opened<'a> {
     fresh: bool,
 }
 
+/// Decides when the hidden window may really close. It never does while someone opens it again.
+#[derive(Default)]
+pub struct Rest {
+    state: Mutex<Resting>,
+    changed: Condvar,
+}
+
+#[derive(Default)]
+struct Resting {
+    /// Goes up each time the window is opened or hidden, which ends every earlier wait.
+    turn: u64,
+    closing: bool,
+}
+
+impl Rest {
+    fn lock(&self) -> MutexGuard<'_, Resting> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Ends any wait. If the window is closing at this moment, waits until it is gone.
+    fn opening(&self) {
+        let mut state = self.lock();
+        state.turn += 1;
+        self.changed.notify_all();
+        let gone = self
+            .changed
+            .wait_timeout_while(state, CLOSING, |state| state.closing);
+        drop(gone);
+    }
+
+    fn hidden(&self) -> u64 {
+        let mut state = self.lock();
+        state.turn += 1;
+        self.changed.notify_all();
+        state.turn
+    }
+
+    /// Waits, and says whether the window has to close now. False when it was used meanwhile.
+    fn is_over(&self, turn: u64, wait: Duration) -> bool {
+        let waited = self
+            .changed
+            .wait_timeout_while(self.lock(), wait, |state| state.turn == turn);
+        let (mut state, _) = waited.unwrap_or_else(PoisonError::into_inner);
+        if state.turn != turn {
+            return false;
+        }
+        state.closing = true;
+        true
+    }
+
+    fn closed(&self) {
+        self.lock().closing = false;
+        self.changed.notify_all();
+    }
+}
+
+/// Hides the window, and closes it for good when nobody opens it for a while.
+pub fn put_away(window: &WebviewWindow) {
+    let _ = window.hide();
+    let turn = window.state::<Rest>().hidden();
+    let window = window.clone();
+    thread::spawn(move || {
+        let rest = window.state::<Rest>();
+        if rest.is_over(turn, KEEP_READY) && window.destroy().is_err() {
+            rest.closed();
+        }
+    });
+}
+
 /// Opens the window with the cursor in the field "find" or "add", or switches to it.
 ///
 /// Loading its page takes up to half a second, and letters that are typed meanwhile are lost.
-/// So closing it only hides it, and from the second time on it is there at once.
+/// So closing it only hides it at first, and it is there at once for whoever needs it again soon.
 /// Must not be called from a menu or a command that is not async: that freezes on Windows.
 pub fn open(app: &AppHandle, field: &str) -> tauri::Result<()> {
+    app.state::<Rest>().opening();
     if let Some(window) = app.get_webview_window(LABEL) {
         let fresh = !window.is_visible()?;
         app.emit_to(LABEL, "open", Opened { field, fresh })?;
@@ -57,12 +132,14 @@ pub fn open(app: &AppHandle, field: &str) -> tauri::Result<()> {
         .maximizable(false)
         .center()
         .build()?;
-    let hidden = window.clone();
-    window.on_window_event(move |event| {
-        if let WindowEvent::CloseRequested { api, .. } = event {
+    let this = window.clone();
+    window.on_window_event(move |event| match event {
+        WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
-            let _ = hidden.hide();
+            put_away(&this);
         }
+        WindowEvent::Destroyed => this.state::<Rest>().closed(),
+        _ => {}
     });
     // Windows may leave the keyboard with the app where the keys were pressed.
     window.set_focus()
@@ -330,6 +407,46 @@ mod tests {
         let (id, answered) = edits.add(1, milk());
         edits.take(1);
         assert_eq!(edits.wait(id, &answered, SHORT), Err(UNSURE.to_string()));
+    }
+
+    #[test]
+    fn the_window_closes_only_when_nobody_used_it_meanwhile() {
+        let rest = Rest::default();
+        let turn = rest.hidden();
+        assert!(rest.is_over(turn, SHORT));
+        rest.closed();
+
+        let turn = rest.hidden();
+        rest.opening();
+        assert!(!rest.is_over(turn, SHORT));
+        // Hidden again: only the newest wait counts.
+        let newest = rest.hidden();
+        assert!(!rest.is_over(turn, SHORT));
+        assert!(rest.is_over(newest, SHORT));
+    }
+
+    #[test]
+    fn opening_ends_the_wait_at_once() {
+        let rest = std::sync::Arc::new(Rest::default());
+        let (turn, waiting) = (rest.hidden(), rest.clone());
+        let wait = thread::spawn(move || waiting.is_over(turn, Duration::from_secs(60)));
+        thread::sleep(SHORT);
+        rest.opening();
+        assert!(!wait.join().unwrap());
+    }
+
+    #[test]
+    fn opening_waits_for_a_window_that_is_just_closing() {
+        let rest = std::sync::Arc::new(Rest::default());
+        assert!(rest.is_over(rest.hidden(), SHORT));
+        let closing = rest.clone();
+        let close = thread::spawn(move || {
+            thread::sleep(SHORT);
+            closing.closed();
+        });
+        rest.opening();
+        assert!(!rest.lock().closing);
+        close.join().unwrap();
     }
 
     #[test]

@@ -32,6 +32,7 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(update::Updates::default())
         .manage(find::Edits::default())
+        .manage(find::Rest::default())
         .manage(shortcut::Problem::default())
         .invoke_handler(tauri::generate_handler![
             commands::load_note,
