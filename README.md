@@ -51,6 +51,7 @@ You will probably see one or two warnings on the way. They appear because Window
 4. **Click Next** until it finishes, then open Stickybase.
 
 A yellow note appears near the top right of your desktop, ready for you to type. If you can't see it, press <kbd>Win</kbd> + <kbd>D</kbd>.
+Or check the hidden app icons on the bottom right of your taskbar
 
 #### If your browser holds the file back
 
