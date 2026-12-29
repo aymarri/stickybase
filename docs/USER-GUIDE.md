@@ -28,6 +28,16 @@ Notes sit on the desktop, so an app you open covers them. On Windows, <kbd>Win</
 
 Drag the strip along the top to move a note, and any edge or corner to resize it. When it is where you want it, click the padlock. A locked note can't be moved or resized by accident, but you can still tick and type.
 
+These buttons are at the top of every note:
+
+| Button | What it does |
+|---|---|
+| Curved arrows | [Undo](#undo) a change, or do it again. They appear when there is something to undo or redo. |
+| Plus | Makes another note with the same look |
+| Palette | [Colour, font and size](#colour-font-and-size), and **Copy as text** |
+| Padlock | Locks the note's place and size |
+| Bin | Deletes the note. [You can get it back.](#undo) |
+
 If you unplug a screen, the notes on it move to one that is left. When you plug it in again, they go back to where you put them. A note that you move in the meantime stays where you moved it.
 
 ## Items
@@ -47,7 +57,7 @@ The up and down arrow keys move from one item to the next. In an item that is se
 
 <img src="images/dates.jpg" alt="A note with a small calendar open under one of its items. Two items have a date, and the late one is red." width="290">
 
-Point at an item and click the small calendar at its end, or press <kbd>Ctrl</kbd> + <kbd>D</kbd> (<kbd>Cmd</kbd> + <kbd>D</kbd> on a Mac) while you type in it. Choose **Today**, **Tomorrow** or **Next week**, which is the coming Monday, or pick any other day.
+Point at an item and click the small calendar at its end, or press <kbd>Ctrl</kbd> + <kbd>D</kbd> (<kbd>Cmd</kbd> + <kbd>D</kbd> on a Mac) while you type in it. Choose **Today**, **Tomorrow** or **Next week**, which is the coming Monday, or pick any other day. In the calendar, the arrow keys go from day to day, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> change the month, and <kbd>Enter</kbd> chooses the day.
 
 | The label says | It means |
 |---|---|
@@ -199,7 +209,7 @@ All your notes change back to that copy, including their places and colours. The
 
 **On Windows:**
 
-1. Right-click the Stickybase icon and choose **Check for updates**.
+1. Click the Stickybase icon and choose **Check for updates**.
 2. If there is a new version, you see its number and what changed. Click **Update and restart**.
 3. Stickybase downloads it, saves your notes, closes, and opens again with the new version.
 
@@ -286,7 +296,7 @@ If the note is older than that, [go back to an earlier day](#going-back-to-an-ea
 
 ### Settings and updates
 
-**Stickybase doesn't start when I log in.** Click its icon and tick **Start at login**. This also turns it on in the Startup list in Windows' own settings, and turning it off there unticks it here. Windows can take up to a minute after you log in before it starts apps.
+**Stickybase doesn't start when I log in, or I don't want it to.** Click its icon and tick or untick **Start at login**. Ticking it also turns it on in the Startup list in Windows' own settings, and turning it off there unticks it here. Windows can take up to a minute after you log in before it starts apps.
 
 **The keys for Find or add don't work.** Another app probably uses them. See [Changing the keys](#changing-the-keys).
 

@@ -4,14 +4,34 @@ For whoever publishes Stickybase. At the moment that is [Ammar](https://github.c
 
 ## Making a release
 
+**Prepare it on a branch**
+
 1. Set the version in `src-tauri/Cargo.toml`. Every other place reads it from there. Run `cargo check` in `src-tauri` to update `Cargo.lock`.
 2. Write what changed in `docs/releases/<version>.md`, as plain text with one line for each point. People see it inside the app, and formatting would show up as symbols.
-3. Merge to `main`. Open the [Build page](https://github.com/aymarri/stickybase/actions/workflows/build.yml), click **Run workflow** and choose `main`.
-4. When every check has passed, a draft appears on the [releases page](https://github.com/aymarri/stickybase/releases). Read it and click **Publish release**.
+3. Update the README, the user guide, Help and the [plan](DESIGN.md), including its status line. If a note or window looks different, `scripts/screenshots.cjs` makes the pictures again.
+4. Open the [Build page](https://github.com/aymarri/stickybase/actions/workflows/build.yml), click **Run workflow** and choose the branch. This runs every check on real Windows desktops, takes 15 to 25 minutes and releases nothing.
+5. Try the [test build](#test-builds) yourself.
 
-Nobody is offered the update before you publish. To stop offering a release that turns out to be broken, delete it or mark it as a pre-release. The app then finds the one before it. People who already installed the broken one need a new release with a higher number, because the app never goes back to a lower one.
+**Release it**
 
-`docs/releases/install.md` is added below the notes on GitHub. After 0.2.0, remove the paragraph about version 0.1.0 when hardly anyone has it any more.
+1. Merge to `main`. On the Build page, click **Run workflow** again and choose `main`. If there is already a draft for this version, delete it first.
+2. When every check has passed, a draft appears on the [releases page](https://github.com/aymarri/stickybase/releases). It should have four files: the Windows installer, the Mac beta, `SHA256SUMS.txt` and `latest.json`.
+3. Read it and click **Publish release**. GitHub makes the version tag at that moment.
+4. On a computer with the version before it, choose **Check for updates** and install it.
+
+Nobody is offered the update before you publish.
+
+`docs/releases/install.md` is added below the notes on GitHub. Its paragraph about version 0.1.0 can go when hardly anyone has that version any more.
+
+### Test builds
+
+Every push makes an installer. Open that build on the Build page and download **Stickybase-Windows** at the bottom. About Stickybase then shows the version with "test build" behind it.
+
+Quit Stickybase and copy `notes.json` before you install one, because it uses the same notes. A test build already has the new version number, so it is not offered the finished release. Install that by hand over it.
+
+### If a release is broken
+
+Delete the release or mark it as a pre-release, and nobody else is offered it. The app then finds the one before it. People who already installed the broken one need a new release with a higher number, because the app never goes back to a lower one.
 
 ## The update key
 

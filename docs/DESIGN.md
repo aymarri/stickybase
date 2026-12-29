@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 28 December 2026. Status: version 1.1.0 is the newest release. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
+Date: 29 December 2026. Status: version 1.2.0 is the newest release. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
 
 ## Purpose
 
@@ -68,6 +68,8 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 |---|---|
 | `src/` | The note interface, the window with Help, Settings and About, and Find or add |
 | `src-tauri/src/notes` | Note data and the rules for changing it |
+| `src-tauri/src/state` | The notes in memory, and saving them shortly after each change |
+| `src-tauri/src/commands` | The only functions a note's window can call |
 | `src-tauri/src/storage` | Loading, saving, backups and daily copies |
 | `src-tauri/src/desktop/windows` | Keeping notes on the Windows desktop |
 | `src-tauri/src/desktop/macos` | Keeping notes on the macOS desktop |
@@ -84,6 +86,8 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 | `scripts/update-check.ps1` | Installs an older version there and updates it |
 | `scripts/desktop-tools.ps1` | What both of those share |
 | `scripts/release-files.sh` | Signs a release for the updater and writes `latest.json` |
+| `scripts/screenshots.cjs` | Makes the pictures in `docs/images` |
+| `scripts/licences.sh` | Lists the licences that the app shows |
 
 The rest of the app asks `desktop` to place a note and does not know how each system does it. Each note is its own window. Only one copy of the app can run at a time. Starting it again gives the first note the keyboard, except when the system does that at login. Windows can do so up to a minute after someone logs in, when they may already be typing in another app.
 
@@ -105,7 +109,7 @@ On Windows build 26100, the raised desktop turned out to be an ordinary window. 
 
 The app checks the order when another window comes to the front or is minimised, several times a second for a moment after that, and once a second otherwise. It needs both signs, because Windows doesn't report a new front window when the desktop was already in front.
 
-If this fails on a real PC, the fallback is to make the note a child of the window that holds the desktop icons. [desktop-todo-widget](https://github.com/alanfloyd-dev/desktop-todo-widget/blob/HEAD/docs/desktop-mode.md) documents that method. It relies on undocumented parts of Windows, and must recover when Explorer restarts. Windows 10 handles Show Desktop differently and needs its own test.
+Windows 10 handles Show Desktop differently. There, the app has been tried on a real computer, but GitHub has no Windows 10 machine to check every change on. If a later Windows version breaks it, the fallback is to make the note a child of the window that holds the desktop icons. [desktop-todo-widget](https://github.com/alanfloyd-dev/desktop-todo-widget/blob/HEAD/docs/desktop-mode.md) documents that method. It relies on undocumented parts of Windows, and must recover when Explorer restarts.
 
 Windows tells ordinary windows when the display scale changes, but tells a note only when it moves, and does not resize a window that a program is moving. So once a second the app compares each note's scale with its screen's, and resizes the note itself.
 
@@ -215,11 +219,11 @@ Notes are in a different folder from the app, so the installer doesn't touch the
 
 ## Build steps
 
-Each step ends with something that can be checked before the next one starts.
+Stickybase was built in these steps, each ending with something that could be checked. All of them are done, except for three checks: a real Mac, several real monitors and screen readers.
 
 ### 1. Desktop test
 
-A bare note with one tickbox, to prove the hard part. It passes on Windows 11 when the note:
+A bare note with one tickbox, to prove the hard part. It had to pass on Windows 11, which means that the note:
 
 - stays behind normal and maximised apps
 - can be clicked and typed in without coming in front of apps
@@ -227,8 +231,6 @@ A bare note with one tickbox, to prove the hard part. It passes on Windows 11 wh
 - survives an Explorer restart
 - returns after a reboot
 - has no taskbar or Alt+Tab entry
-
-If neither method passes, the build stops and this plan is revised.
 
 The bare note was built together with steps 2 and 3, so the first test is of the full note.
 
