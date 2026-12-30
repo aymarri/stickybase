@@ -26,7 +26,7 @@ let root: HTMLElement;
 let actions: { [K in keyof Actions]: ReturnType<typeof vi.fn<Actions[K]>> };
 
 function open(part: Partial<Content> = {}, view: Partial<NoteView> = {}): NoteEditor {
-  return new NoteEditor(root, { content: content(part), notice: null, blocked: false, generation: 0, ...view }, actions);
+  return new NoteEditor(root, { content: content(part), notice: null, blocked: false, shrunk: false, generation: 0, ...view }, actions);
 }
 const boxes = () => [...root.querySelectorAll<HTMLTextAreaElement>(".item textarea")];
 const button = (name: string) => root.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)!;
@@ -75,6 +75,7 @@ beforeEach(() => {
     drag: vi.fn(),
     resize: vi.fn(),
     nudge: vi.fn(),
+    shrink: vi.fn(),
     nextNote: vi.fn(),
     help: vi.fn(),
     settings: vi.fn(),
@@ -1229,5 +1230,157 @@ describe("the buttons at the bottom of the panel", () => {
     await vi.waitFor(() => expect(root.querySelector(".undo")).not.toBeNull());
     ctrlC(editor);
     expect(actions.copy).not.toHaveBeenCalled();
+  });
+});
+
+describe("shrinking", () => {
+  const label = () => root.querySelector<HTMLButtonElement>(".label")!;
+  const isShrunk = () => root.classList.contains("shrunk");
+  const says = () => label().getAttribute("aria-label");
+  const mouse = (type: string, x: number, more: MouseEventInit = {}) =>
+    label().dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, detail: 1, buttons: 1, screenX: x, screenY: 10, ...more }),
+    );
+  const later = () => vi.advanceTimersByTime(1000);
+
+  it("becomes a label and opens again, with the button, a click and the keys", () => {
+    const editor = open();
+    button("Shrink note").click();
+    expect(isShrunk()).toBe(true);
+    expect(actions.shrink).toHaveBeenLastCalledWith(true);
+    expect(document.activeElement).toBe(label());
+    later();
+    mouse("mousedown", 50);
+    mouse("click", 51);
+    expect(isShrunk()).toBe(false);
+    expect(actions.shrink).toHaveBeenLastCalledWith(false);
+    expect(key(editor, "m")).toBe(true);
+    expect(isShrunk()).toBe(true);
+    key(editor, "m");
+    expect(isShrunk()).toBe(false);
+    expect(actions.shrink).toHaveBeenCalledTimes(4);
+    expect(editor.read()).toEqual(content());
+  });
+
+  it("is moved by dragging, which never opens it", () => {
+    open({}, { shrunk: true });
+    later();
+    mouse("mousedown", 50);
+    mouse("mousemove", 52);
+    expect(actions.drag).not.toHaveBeenCalled();
+    mouse("mousemove", 60);
+    mouse("mousemove", 90);
+    expect(actions.drag).toHaveBeenCalledTimes(1);
+    // Back where it started, in case the page still hears about the end of the drag.
+    mouse("click", 50);
+    expect(isShrunk()).toBe(true);
+    mouse("mousedown", 50);
+    mouse("click", 50);
+    expect(isShrunk()).toBe(false);
+  });
+
+  it("stays in its place when it is locked, and dragging it still does not open it", () => {
+    open({ locked: true }, { shrunk: true });
+    later();
+    mouse("mousedown", 50);
+    mouse("mousemove", 90);
+    mouse("click", 90);
+    press(label(), "ArrowLeft");
+    expect(actions.drag).not.toHaveBeenCalled();
+    expect(actions.nudge).not.toHaveBeenCalled();
+    expect(isShrunk()).toBe(true);
+  });
+
+  it("does not press anything on the note with the second click of a double click", () => {
+    open({}, { shrunk: true });
+    later();
+    mouse("mousedown", 50);
+    mouse("click", 50);
+    const bin = button("Delete note");
+    const click = () => bin.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 2 }));
+    click();
+    expect(actions.save).not.toHaveBeenCalled();
+    later();
+    click();
+    expect(actions.save).toHaveBeenCalled();
+  });
+
+  it("says its name, what is left and what is late", () => {
+    vi.setSystemTime(new Date(2027, 0, 9, 10));
+    const editor = open({}, { shrunk: true });
+    expect(says()).toBe("Today, 1 item left. Open note");
+    editor.apply({ do: "add", text: "Eggs" });
+    expect(says()).toBe("Today, 2 items left. Open note");
+    editor.apply({ do: "tick", index: 1, text: "Call the bank", done: true });
+    editor.apply({ do: "tick", index: 3, text: "Eggs", done: true });
+    expect(says()).toBe("Today, all done. Open note");
+    expect(root.querySelector(".late-dot")).toBeNull();
+
+    const due = (day: string, done = false) => ({
+      title: "",
+      subheading: "",
+      items: [{ kind: "tick" as const, text: " Pay rent", done, due: day }],
+    });
+    open(due("2027-01-08"), { shrunk: true });
+    expect(says()).toBe("Pay rent, something is late, 1 item left. Open note");
+    expect(root.querySelector(".late-dot")).not.toBeNull();
+    for (const part of [due("2027-01-09"), due("2027-01-08", true)]) {
+      open(part, { shrunk: true });
+      expect(root.querySelector(".late-dot")).toBeNull();
+    }
+    open({ title: "", subheading: "", items: [] }, { shrunk: true });
+    expect(says()).toBe("Empty note. Open note");
+  });
+
+  it("turns red at midnight without anyone touching it", () => {
+    vi.setSystemTime(new Date(2027, 0, 9, 23, 58));
+    open({ items: [{ kind: "tick", text: "Pay rent", done: false, due: "2027-01-09" }] }, { shrunk: true });
+    expect(root.querySelector(".late-dot")).toBeNull();
+    vi.advanceTimersByTime(5 * 60_000);
+    expect(root.querySelector(".late-dot")).not.toBeNull();
+  });
+
+  it("puts the cursor back where it was", () => {
+    const editor = open();
+    boxes()[1]!.focus();
+    boxes()[1]!.setSelectionRange(3, 5);
+    key(editor, "m");
+    key(editor, "m");
+    expect(document.activeElement).toBe(boxes()[1]);
+    expect([boxes()[1]!.selectionStart, boxes()[1]!.selectionEnd]).toEqual([3, 5]);
+  });
+
+  it("does not undo or copy what nobody can see", () => {
+    const editor = open();
+    type(boxes()[1]!, "!");
+    key(editor, "m");
+    expect(key(editor, "z")).toBe(false);
+    expect(key(editor, "c", { shiftKey: true })).toBe(false);
+    key(editor, "m");
+    expect(texts(editor)[1]).toContain("!");
+    key(editor, "z");
+    expect(texts(editor)[1]).toBe("Call the bank");
+  });
+
+  it("opens by itself when there is a message about the notes", () => {
+    open({}, { shrunk: true, notice: "Your notes file was damaged." });
+    expect(isShrunk()).toBe(false);
+    expect(actions.shrink).toHaveBeenLastCalledWith(false);
+  });
+
+  it("says so when it could not be saved", () => {
+    const editor = open({}, { shrunk: true });
+    editor.showSaved(false);
+    expect(label().textContent).toContain("Not saved");
+    editor.showSaved(true);
+    expect(label().textContent).not.toContain("Not saved");
+  });
+
+  it("does nothing on a note that was just deleted", async () => {
+    const editor = open();
+    button("Delete note").click();
+    await vi.advanceTimersByTimeAsync(100);
+    key(editor, "m");
+    expect(actions.shrink).not.toHaveBeenCalled();
   });
 });

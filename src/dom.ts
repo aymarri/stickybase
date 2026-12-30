@@ -22,6 +22,8 @@ const ICONS = {
   unlocked: "M6 11h12v9H6zM9 11V7a3 3 0 0 1 5.8-1",
   locked: "M6 11h12v9H6zM9 11V7a3 3 0 0 1 6 0v4",
   bin: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
+  shrink: "M5 19l6-6M6.5 13H11v4.5M19 5l-6 6M17.5 11H13V6.5",
+  check: "M5 12.5l4.5 4.5L19 7.5",
   close: "M7 7l10 10M17 7 7 17",
   undo: "M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3",
   redo: "M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h3",

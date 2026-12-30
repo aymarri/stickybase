@@ -13,8 +13,8 @@ mod system;
 mod system;
 
 pub use system::{
-    attach, hide, letter_of, person_is_moving, report, screen_id, set_locked, show, start,
-    take_keyboard, uncover,
+    attach, hide, letter_of, person_is_moving, report, screen_id, set_label, set_locked, show,
+    start, take_keyboard, uncover,
 };
 use tauri::{AppHandle, WebviewWindow};
 
@@ -33,7 +33,7 @@ pub struct Told {
     /// A note was moved in another way, while no screen came or went.
     #[cfg_attr(not(windows), allow(dead_code))]
     pub moved_otherwise: fn(&WebviewWindow),
-    /// A note was at this place and got another size, because its display scale changed.
+    /// A note was at this place and got another size, because its display scale changed from this.
     #[cfg_attr(not(windows), allow(dead_code))]
-    pub rescaled: fn(&WebviewWindow, (i32, i32)),
+    pub rescaled: fn(&WebviewWindow, (i32, i32), f64),
 }

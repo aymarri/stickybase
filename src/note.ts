@@ -2,11 +2,11 @@ import { COMMAND, letterOf } from "./browser-keys";
 import { caretOf, indexAt } from "./caret";
 import { inkFor } from "./colour";
 import { dateChoice } from "./date-choice";
-import { watchDay } from "./dates";
+import { today, watchDay } from "./dates";
 import { el, fit, icon } from "./dom";
 import { History } from "./history";
 import { FULL, ItemList, sameItem } from "./items";
-import { MAX_TEXT, type At, type Change, type Content, type NoteView, type Style } from "./model";
+import { MAX_TEXT, nameOf, type At, type Change, type Content, type NoteView, type Style } from "./model";
 import { plainText } from "./plain-text";
 import { stylePanel } from "./style-panel";
 
@@ -22,6 +22,8 @@ export interface Actions {
   resize(corner: string): void;
   /** Moves and grows the note, for the keyboard. */
   nudge(x: number, y: number, wider: number, taller: number): void;
+  /** Makes the window as small as a label, or as big as the note again. */
+  shrink(shrunk: boolean): void;
   nextNote(): void;
   help(): void;
   /** Opens the Settings page. */
@@ -60,6 +62,10 @@ const UNDO_SECONDS = 10;
 const UNDO_NOTE_SECONDS = 5;
 const FOUND_SECONDS = 2;
 const COPIED_SECONDS = 3;
+/** The second click of a double click, in milliseconds. */
+const DOUBLE_CLICK = 500;
+/** A person's hand moves a little during a click. Further than this, in pixels, it is a drag. */
+const STILL = 4;
 /** The height of the strip along the top, and the space below a choice, in pixels. */
 const BAR = 28;
 const EDGE = 4;
@@ -72,7 +78,15 @@ export class NoteEditor {
   private readonly styleButton: HTMLButtonElement;
   private readonly undoButton: HTMLButtonElement;
   private readonly redoButton: HTMLButtonElement;
+  private readonly shrinkButton: HTMLButtonElement;
   private readonly finished: HTMLElement;
+  /** All that can be seen of the note while it is shrunk. */
+  private readonly label = el("button", { type: "button", class: "label" });
+  private shrunk = false;
+  /** When it last became a label or opened, and where the cursor was before that. */
+  private turnedAt = -DOUBLE_CLICK;
+  private wasAt: Cursor | null = null;
+  private notSaved = false;
   private readonly messages = el("div", { class: "messages", role: "status" });
   private readonly history: History<Undoable, Cursor | null>;
   private readonly blocked: boolean;
@@ -108,7 +122,7 @@ export class NoteEditor {
     this.style = content.style;
     this.locked = content.locked;
     this.blocked = view.blocked;
-    root.classList.remove("deleted");
+    root.classList.remove("deleted", "shrunk");
     this.title = this.heading("Title", content.title);
     this.subheading = this.heading("Subheading", content.subheading);
     this.setHidden(this.title, content.hideTitle);
@@ -140,6 +154,8 @@ export class NoteEditor {
     });
     this.undoButton = button("Undo", "undo", () => this.undo());
     this.redoButton = button("Redo", "redo", () => this.redo());
+    this.shrinkButton = button("Shrink note", "shrink", () => this.shrink(true));
+    this.shrinkButton.title += ` (${COMMAND}+M)`;
     // The keyboard has its own keys for these, so they are not in the way of the Tab key.
     const again = COMMAND === "Cmd" ? "Shift+Z" : "Y";
     for (const [b, keys] of [[this.undoButton, "Z"], [this.redoButton, again]] as const) {
@@ -162,6 +178,7 @@ export class NoteEditor {
       this.bar(
         this.undoButton,
         this.redoButton,
+        this.shrinkButton,
         button("New note", "plus", () => actions.newNote()),
         this.styleButton,
         this.lock,
@@ -192,12 +209,18 @@ export class NoteEditor {
           if (e.button === 0 && !this.locked) actions.resize("SouthEast");
         },
       }),
+      this.label,
     );
     this.showLock();
     this.applyStyle();
     this.refresh();
-    if (view.notice) this.say("notice", view.notice);
     this.listen();
+    this.listenToLabel();
+    if (view.shrunk) this.showShrunk(true);
+    if (view.notice) {
+      this.shrink(false);
+      this.say("notice", view.notice);
+    }
   }
 
   /** Must be called before another editor takes over the page. Nothing is saved after this. */
@@ -244,13 +267,106 @@ export class NoteEditor {
     this.root.addEventListener("pointerdown", (e) => elsewhere(e.target), first);
     this.root.addEventListener("focusin", (e) => elsewhere(e.target), first);
     // Someone can leave a note open for weeks without touching it.
-    this.gone.signal.addEventListener("abort", watchDay(() => this.items.newDay()));
+    this.gone.signal.addEventListener("abort", watchDay(() => {
+      this.items.newDay();
+      this.showLabel();
+    }));
+  }
+
+  /** A click opens the note, and dragging moves the label. A drag must never open it. */
+  private listenToLabel(): void {
+    let from: { x: number; y: number } | undefined;
+    const isFar = (e: MouseEvent) =>
+      from !== undefined && Math.hypot(e.screenX - from.x, e.screenY - from.y) > STILL;
+    let moved = false;
+    this.label.addEventListener("mousedown", (e) => {
+      from = e.button === 0 ? { x: e.screenX, y: e.screenY } : undefined;
+      moved = false;
+    });
+    this.label.addEventListener("mousemove", (e) => {
+      if (moved || !(e.buttons & 1) || !isFar(e)) return;
+      moved = true;
+      // From here on the system moves the window, and this page hears nothing until it is done.
+      if (!this.locked) this.actions.drag();
+    });
+    this.label.addEventListener("click", (e) => {
+      // Without a detail it comes from the keyboard.
+      if (e.detail === 0 || (!moved && !isFar(e))) this.shrink(false);
+    });
+    this.label.addEventListener("keydown", (e) => {
+      if (!e.shiftKey) this.onMoverKey(e);
+    });
+    // The second click of a double click must not press what is under the pointer by then.
+    const late = (e: MouseEvent) => {
+      if (e.detail === 0 || performance.now() - this.turnedAt > DOUBLE_CLICK) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    for (const type of ["mousedown", "click"] as const)
+      this.root.addEventListener(type, late, { capture: true, signal: this.gone.signal });
+  }
+
+  /** Makes the note a small label where it is, or opens it again. */
+  shrink(shrunk: boolean): void {
+    if (this.blocked || this.isDeleted() || this.isBusy() || shrunk === this.shrunk) return;
+    this.showShrunk(shrunk);
+    this.actions.shrink(shrunk);
+  }
+
+  /** Only the page. The window has changed already, or is about to. */
+  showShrunk(shrunk: boolean): void {
+    if (this.blocked || shrunk === this.shrunk) return;
+    if (shrunk) {
+      this.closeDates(false);
+      if (this.panel) this.togglePanel();
+      this.wasAt = this.cursor();
+    }
+    this.shrunk = shrunk;
+    this.turnedAt = performance.now();
+    this.root.classList.toggle("shrunk", shrunk);
+    this.showLabel();
+    if (shrunk) return this.label.focus();
+    this.fitAll();
+    const box = this.wasAt && this.allBoxes()[this.wasAt.box];
+    if (!box || box.hidden) return this.shrinkButton.focus();
+    box.focus();
+    box.setSelectionRange(this.wasAt!.start, this.wasAt!.end);
+  }
+
+  /** The name of the note, how many items are left, and whether something is late. */
+  private showLabel(): void {
+    if (!this.shrunk) return;
+    const note = this.undoable();
+    const items = note.items.filter((item) => item.kind === "tick" && item.text.trim());
+    const left = items.filter((item) => !item.done);
+    const isLate = left.some((item) => item.due && item.due < today());
+    const name = nameOf(note) || "Empty note";
+    const count = left.length === 1 ? "1 item left" : `${left.length} items left`;
+    const parts: string[] = [name];
+    const seen: Node[] = [el("span", { class: "name" }, name)];
+    if (isLate) {
+      parts.push("something is late");
+      seen.push(el("span", { class: "late-dot" }));
+    }
+    if (this.notSaved) {
+      parts.push("not saved");
+      seen.push(el("b", {}, "Not saved"));
+    } else if (items.length > 0) {
+      parts.push(left.length ? count : "all done");
+      seen.push(left.length ? el("span", { class: "left" }, String(left.length)) : icon("check"));
+    }
+    this.label.replaceChildren(...seen);
+    this.label.title = `${parts.join(", ")}. Click to open.`;
+    this.label.setAttribute("aria-label", `${parts.join(", ")}. Open note`);
   }
 
   /** Keys that work anywhere in the note. Returns true when it used the key. */
   onKey(e: KeyboardEvent): boolean {
     const letter = (e.ctrlKey || e.metaKey) && !e.altKey ? letterOf(e) : "";
-    if (letter === "z" && !e.shiftKey) this.undo();
+    if (letter === "m" && !e.shiftKey) this.shrink(!this.shrunk);
+    // Nobody could see what these change on a label.
+    else if (this.shrunk && /^[zyc]$/.test(letter)) return false;
+    else if (letter === "z" && !e.shiftKey) this.undo();
     else if (letter === "y" || letter === "z") this.redo();
     else if (e.key === "F1") this.actions.help();
     else if (e.key === "Tab" && e.ctrlKey) this.actions.nextNote();
@@ -343,6 +459,7 @@ export class NoteEditor {
     });
     const last = this.panel?.querySelector<HTMLInputElement>(".finished-last input");
     if (last) last.checked = this.items.finishedLast;
+    this.showLabel();
   }
 
   /** Up on the first line of an item goes to the one above, and Down on the last line below. */
@@ -423,6 +540,8 @@ export class NoteEditor {
   }
 
   showSaved(ok: boolean): void {
+    this.notSaved = !ok;
+    this.showLabel();
     this.message("save-error", ok ? "" : "Your changes could not be saved. Trying again.");
   }
 

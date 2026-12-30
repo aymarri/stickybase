@@ -8,6 +8,8 @@ pub const DEFAULT_WIDTH: f64 = 280.0;
 pub const DEFAULT_HEIGHT: f64 = 300.0;
 pub const MIN_WIDTH: f64 = 200.0;
 pub const MIN_HEIGHT: f64 = 150.0;
+/// Every label of a shrunk note has this size. The height is also in src/style.css.
+pub const LABEL_SIZE: (f64, f64) = (200.0, 36.0);
 const MAX_SIDE: f64 = 4000.0;
 const MAX_DELETED: usize = 10;
 /// Deleted notes are forgotten after 30 days.
@@ -135,6 +137,37 @@ impl Default for Frame {
     }
 }
 
+/// The small label that a note becomes when someone shrinks it, and where that belongs. It is
+/// apart from `Frame`, which always has the full size: versions before 1.3.0 don't know about
+/// labels and open the note as it was.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Label {
+    /// False while the note is open. The label then goes back to its place next time.
+    pub shrunk: bool,
+    pub position: (i32, i32),
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<OnScreen>,
+    /// Where the note is when it opens from this label. As long as nobody moves either of the
+    /// two, each goes back to exactly its own place. None after someone moved the label.
+    #[serde(default)]
+    pub note_at: Option<(i32, i32)>,
+}
+
+impl Label {
+    fn frame(&self) -> Frame {
+        Frame {
+            position: Some(self.position),
+            width: LABEL_SIZE.0,
+            height: LABEL_SIZE.1,
+            screen: self.screen.clone(),
+        }
+    }
+}
+
+/// A place on a screen, in physical pixels.
+pub type Spot = ((i32, i32), Option<OnScreen>);
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Note {
     pub id: u64,
@@ -142,6 +175,111 @@ pub struct Note {
     pub content: Content,
     #[serde(default)]
     pub frame: Frame,
+    #[serde(
+        default,
+        deserialize_with = "label_or_nothing",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub label: Option<Label>,
+}
+
+/// One bad label must not make the whole file unreadable. The note then opens at full size.
+fn label_or_nothing<'de, D: Deserializer<'de>>(from: D) -> Result<Option<Label>, D::Error> {
+    Ok(serde_json::from_value(serde_json::Value::deserialize(from)?).ok())
+}
+
+impl Note {
+    pub fn is_shrunk(&self) -> bool {
+        self.label.as_ref().is_some_and(|label| label.shrunk)
+    }
+
+    /// The place and size of its window: those of the label while it is shrunk.
+    pub fn shown(&self) -> Frame {
+        match &self.label {
+            Some(label) if label.shrunk => label.frame(),
+            _ => self.frame.clone(),
+        }
+    }
+
+    /// Whether the label and the note each still have the place that belongs to the other.
+    fn is_paired(&self) -> bool {
+        let at = self.label.as_ref().and_then(|label| label.note_at);
+        at.is_some() && at == self.frame.position
+    }
+
+    /// Becomes a label: in the label's own place, or where the note is when that has moved.
+    pub fn shrink(&mut self, near: impl FnOnce(&Frame) -> Spot) {
+        if !self.is_paired() {
+            let (position, screen) = near(&self.frame);
+            self.label = Some(Label {
+                shrunk: true,
+                position,
+                screen,
+                note_at: self.frame.position,
+            });
+        } else if let Some(label) = &mut self.label {
+            label.shrunk = true;
+        }
+    }
+
+    /// Opens again: in the note's own place, or where the label is when that has moved.
+    pub fn unshrink(&mut self, near: impl FnOnce(&Frame) -> Spot) {
+        let is_paired = self.is_paired();
+        let Some(label) = &mut self.label else {
+            return;
+        };
+        if !is_paired {
+            let (position, screen) = near(&label.frame());
+            self.frame.position = Some(position);
+            self.frame.screen = screen;
+            label.note_at = Some(position);
+        }
+        label.shrunk = false;
+    }
+
+    /// Takes over where its window is now. Returns false when that is where it already was.
+    fn put(&mut self, now: Frame) -> bool {
+        match &mut self.label {
+            Some(label) if label.shrunk => {
+                let Some(position) = now.position else {
+                    return false;
+                };
+                if (label.position, &label.screen) == (position, &now.screen) {
+                    return false;
+                }
+                (label.position, label.screen, label.note_at) = (position, now.screen, None);
+            }
+            _ if self.frame == now => return false,
+            _ => self.frame = now,
+        }
+        true
+    }
+
+    /// Like `put`, for when the display scale moved the window and nobody did. The one of the
+    /// two that can't be seen moves along to `other`, so that they still belong together.
+    pub fn put_scaled(&mut self, now: Frame, other: Option<(i32, i32)>) {
+        let (is_paired, is_shrunk) = (self.is_paired(), self.is_shrunk());
+        self.put(now);
+        let Some(label) = &mut self.label else {
+            return;
+        };
+        if is_shrunk {
+            self.frame.position = other.or(self.frame.position);
+        } else {
+            label.position = other.unwrap_or(label.position);
+        }
+        label.note_at = self.frame.position.filter(|_| is_paired);
+    }
+
+    /// The place of the one that can't be seen now: the note while it is shrunk, or its label.
+    pub fn unseen(&self) -> Option<Frame> {
+        let label = self.label.as_ref()?;
+        Some(if label.shrunk {
+            self.frame.clone()
+        } else {
+            label.frame()
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -242,6 +380,7 @@ impl Board {
                 ..look
             },
             frame: Frame::default(),
+            label: None,
         };
         self.notes.push(note.clone());
         note
@@ -264,14 +403,14 @@ impl Board {
         true
     }
 
-    /// Returns true when the frame changed.
+    /// Takes over where a note's window is. Returns true when that changed.
     pub fn set_frame(&mut self, id: u64, frame: Frame) -> bool {
-        match self.note_mut(id) {
-            Some(note) if note.frame != frame => {
-                note.frame = frame;
-                true
-            }
-            _ => false,
+        self.note_mut(id).is_some_and(|note| note.put(frame))
+    }
+
+    pub fn with_note(&mut self, id: u64, change: impl FnOnce(&mut Note)) {
+        if let Some(note) = self.note_mut(id) {
+            change(note);
         }
     }
 

@@ -137,6 +137,13 @@ textarea:focus-visible {
   opacity: 0;
 }
 
+/* There are up to seven buttons, and something to drag the note by has to be left. */
+@media (max-width: 230px) {
+  .bar button:not(.mover) {
+    width: 20px;
+  }
+}
+
 .bar button[aria-pressed="true"] {
   opacity: 0.55;
 }
@@ -682,6 +689,69 @@ textarea::placeholder {
   gap: 6px 16px;
   padding-top: 8px;
   border-top: 1px solid var(--line);
+}
+
+/* A shrunk note is only this label. The rest keeps its size, so that nothing has to move when
+   the note opens. The height is also in src-tauri/src/notes/mod.rs. */
+.label {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 36px;
+  padding: 0 12px;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  border-radius: 0;
+  background: var(--paper);
+  font: 14px/1.4 var(--font);
+  text-align: left;
+}
+
+.shrunk > .label {
+  display: flex;
+}
+
+.shrunk > :not(.label) {
+  visibility: hidden;
+}
+
+.label .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.label :is(.late-dot, .left, b, svg) {
+  flex: none;
+}
+
+/* The thin line keeps the red apart from paper of any colour. */
+.late-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #b3261e;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+
+.label .left {
+  color: var(--soft);
+}
+
+.label:hover {
+  background: var(--press);
+}
+
+.label:focus-visible {
+  outline-offset: -3px;
+}
+
+/* After a restart each label has the keyboard as far as its own page knows. */
+.away .label:focus-visible {
+  outline: none;
 }
 
 .deleted > :not(.undo) {

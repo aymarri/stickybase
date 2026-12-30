@@ -17,6 +17,7 @@ function open(view: NoteView): NoteEditor {
     fonts: () => invoke("list_fonts"),
     drag: () => void here.startDragging(),
     nudge: (x, y, wider, taller) => void invoke("nudge", { x, y, wider, taller }),
+    shrink: (shrunk) => void invoke("shrink_note", { shrunk }),
     nextNote: () => void invoke("next_note"),
     help: () => void invoke("open_help"),
     settings: () => void invoke("open_settings"),
@@ -50,6 +51,7 @@ if (view) {
   });
   window.addEventListener("pagehide", () => void editor.flush());
   if (!view.blocked && editor.isBlank()) editor.focusFirst();
+  await here.listen<boolean>("shrunk", (e) => editor.showShrunk(e.payload));
   await here.listen<boolean>("saved", (e) => editor.showSaved(e.payload));
   // The app is about to close for an update.
   await here.listen("flush", () => void editor.flush());

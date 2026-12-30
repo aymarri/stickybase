@@ -1,6 +1,6 @@
 //! Works out where a note goes, in physical pixels. No window calls here.
 
-use crate::notes::{Frame, OnScreen};
+use crate::notes::{Frame, OnScreen, Spot};
 
 /// A screen that is there now.
 #[derive(Debug, Clone, PartialEq)]
@@ -14,7 +14,15 @@ pub struct Screen {
     pub scale: f64,
 }
 
+impl Screen {
+    pub fn area(&self) -> Rect {
+        (self.x, self.y, self.width, self.height)
+    }
+}
+
 const MARGIN: f64 = 24.0;
+/// The space between two labels in a column.
+const GAP: f64 = 8.0;
 const STEP: f64 = 32.0;
 /// How much of the top of a note must be on a screen for it to be reachable.
 const GRAB_WIDTH: f64 = 60.0;
@@ -27,23 +35,23 @@ pub fn home(frame: &Frame, screens: &[Screen]) -> Option<(i32, i32)> {
     let size = (frame.width, frame.height);
     let to = match &frame.screen {
         None => at,
-        Some(was) => {
-            let now = same_screen(was, screens)?;
-            (at.0 + now.x - was.x, at.1 + now.y - was.y)
-        }
+        Some(was) => shifted(at, was, &same_screen(was, screens)?.whole),
     };
     can_reach(to, size, screens).then_some(to)
 }
 
+fn shifted(at: (i32, i32), was: &OnScreen, now: &OnScreen) -> (i32, i32) {
+    (at.0 + now.x - was.x, at.1 + now.y - was.y)
+}
+
 /// Names can change when a screen is plugged in again, but then it is still the same size
 /// and in the same place.
-fn same_screen<'a>(was: &OnScreen, screens: &'a [Screen]) -> Option<&'a OnScreen> {
-    let mut all = screens.iter().map(|s| &s.whole);
-    let same_place =
-        |s: &&OnScreen| (s.x, s.y, s.width, s.height) == (was.x, was.y, was.width, was.height);
+fn same_screen<'a>(was: &OnScreen, screens: &'a [Screen]) -> Option<&'a Screen> {
+    let place = |s: &OnScreen| (s.x, s.y, s.width, s.height);
+    let mut all = screens.iter();
     all.clone()
-        .find(|s| s.id == was.id)
-        .or_else(|| all.find(same_place))
+        .find(|s| s.whole.id == was.id)
+        .or_else(|| all.find(|s| place(&s.whole) == place(was)))
 }
 
 /// Whether a note is on another screen than its own, although it could be at home.
@@ -52,7 +60,80 @@ pub fn was_sent_away(frame: &Frame, now: &OnScreen, screens: &[Screen]) -> bool 
     home(frame, screens).is_some()
         && own
             .and_then(|was| same_screen(was, screens))
-            .is_some_and(|own| own != now)
+            .is_some_and(|own| own.whole != *now)
+}
+
+/// The place nearest to `frame` where something of this size, in logical pixels, can be seen
+/// completely. `border` is how much wider and taller its window is than what people see of it.
+pub fn nearby(frame: &Frame, size: (f64, f64), border: (i32, i32), screens: &[Screen]) -> Spot {
+    let at = frame.position.unwrap_or_default();
+    let was = frame.screen.as_ref();
+    let px = |v: f64, scale: f64| (v * scale).round() as i32;
+    let inside = |at, scale, area| {
+        let size = (px(size.0, scale) + border.0, px(size.1, scale) + border.1);
+        within(at, size, with_border(area, border))
+    };
+    if let Some((was, now)) = was.and_then(|was| Some((was, same_screen(was, screens)?))) {
+        let at = inside(shifted(at, was, &now.whole), now.scale, now.area());
+        return (at, Some(now.whole.clone()));
+    }
+    // Its screen is unplugged. This is for when it is back.
+    if let Some(was) = was {
+        let scale = screens.first().map_or(1.0, |s| s.scale);
+        let at = inside(at, scale, (was.x, was.y, was.width, was.height));
+        return (at, Some(was.clone()));
+    }
+    let on = |s: &&Screen| within(at, (1, 1), s.area()) == at;
+    match screens.iter().find(on).or(screens.first()) {
+        Some(s) => (inside(at, s.scale, s.area()), Some(s.whole.clone())),
+        None => (at, None),
+    }
+}
+
+/// The border is invisible and lies on the left, on the right and below.
+fn with_border((x, y, width, height): Rect, border: (i32, i32)) -> Rect {
+    (x - border.0 / 2, y, width + border.0, height + border.1)
+}
+
+fn within(at: (i32, i32), size: (i32, i32), area: Rect) -> (i32, i32) {
+    let along = |at: i32, size: i32, from: i32, length: i32| at.min(from + length - size).max(from);
+    (
+        along(at.0, size.0, area.0, area.2),
+        along(at.1, size.1, area.1, area.3),
+    )
+}
+
+/// Places for labels, one below the other along the right side of a screen, and in a next
+/// column on the left when it is full. Leaves out places where something in `taken` is.
+pub fn columns(
+    s: &Screen,
+    size: (f64, f64),
+    border: (i32, i32),
+    taken: &[(i32, i32)],
+    count: usize,
+) -> Vec<(i32, i32)> {
+    let px = |v: f64| (v * s.scale).round() as i32;
+    let (width, height, gap) = (px(size.0), px(size.1), px(GAP));
+    let (right, top) = (
+        s.x + s.width - px(MARGIN) - width - border.0 / 2,
+        s.y + px(MARGIN),
+    );
+    let in_one = ((s.height - 2 * px(MARGIN) + gap) / (height + gap)).max(1) as usize;
+    let is_free = |at: &(i32, i32)| {
+        taken
+            .iter()
+            .all(|t| (t.0 - at.0).abs() >= width + gap || (t.1 - at.1).abs() >= height + gap)
+    };
+    (0..)
+        .map(|n| {
+            let (across, down) = ((n / in_one) as i32, (n % in_one) as i32);
+            let left = (right - across * (width + gap)).max(s.x);
+            (left, top + down * (height + gap))
+        })
+        // More than fit on the screen can only lie on top of each other.
+        .filter(|at| is_free(at) || at.0 == s.x)
+        .take(count)
+        .collect()
 }
 
 pub fn can_reach(at: (i32, i32), size: (f64, f64), screens: &[Screen]) -> bool {
@@ -277,5 +358,66 @@ mod tests {
         };
         assert_eq!(home(&frame, &[main(), left()]), Some((-2000, 300)));
         assert_eq!(home(&frame, &[main()]), None);
+    }
+
+    const NOTE: (f64, f64) = (280.0, 300.0);
+    const LABEL: (f64, f64) = (200.0, 36.0);
+    const BORDER: (i32, i32) = (14, 7);
+
+    #[test]
+    fn something_that_can_be_seen_completely_stays_where_it_is() {
+        let frame = on(&main(), (300, 200));
+        let spot = nearby(&frame, NOTE, BORDER, &[main(), left()]);
+        assert_eq!(spot, ((300, 200), Some(main().whole)));
+        // Dragged against the side. Only the invisible border is outside.
+        let frame = on(&main(), (-7, 200));
+        assert_eq!(nearby(&frame, NOTE, BORDER, &[main()]).0, (-7, 200));
+    }
+
+    #[test]
+    fn a_note_that_opens_at_an_edge_moves_inward_until_all_of_it_can_be_seen() {
+        let corner = on(&main(), (1700, 1000));
+        let (at, _) = nearby(&corner, NOTE, BORDER, &[main()]);
+        // What people see ends at the side of the screen and at the taskbar.
+        assert_eq!((at.0 + 7 + 280, at.1 + 300), (1920, 1040));
+        // At the scale of its own screen.
+        let (at, screen) = nearby(&on(&left(), (-100, 100)), NOTE, (0, 0), &[main(), left()]);
+        assert_eq!((at.0 + 420, screen), (0, Some(left().whole)));
+    }
+
+    #[test]
+    fn a_place_on_an_unplugged_screen_is_worked_out_for_when_it_is_back() {
+        let (at, screen) = nearby(&on(&left(), (-100, 100)), NOTE, (0, 0), &[main()]);
+        assert!(at.0 < -100 && at.0 > -500, "{at:?}");
+        assert_eq!(screen, Some(left().whole));
+    }
+
+    #[test]
+    fn labels_line_up_along_the_right_and_then_in_a_next_column() {
+        let all = columns(&main(), LABEL, BORDER, &[], 30);
+        assert_eq!(all[0], (1920 - 24 - 200 - 7, 24));
+        assert_eq!(all[1], (all[0].0, 24 + 44));
+        let first = all.iter().take_while(|at| at.0 == all[0].0).count();
+        assert!(all[first - 1].1 + 36 <= 1040 && first < 30);
+        assert_eq!(all[first], (all[0].0 - 208, 24));
+    }
+
+    #[test]
+    fn labels_leave_out_the_place_of_a_label_that_stays() {
+        let (x, _) = columns(&main(), LABEL, BORDER, &[], 1)[0];
+        let ys = |taken| {
+            let all = columns(&main(), LABEL, BORDER, &[taken], 2);
+            all.iter().map(|at| at.1).collect::<Vec<_>>()
+        };
+        assert_eq!(ys((x, 60)), [112, 156]);
+        assert_eq!(ys((300, 60)), [24, 68]);
+    }
+
+    #[test]
+    fn more_labels_than_fit_still_all_get_a_place() {
+        let small = screen("small", 0, (400, 200), 1.0);
+        let all = columns(&small, LABEL, BORDER, &[], 20);
+        assert_eq!(all.len(), 20);
+        assert!(all.iter().all(|at| at.0 >= 0 && at.1 + 36 <= 160));
     }
 }

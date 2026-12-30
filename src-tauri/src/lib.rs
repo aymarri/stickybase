@@ -43,6 +43,7 @@ pub fn run() {
             commands::close_note,
             commands::list_fonts,
             commands::nudge,
+            commands::shrink_note,
             commands::next_note,
             commands::open_help,
             commands::open_settings,

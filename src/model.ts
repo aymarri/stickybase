@@ -31,8 +31,16 @@ export interface NoteView {
   content: Content;
   notice: string | null;
   blocked: boolean;
+  /** It is a small label now. */
+  shrunk: boolean;
   /** Goes back to the app with every save, which ignores what was typed before a copy came back. */
   generation: number;
+}
+
+/** What to call a note in one line: its title, or else the first thing on it. */
+export function nameOf({ title, subheading, items }: Pick<Content, "title" | "subheading" | "items">): string {
+  const texts = [title, subheading, ...items.map((item) => item.text)];
+  return texts.find((text) => text.trim())?.trim() ?? "";
 }
 
 /** An item as another window saw it. It may have moved since, so the text comes along. */

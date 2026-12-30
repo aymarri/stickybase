@@ -20,7 +20,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use windows::{
     core::{w, Result, HSTRING, PWSTR},
     Win32::{
-        Foundation::{CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM},
+        Foundation::{CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
         Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
         Graphics::Gdi::{
             EnumDisplayDevicesW, GetMonitorInfoW, MonitorFromWindow, DISPLAY_DEVICEW, HMONITOR,
@@ -65,6 +65,8 @@ static APP: OnceLock<(AppHandle, Told)> = OnceLock::new();
 thread_local! {
     static NOTES: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
     static LOCKED: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
+    /// Notes that are shrunk to a label.
+    static LABELS: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
     /// Notes that were moved to pick up a display scale, and that scale.
     static RESCALED: RefCell<Vec<(HWND, u32)>> = const { RefCell::new(Vec::new()) };
     /// Where a note was when a person started to move or resize it.
@@ -165,6 +167,26 @@ pub fn set_locked(window: &WebviewWindow, locked: bool) -> tauri::Result<()> {
             l.push(hwnd);
         }
     });
+    Ok(())
+}
+
+/// Lets a note become as small as a label, which nobody can resize. Doesn't use Tauri's smallest
+/// size, for the same reason as above.
+pub fn set_label(window: &WebviewWindow, is_label: bool) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?;
+    LABELS.with_borrow_mut(|l| {
+        l.retain(|h| *h != hwnd);
+        if is_label {
+            l.push(hwnd);
+        }
+    });
+    // Tauri puts an invisible window over the top edge for resizing. On a label it would only
+    // take clicks away.
+    unsafe {
+        if let Ok(edges) = FindWindowExW(Some(hwnd), None, w!("TAURI_DRAG_RESIZE_BORDERS"), None) {
+            let _ = ShowWindow(edges, if is_label { SW_HIDE } else { SW_SHOWNA });
+        }
+    }
     Ok(())
 }
 
@@ -331,6 +353,25 @@ unsafe extern "system" fn subclass(
         WM_SYSCOMMAND if matches!((wparam.0 & 0xFFF0) as u32, SC_MINIMIZE | SC_MAXIMIZE) => {
             return LRESULT(0);
         }
+        WM_SYSCOMMAND if (wparam.0 & 0xFFF0) as u32 == SC_SIZE && is_label(hwnd) => {
+            return LRESULT(0);
+        }
+        // Tauri answers with the smallest size of a note.
+        WM_GETMINMAXINFO if is_label(hwnd) => {
+            let result = DefSubclassProc(hwnd, message, wparam, lparam);
+            (*(lparam.0 as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: 1, y: 1 };
+            return result;
+        }
+        // The edges are for resizing. On a label they are only edges.
+        WM_NCHITTEST if is_label(hwnd) => {
+            let part = DefSubclassProc(hwnd, message, wparam, lparam);
+            let is_edge = (HTLEFT..=HTBOTTOMRIGHT).contains(&(part.0 as u32));
+            return if is_edge {
+                LRESULT(HTBORDER as isize)
+            } else {
+                part
+            };
+        }
         WM_SYSCOMMAND
             if matches!((wparam.0 & 0xFFF0) as u32, SC_MOVE | SC_SIZE)
                 && LOCKED.with_borrow(|l| l.contains(&hwnd)) =>
@@ -360,6 +401,7 @@ unsafe extern "system" fn subclass(
         WM_NCDESTROY => {
             NOTES.with_borrow_mut(|n| n.retain(|h| *h != hwnd));
             LOCKED.with_borrow_mut(|l| l.retain(|h| *h != hwnd));
+            LABELS.with_borrow_mut(|l| l.retain(|h| *h != hwnd));
             RESCALED.with_borrow_mut(|r| r.retain(|(h, _)| *h != hwnd));
             MOVED.with_borrow_mut(|m| m.retain(|(h, _)| *h != hwnd));
             let _ = RemoveWindowSubclass(hwnd, Some(subclass), SUBCLASS);
@@ -367,6 +409,10 @@ unsafe extern "system" fn subclass(
         _ => {}
     }
     DefSubclassProc(hwnd, message, wparam, lparam)
+}
+
+fn is_label(hwnd: HWND) -> bool {
+    LABELS.with_borrow(|l| l.contains(&hwnd))
 }
 
 fn tool_window(style: u32) -> u32 {
@@ -523,7 +569,7 @@ fn match_scale() {
         let before = rect(note);
         rescale(note, old, dpi);
         if let (Some(before), Some((window, told))) = (before, note_window(note)) {
-            (told.rescaled)(&window, (before.0, before.1));
+            (told.rescaled)(&window, (before.0, before.1), f64::from(old) / 96.0);
         }
         log(&format!("display scale changed from {old} to {dpi}"));
     }

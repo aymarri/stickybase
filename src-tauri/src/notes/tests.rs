@@ -392,3 +392,128 @@ fn only_an_item_with_a_tickbox_has_a_date() {
     let line = r#"{"kind":"text","text":"Milk","due":"2026-01-09"}"#;
     assert_eq!(cleaned_due(line), None);
 }
+
+fn at(position: (i32, i32)) -> Frame {
+    Frame {
+        position: Some(position),
+        ..Frame::default()
+    }
+}
+
+/// Like `placement::nearby` on a screen where the note has to move 80 to the left to fit.
+fn as_it_is(frame: &Frame) -> Spot {
+    (frame.position.unwrap(), None)
+}
+fn inward(frame: &Frame) -> Spot {
+    let (x, y) = frame.position.unwrap();
+    ((x - 80, y), None)
+}
+
+fn placed(position: (i32, i32)) -> Note {
+    let mut note = Board::default().add(None);
+    note.put(at(position));
+    note
+}
+
+fn move_to(note: &mut Note, position: (i32, i32)) {
+    let frame = Frame {
+        position: Some(position),
+        ..note.shown()
+    };
+    assert!(note.put(frame));
+}
+
+#[test]
+fn shrinking_and_opening_many_times_changes_nothing() {
+    let mut note = placed((1616, 24));
+    note.frame.width = 333.0;
+    let before = note.frame.clone();
+    for _ in 0..20 {
+        note.shrink(as_it_is);
+        assert!(note.is_shrunk());
+        assert_eq!(note.shown().position, Some((1616, 24)));
+        assert_eq!((note.shown().width, note.shown().height), LABEL_SIZE);
+        assert_eq!(note.frame, before, "the full size and place are kept");
+        // Also where a note is only partly on the screen: that is where someone put it.
+        note.unshrink(inward);
+        assert_eq!(note.shown(), before);
+    }
+}
+
+#[test]
+fn a_label_that_was_moved_opens_its_note_there_and_goes_back_to_its_own_spot() {
+    let mut note = placed((300, 200));
+    note.shrink(as_it_is);
+    move_to(&mut note, (1700, 500));
+    assert_eq!(note.frame.position, Some((300, 200)));
+    for _ in 0..5 {
+        note.unshrink(inward);
+        assert_eq!(note.shown().position, Some((1620, 500)));
+        note.shrink(inward);
+        assert_eq!(note.shown().position, Some((1700, 500)));
+    }
+}
+
+#[test]
+fn a_note_that_was_moved_while_it_was_open_shrinks_where_it_is() {
+    let mut note = placed((300, 200));
+    note.shrink(as_it_is);
+    note.unshrink(as_it_is);
+    move_to(&mut note, (50, 60));
+    note.shrink(as_it_is);
+    assert_eq!(note.shown().position, Some((50, 60)));
+}
+
+#[test]
+fn a_new_display_scale_keeps_a_note_and_its_label_together() {
+    for shrunk in [true, false] {
+        let mut note = placed((1616, 24));
+        note.shrink(as_it_is);
+        if !shrunk {
+            note.unshrink(as_it_is);
+        }
+        let before = note.clone();
+        let (seen, other) = (note.shown(), note.unseen().unwrap());
+        let scaled = |frame: &Frame, x| Frame {
+            position: Some((x, 24)),
+            ..frame.clone()
+        };
+        note.put_scaled(scaled(&seen, 1500), Some((1400, 24)));
+        assert_eq!(note.shown().position, Some((1500, 24)));
+        // The other one is where it was told to be, and not where the note was moved to.
+        let mut turned = note.clone();
+        if shrunk {
+            turned.unshrink(inward);
+        } else {
+            turned.shrink(inward);
+        }
+        assert_eq!(turned.shown().position, Some((1400, 24)));
+        note.put_scaled(seen, other.position);
+        assert_eq!(note, before);
+    }
+}
+
+#[test]
+fn an_older_version_opens_a_shrunk_note_at_its_full_size() {
+    let mut board = Board::default();
+    let id = board.add(None).id;
+    board.set_frame(id, at((300, 200)));
+    board.with_note(id, |note| note.shrink(as_it_is));
+    let saved = serde_json::to_value(&board).unwrap();
+    assert_eq!(saved["notes"][0]["label"]["shrunk"], true);
+    let frame = &saved["notes"][0]["frame"];
+    assert_eq!(frame["width"], DEFAULT_WIDTH);
+    assert_eq!(frame["position"], serde_json::json!([300, 200]));
+    let back: Board = serde_json::from_value(saved).unwrap();
+    assert_eq!(back.note(id), board.note(id));
+}
+
+#[test]
+fn a_bad_label_does_not_make_the_file_unreadable() {
+    for bad in ["7", "null", "{}", r#"{"shrunk":true,"position":"here"}"#] {
+        let text = format!(r#"{{"version":1,"notes":[{{"id":1,"title":"a","label":{bad}}}]}}"#);
+        let board: Board = serde_json::from_str(&text).unwrap();
+        assert_eq!(board.notes[0].content.title, "a");
+        assert!(!board.notes[0].is_shrunk());
+    }
+}

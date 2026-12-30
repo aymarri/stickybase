@@ -2,10 +2,14 @@
 //! Not yet tested by a person on a real Mac.
 
 use super::Told;
+use crate::{
+    notes::{LABEL_SIZE, MIN_HEIGHT, MIN_WIDTH},
+    state::App,
+};
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSApplication, NSEvent, NSWindow, NSWindowCollectionBehavior};
 use std::{thread, time::Duration};
-use tauri::{AppHandle, WebviewWindow};
+use tauri::{AppHandle, LogicalSize, Manager, WebviewWindow};
 
 /// How often to look whether a screen was added or removed.
 const LOOK_EVERY: Duration = Duration::from_secs(3);
@@ -68,6 +72,20 @@ pub fn attach(window: &WebviewWindow) -> tauri::Result<()> {
 
 pub fn set_locked(window: &WebviewWindow, locked: bool) -> tauri::Result<()> {
     window.set_resizable(!locked)
+}
+
+/// Lets a note become as small as a label, which nobody can resize.
+pub fn set_label(window: &WebviewWindow, is_label: bool) -> tauri::Result<()> {
+    let (width, height) = if is_label {
+        LABEL_SIZE
+    } else {
+        (MIN_WIDTH, MIN_HEIGHT)
+    };
+    window.set_min_size(Some(LogicalSize::new(width, height)))?;
+    let id = crate::windows::id_of(window.label());
+    let note = id.and_then(|id| window.state::<App>().note(id));
+    let locked = note.is_some_and(|note| note.content.locked);
+    window.set_resizable(!is_label && !locked)
 }
 
 pub fn show(window: &WebviewWindow, focus: bool) -> tauri::Result<()> {

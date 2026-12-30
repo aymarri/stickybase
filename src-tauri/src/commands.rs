@@ -2,7 +2,7 @@
 
 use crate::{
     clock, desktop, find, info,
-    notes::Content,
+    notes::{Content, Note},
     state::App,
     tray,
     windows::{self, id_of},
@@ -15,6 +15,7 @@ pub struct NoteView {
     content: Content,
     notice: Option<String>,
     blocked: bool,
+    shrunk: bool,
     /// To send back with every save.
     generation: u64,
 }
@@ -27,16 +28,21 @@ pub fn load_note(window: WebviewWindow, app: State<'_, App>) -> Option<NoteView>
             content: Content::default(),
             notice: inner.notice.clone(),
             blocked: true,
+            shrunk: false,
             generation: 0,
         });
     }
-    let content = inner.board.note(id_of(window.label())?)?.content.clone();
-    // Shown once, on whichever note asks first.
-    let notice = inner.notice.take();
+    let note = inner.board.note(id_of(window.label())?)?;
+    let (content, shrunk) = (note.content.clone(), note.is_shrunk());
+    // Shown once, on whichever note asks first. A label has no room for it, so it leaves that to
+    // an open note. If there is none, the page opens the note.
+    let for_another = shrunk && !inner.board.notes.iter().all(Note::is_shrunk);
+    let notice = inner.notice.take_if(|_| !for_another);
     Some(NoteView {
         content,
         notice,
         blocked: false,
+        shrunk,
         generation: inner.generation,
     })
 }
@@ -114,6 +120,12 @@ pub fn nudge(window: WebviewWindow, app: State<'_, App>, x: i32, y: i32, wider: 
     if note.is_some_and(|n| !n.content.locked) {
         windows::nudge(&window, (x, y), (wider, taller));
     }
+}
+
+/// Makes the note a small label, or opens it again. The page has already changed.
+#[tauri::command]
+pub fn shrink_note(window: WebviewWindow, shrunk: bool) {
+    windows::set_shrunk(&window, shrunk);
 }
 
 /// Moves the keyboard to the next note. Notes are not in Alt+Tab.

@@ -1,4 +1,4 @@
-# Used by desktop-check.ps1 and update-check.ps1. $Out must be the folder for pictures.
+# Used by desktop-check.ps1, label-check.ps1 and update-check.ps1. $Out must be the folder for pictures.
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -34,6 +34,12 @@ public static class W {
     var found = new List<IntPtr>(); var set = new HashSet<uint>(); foreach (var p in pids) set.Add((uint)p);
     EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); RECT r; GetWindowRect(h, out r);
       if (set.Contains(p) && IsWindowVisible(h) && r.R - r.L > 100 && r.B - r.T > 100) found.Add(h); return true; }, IntPtr.Zero);
+    return found.ToArray(); }
+  // Shrunk notes are too low to be in the list above.
+  public static IntPtr[] LabelsOf(int[] pids) {
+    var found = new List<IntPtr>(); var set = new HashSet<uint>(); foreach (var p in pids) set.Add((uint)p);
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); RECT r; GetWindowRect(h, out r);
+      if (set.Contains(p) && IsWindowVisible(h) && r.R - r.L > 150 && r.B - r.T > 30 && r.B - r.T <= 100) found.Add(h); return true; }, IntPtr.Zero);
     return found.ToArray(); }
   public static IntPtr At(int x, int y) { return GetAncestor(WindowFromPoint(new POINT { X = x, Y = y }), 2); }
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);

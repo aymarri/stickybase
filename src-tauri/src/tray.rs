@@ -1,6 +1,6 @@
 //! The tray icon on Windows and the menu bar icon on macOS.
 
-use crate::{find, info, startup, state::App, windows};
+use crate::{find, info, notes::Note, startup, state::App, windows};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
@@ -11,6 +11,7 @@ const ID: &str = "main";
 
 struct Items {
     toggle: MenuItem<Wry>,
+    line_up: MenuItem<Wry>,
     undo: MenuItem<Wry>,
     at_login: CheckMenuItem<Wry>,
 }
@@ -18,6 +19,7 @@ struct Items {
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let item = |id, text| MenuItem::with_id(app, id, text, true, None::<&str>);
     let toggle = item("toggle", "Hide notes")?;
+    let line_up = item("line-up", "Line up labels")?;
     let undo = item("undo", "Bring back deleted note")?;
     let at_login = CheckMenuItem::with_id(
         app,
@@ -34,6 +36,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &item("new", "New note")?,
             &item("find", "Find or add")?,
             &toggle,
+            &line_up,
             &undo,
             &line()?,
             &at_login,
@@ -48,6 +51,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     )?;
     app.manage(Items {
         toggle,
+        line_up,
         undo,
         at_login,
     });
@@ -85,6 +89,7 @@ fn on_click(app: &AppHandle, id: &str) {
             });
         }
         "toggle" => windows::toggle_hidden(app),
+        "line-up" => windows::line_up(app),
         "startup" => {
             startup::set(!startup::is_on());
             refresh(app);
@@ -108,16 +113,22 @@ pub fn set_visible<R: Runtime>(app: &AppHandle<R>, visible: bool) {
 
 /// Makes the menu match what is really set.
 pub fn refresh(app: &AppHandle) {
-    let (hidden, can_undo) = {
+    let (hidden, can_undo, has_labels) = {
         let state = app.state::<App>();
         let inner = state.lock();
-        (inner.hidden, !inner.board.deleted.is_empty())
+        let board = &inner.board;
+        (
+            inner.hidden,
+            !board.deleted.is_empty(),
+            board.notes.iter().any(Note::is_shrunk),
+        )
     };
     let Some(items) = app.try_state::<Items>() else {
         return;
     };
     let text = if hidden { "Show notes" } else { "Hide notes" };
     let _ = items.toggle.set_text(text);
+    let _ = items.line_up.set_enabled(has_labels);
     let _ = items.undo.set_enabled(can_undo);
     let _ = items.at_login.set_checked(startup::is_on());
 }

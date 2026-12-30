@@ -1,4 +1,5 @@
 use super::Told;
+use crate::notes::{LABEL_SIZE, MIN_HEIGHT, MIN_WIDTH};
 use tauri::{AppHandle, WebviewWindow};
 
 pub fn start(_app: &AppHandle, _told: Told) {}
@@ -13,6 +14,15 @@ pub fn screen_id(name: &str) -> String {
 
 pub fn attach(_window: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
+}
+
+pub fn set_label(window: &WebviewWindow, is_label: bool) -> tauri::Result<()> {
+    let (width, height) = if is_label {
+        LABEL_SIZE
+    } else {
+        (MIN_WIDTH, MIN_HEIGHT)
+    };
+    window.set_min_size(Some(tauri::LogicalSize::new(width, height)))
 }
 
 pub fn set_locked(window: &WebviewWindow, locked: bool) -> tauri::Result<()> {

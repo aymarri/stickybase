@@ -2,8 +2,8 @@
 
 use crate::{
     desktop, find,
-    notes::{Frame, Note, OnScreen, MIN_HEIGHT, MIN_WIDTH},
-    placement::{self, can_reach, place, Screen},
+    notes::{Frame, Note, OnScreen, LABEL_SIZE, MIN_HEIGHT, MIN_WIDTH},
+    placement::{self, can_reach, place, Rect, Screen},
     state::App,
 };
 use std::{sync::mpsc::channel, thread, time::Duration};
@@ -78,9 +78,10 @@ pub fn undo_delete(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
+    let frame = note.shown();
     let window = WebviewWindowBuilder::new(app, label(note.id), WebviewUrl::default())
         .title("Stickybase")
-        .inner_size(note.frame.width, note.frame.height)
+        .inner_size(frame.width, frame.height)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
         .background_color(colour(&note.content.style.background))
         .decorations(false)
@@ -94,7 +95,7 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
         .build()?;
 
     let app = app.clone();
-    let (id, frame, locked) = (note.id, note.frame.clone(), note.content.locked);
+    let (id, shrunk, locked) = (note.id, note.is_shrunk(), note.content.locked);
     window.clone().run_on_main_thread(move || {
         let state = app.state::<App>();
         let (size, screens) = ((frame.width, frame.height), screens(&app));
@@ -108,6 +109,11 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
         move_to(&window, at, size);
         let _ = desktop::attach(&window);
         let _ = desktop::set_locked(&window, locked);
+        if shrunk {
+            // Only now can the window be smaller than a note.
+            let _ = desktop::set_label(&window, true);
+            move_to(&window, at, size);
+        }
         let hidden = {
             let mut inner = state.lock();
             inner.placed.insert(id);
@@ -115,7 +121,7 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
         };
         if frame.position.is_none() {
             remember(&window);
-        } else if home.is_some() && frame.screen.is_none() {
+        } else if home.is_some() && frame.screen.is_none() && !shrunk {
             // From an older version, which did not save the screen. Nobody changed
             // anything, so this can wait for the next change to be saved.
             if let Some(frame) = frame_of(&window) {
@@ -166,6 +172,10 @@ pub fn focus_after(app: &AppHandle, id: Option<u64>) {
 /// Takes a moment, so it must not be called on the main thread.
 pub fn go_to(app: &AppHandle, note: &WebviewWindow, asker: &WebviewWindow) {
     show_all(app);
+    let target = note.clone();
+    if on_main_thread(app, move || set_shrunk(&target, false)) == Some(true) {
+        let _ = app.emit_to(note.label(), "shrunk", false);
+    }
     // First, so that showing the desktop does not minimise it and bring it back later.
     find::put_away(asker);
     for checks in 0..desktop::UNCOVER_CHECKS {
@@ -200,7 +210,99 @@ fn on_main_thread<T: Send + 'static>(
     answer.recv().ok()
 }
 
-/// Moves and grows a note, in logical pixels.
+/// Makes a note a label, or opens it again. Returns false when it already was.
+/// Changes only the window. The page has to change along with it.
+pub fn set_shrunk(window: &WebviewWindow, shrunk: bool) -> bool {
+    let app = window.app_handle();
+    let state = app.state::<App>();
+    let note = id_of(window.label()).and_then(|id| state.note(id));
+    let Some(note) = note.filter(|note| note.is_shrunk() != shrunk) else {
+        return false;
+    };
+    let (screens, border, here) = (screens(app), border(window), frame_of(window));
+    let size = if shrunk {
+        LABEL_SIZE
+    } else {
+        (note.frame.width, note.frame.height)
+    };
+    let near = |frame: &Frame| placement::nearby(frame, size, border, &screens);
+    state.change(|board| {
+        board.with_note(note.id, |note| {
+            if shrunk {
+                note.shrink(near);
+            } else {
+                note.unshrink(near);
+            }
+        });
+    });
+    let home = state.note(note.id).and_then(|note| {
+        // None while its screen is unplugged. Then it stays close to where it is now.
+        placement::home(&note.shown(), &screens)
+    });
+    let at = home.or_else(|| here.map(|here| near(&here).0));
+    let _ = desktop::set_label(window, shrunk);
+    if let Some(at) = at {
+        move_to(window, at, size);
+    }
+    crate::tray::refresh(app);
+    true
+}
+
+/// Puts all labels in a column on the right of the screen they are on, from top to bottom as
+/// they are now. The labels of locked notes stay where they are.
+pub fn line_up(app: &AppHandle) {
+    show_all(app);
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || line_up_now(&handle));
+}
+
+fn line_up_now(app: &AppHandle) {
+    let state = app.state::<App>();
+    let mut labels: Vec<_> = notes(app)
+        .into_iter()
+        .filter_map(|(id, window)| {
+            let note = state.note(id).filter(Note::is_shrunk)?;
+            let frame = frame_of(&window)?;
+            Some((
+                id,
+                window,
+                note.content.locked,
+                frame.position?,
+                frame.screen,
+            ))
+        })
+        .collect();
+    labels.sort_by_key(|(.., at, _)| (at.1, at.0));
+    for screen in screens(app) {
+        let here = labels
+            .iter()
+            .filter(|l| l.4.as_ref() == Some(&screen.whole));
+        let (locked, free): (Vec<_>, Vec<_>) = here.partition(|(_, _, locked, ..)| *locked);
+        let Some((_, first, ..)) = free.first() else {
+            continue;
+        };
+        let taken: Vec<_> = locked.iter().map(|(.., at, _)| *at).collect();
+        let border = border(first);
+        let spots = placement::columns(&screen, LABEL_SIZE, border, &taken, free.len());
+        for ((_, window, ..), at) in free.iter().zip(spots) {
+            move_to(window, at, LABEL_SIZE);
+            remember(window);
+        }
+    }
+}
+
+/// How much wider and taller the window is than what people can see of it.
+fn border(window: &WebviewWindow) -> (i32, i32) {
+    match (window.outer_size(), window.inner_size()) {
+        (Ok(outer), Ok(inner)) => (
+            outer.width.saturating_sub(inner.width) as i32,
+            outer.height.saturating_sub(inner.height) as i32,
+        ),
+        _ => (0, 0),
+    }
+}
+
+/// Moves and grows a note, in logical pixels. A label only moves.
 pub fn nudge(window: &WebviewWindow, by: (i32, i32), grow: (i32, i32)) {
     let (Ok(at), Ok(scale), Some(size)) = (
         window.outer_position(),
@@ -218,7 +320,8 @@ pub fn nudge(window: &WebviewWindow, by: (i32, i32), grow: (i32, i32)) {
             remember(window);
         }
     }
-    if grow != (0, 0) {
+    let note = id_of(window.label()).and_then(|id| window.state::<App>().note(id));
+    if grow != (0, 0) && note.is_some_and(|note| !note.is_shrunk()) {
         let width = (size.0 + f64::from(grow.0)).max(MIN_WIDTH);
         let height = (size.1 + f64::from(grow.1)).max(MIN_HEIGHT);
         let _ = window.set_size(LogicalSize::new(width, height));
@@ -281,8 +384,9 @@ pub fn settle(app: &AppHandle) {
         let (Some(note), Some(at)) = (state.note(id), position(&window)) else {
             continue;
         };
-        let size = (note.frame.width, note.frame.height);
-        match placement::home(&note.frame, &screens) {
+        let frame = note.shown();
+        let size = (frame.width, frame.height);
+        match placement::home(&frame, &screens) {
             Some(home) => {
                 if at != home || logical_size(&window) != Some(size) {
                     move_to(&window, home, size);
@@ -311,13 +415,19 @@ pub fn reload_all(app: &AppHandle) -> tauri::Result<()> {
             open(app, note, false)?;
             continue;
         };
-        let locked = note.content.locked;
+        let (locked, shrunk) = (note.content.locked, note.is_shrunk());
         let for_window = window.clone();
-        window.run_on_main_thread(move || drop(desktop::set_locked(&for_window, locked)))?;
+        window.run_on_main_thread(move || {
+            let _ = desktop::set_locked(&for_window, locked);
+            let _ = desktop::set_label(&for_window, shrunk);
+        })?;
         app.emit_to(label(note.id), "reload", ())?;
     }
     let handle = app.clone();
-    app.run_on_main_thread(move || settle(&handle))
+    app.run_on_main_thread(move || {
+        settle(&handle);
+        crate::tray::refresh(&handle);
+    })
 }
 
 /// Closes the windows of notes that no longer exist.
@@ -359,7 +469,12 @@ pub fn remember(window: &WebviewWindow) {
     let state = window.state::<App>();
     {
         let inner = state.lock();
-        let same = inner.board.note(id).is_none_or(|n| n.frame == frame);
+        let same = inner.board.note(id).is_none_or(|n| {
+            let was = n.shown();
+            // The size of a label is not up to anyone.
+            let same_size = n.is_shrunk() || (was.width, was.height) == (frame.width, frame.height);
+            same_size && (was.position, &was.screen) == (frame.position, &frame.screen)
+        });
         if same || !inner.placed.contains(&id) {
             return;
         }
@@ -375,19 +490,38 @@ pub fn moved_otherwise(window: &WebviewWindow) {
     let (Some(note), Ok(Some(now))) = (note, window.current_monitor()) else {
         return;
     };
-    if placement::was_sent_away(&note.frame, &whole(&now), &screens(app)) {
+    if placement::was_sent_away(&note.shown(), &whole(&now), &screens(app)) {
         remember(window);
     }
 }
 
 /// The display scale changed, so the note got a new size and with that a new place. That is
 /// where it belongs from now on, unless it was only there while its own screen is gone.
-pub fn rescaled(window: &WebviewWindow, before: (i32, i32)) {
+/// `scale` is the one from before.
+pub fn rescaled(window: &WebviewWindow, before: (i32, i32), scale: f64) {
     let app = window.app_handle();
-    let note = id_of(window.label()).and_then(|id| app.state::<App>().note(id));
-    if note.is_some_and(|n| placement::home(&n.frame, &screens(app)) == Some(before)) {
-        remember(window);
-    }
+    let state = app.state::<App>();
+    let note = id_of(window.label()).and_then(|id| state.note(id));
+    let screens = screens(app);
+    let note = note.filter(|n| placement::home(&n.shown(), &screens) == Some(before));
+    let (Some(note), Some(now)) = (note, frame_of(window)) else {
+        return;
+    };
+    // The label of an open note, or the note of a label, has to change its place in the same way.
+    let screen = screens
+        .iter()
+        .find(|s| Some(&s.whole) == now.screen.as_ref());
+    let other = note.unseen().and_then(|frame| {
+        let (at, screen) = (placement::home(&frame, &screens)?, screen?);
+        let size = |scale: f64| {
+            let px = |v: f64| (v * scale).round() as i32;
+            (px(frame.width), px(frame.height))
+        };
+        let was: Rect = (at.0, at.1, size(scale).0, size(scale).1);
+        let to = placement::after_scaling(was, size(screen.scale), screen.area());
+        Some(to)
+    });
+    state.change(|board| board.with_note(note.id, |note| note.put_scaled(now, other)));
 }
 
 fn frame_of(window: &WebviewWindow) -> Option<Frame> {
