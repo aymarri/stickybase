@@ -1,6 +1,6 @@
 import { COMMAND, letterOf } from "./browser-keys";
 import { caretOf, indexAt } from "./caret";
-import { faded, inkFor } from "./colour";
+import { inkFor, softShare } from "./colour";
 import { dateChoice } from "./date-choice";
 import { today, watchDay } from "./dates";
 import { el, fit, icon } from "./dom";
@@ -719,7 +719,8 @@ export class NoteEditor {
   private applyStyle(): void {
     const { background, font, fontSize } = this.style;
     const ink = inkFor(background);
-    const { solid, soft } = faded(background, this.style.solid);
+    const { solid } = this.style;
+    const soft = softShare(background, solid);
     const page = document.documentElement;
     const set = (name: string, value: string) => page.style.setProperty(name, value);
     page.classList.toggle("faded", solid < 100);

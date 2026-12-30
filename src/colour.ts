@@ -35,17 +35,15 @@ export function mix(over: string, under: string, share: number): string {
 }
 
 /**
- * How to draw a note that is not solid, in percent: how solid its background is, and how much
- * of the text's colour is in the grey text. A colour of someone's own can have little contrast
- * to begin with, so that fades less. Grey text gets darker, or lighter on a dark note.
+ * How much of the text's colour is in the grey text of a note that is not solid, in percent.
+ * Grey text gets closer to the other text as the background fades, so that it stays readable
+ * for as long as it can.
  */
-export function faded(background: string, solid: number): { solid: number; soft: number } {
-  if (solid >= 100) return { solid: 100, soft: SOFT };
+export function softShare(background: string, solid: number): number {
+  if (solid >= 100) return SOFT;
   const ink = inkFor(background);
-  const worst = (text: string, share: number) =>
-    Math.min(...WALLS.map((wall) => contrast(text, mix(background, wall, share / 100))));
-  while (solid < 100 && worst(ink, solid) < READABLE) solid += 1;
+  const papers = WALLS.map((wall) => mix(background, wall, solid / 100));
   let soft = SOFT;
-  while (soft < 100 && worst(mix(ink, background, soft / 100), solid) < READABLE) soft += 1;
-  return { solid: Math.min(solid, 100), soft };
+  while (soft < 100 && papers.some((paper) => contrast(mix(ink, background, soft / 100), paper) < READABLE)) soft += 1;
+  return soft;
 }

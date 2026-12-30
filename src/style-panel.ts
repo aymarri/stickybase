@@ -1,5 +1,5 @@
 import { el, icon } from "./dom";
-import { BUNDLED_FONTS, COLOURS, LEAST_SOLID, type Style } from "./model";
+import { BUNDLED_FONTS, COLOURS, type Style } from "./model";
 
 /** The choices for colour, font, text size and the opacity of the background. */
 export function lookFields(
@@ -67,7 +67,7 @@ export function lookFields(
 
   const solid = el("input", {
     type: "range",
-    min: String(LEAST_SOLID),
+    min: "0",
     max: "100",
     step: "1",
     "aria-label": "Opacity of the background",

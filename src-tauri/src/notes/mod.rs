@@ -17,8 +17,6 @@ const KEEP_DELETED: i64 = 30 * 24 * 60 * 60;
 // Both limits are also in src/model.ts, so that a note never shows more than is saved.
 const MAX_ITEMS: usize = 2000;
 const MAX_TEXT: usize = 20_000;
-/// Below this, text is hard to read on some wallpapers. Also in src/model.ts.
-const LEAST_SOLID: f64 = 75.0;
 const DEFAULT_BACKGROUND: &str = "#ffe27a";
 const DEFAULT_FONT: &str = "Nunito";
 /// Command instead of Ctrl on a Mac.
@@ -547,7 +545,7 @@ impl Style {
             Style::default().font_size
         };
         self.solid = if self.solid.is_finite() {
-            self.solid.clamp(LEAST_SOLID, 100.0)
+            self.solid.clamp(0.0, 100.0)
         } else {
             100.0
         };

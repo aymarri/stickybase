@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COLOURS, type Content, type NoteView } from "./model";
 import { isBrowserKey } from "./browser-keys";
-import { contrast, faded, inkFor, mix } from "./colour";
+import { contrast, inkFor, mix, softShare } from "./colour";
 import { linksIn } from "./links";
 import { NoteEditor, type Actions } from "./note";
 
@@ -1419,7 +1419,7 @@ describe("a see-through note", () => {
     const editor = open();
     expect(page.classList.contains("faded")).toBe(false);
     button("Look and layout").click();
-    expect([slider().value, slider().min, slider().max]).toEqual(["100", "75", "100"]);
+    expect([slider().value, slider().min, slider().max]).toEqual(["100", "0", "100"]);
     slide(90);
     slide(80);
     expect(root.querySelector(".panel .percent")!.textContent).toBe("80%");
@@ -1433,19 +1433,26 @@ describe("a see-through note", () => {
     expect(actions.seeThrough).toHaveBeenCalledTimes(2);
   });
 
-  it("can be read on any wallpaper, in every colour", () => {
-    for (const [name, hex] of [...COLOURS, ["dull", "#7d7d7d"], ["red", "#c0392b"]] as [string, string][]) {
-      for (const chosen of [99, 90, 75]) {
-        const { solid, soft } = faded(hex, chosen);
-        expect(solid, name).toBeGreaterThanOrEqual(chosen);
-        // A colour that was already hard to read stays solid instead.
-        if (solid === 100) continue;
+  it("can fade completely, and the panel stays to bring it back", () => {
+    const editor = open();
+    button("Look and layout").click();
+    slide(0);
+    expect(page.style.getPropertyValue("--solid")).toBe("0%");
+    expect(root.querySelector(".panel .percent")!.textContent).toBe("0%");
+    expect(editor.read().style.solid).toBe(0);
+    slide(100);
+    expect(page.classList.contains("faded")).toBe(false);
+  });
+
+  it("has grey text that can be read on any wallpaper down to 75%", () => {
+    for (const [name, hex] of COLOURS) {
+      for (const solid of [99, 90, 75]) {
+        const grey = mix(inkFor(hex), hex, softShare(hex, solid) / 100);
         for (const wall of ["#000000", "#ffffff", "#808080"]) {
-          const paper = mix(hex, wall, solid / 100);
-          expect(contrast(inkFor(hex), paper), `${name} at ${solid}`).toBeGreaterThanOrEqual(4.5);
-          if (soft < 100) expect(contrast(mix(inkFor(hex), hex, soft / 100), paper), `grey on ${name}`).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(grey, mix(hex, wall, solid / 100)), `${name} at ${solid}`).toBeGreaterThanOrEqual(4.5);
         }
       }
+      expect(softShare(hex, 0), name).toBe(100);
     }
   });
 });

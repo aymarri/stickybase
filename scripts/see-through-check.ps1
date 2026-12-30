@@ -76,7 +76,7 @@ Start-Sleep 5; $before = Memory
 "== See-through"
 # 75% of the note's yellow and 25% of the red behind it.
 $want = @(255, 170, 92)
-Slide "{HOME}"
+Slide "{END}{LEFT 25}"
 Check "the slider is saved" (Wait-For { (Saved).notes[0].style.solid -eq 75 } 5) (Read-Notes)
 Check "the wallpaper shows through" (Near (Colour $note) $want) "$(Colour $note), should be $want"
 Check "the note is still there, in its place" ([W]::IsWindowVisible($note) -and (Edges $note) -eq $full) "$(Edges $note), was $full"
@@ -104,6 +104,19 @@ $c = [W]::Client($note); $image = New-Object Drawing.Bitmap 1, 1
 [Drawing.Graphics]::FromImage($image).CopyFromScreen($c.L + 5, $c.B - 6, 0, 0, $image.Size); $p = $image.GetPixel(0, 0)
 Check "its label is see-through as well" (Near @($p.R, $p.G, $p.B) $want) "$($p.R) $($p.G) $($p.B)"
 Click ($c.L + [int](60 * $s)) ($c.T + [int](18 * $s)); Start-Sleep 1
+
+"== Nothing left of the background"
+$red = @(255, 0, 0); Slide "{HOME}"
+Check "the slider goes down to 0" (Wait-For { (Saved).notes[0].style.solid -eq 0 } 5) (Read-Notes)
+Check "only the wallpaper is left" (Near (Colour $note) $red) "$(Colour $note)"
+$c = [W]::Client($note); $was = $c.L
+Check "a click still reaches the note" ([W]::At($c.L + [int](6 * $s), $c.B - [int](30 * $s)) -eq $note)
+Drag ($c.L + [int](40 * $s)) ($c.T + [int](12 * $s)) 100 20; Start-Sleep 1
+Check "and it can be moved" ([W]::Client($note).L -eq $was + 100) (Edges $note)
+$seen = Colours-At-Start
+Check "it is the same after a restart" (Near (Colour $note) $red) "$(Colour $note)"
+Check "without a white flash" (-not ($seen.Keys | Where-Object { Is-White $_ })) "$($seen.Keys)"
+Shot "nothing left of the background"
 
 "== Solid again"
 Slide "{END}"

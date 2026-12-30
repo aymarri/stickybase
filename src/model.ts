@@ -60,9 +60,6 @@ export type Change = ({ do: "tick"; done: boolean } & At) | { do: "add"; text: s
 export const MAX_ITEMS = 2000;
 export const MAX_TEXT = 20_000;
 
-/** Below this, text is hard to read on some wallpapers. Also in src-tauri/src/notes/mod.rs. */
-export const LEAST_SOLID = 75;
-
 export const BUNDLED_FONTS = ["Nunito", "Lora", "Patrick Hand", "JetBrains Mono"];
 
 export const COLOURS: [name: string, hex: string][] = [

@@ -529,13 +529,14 @@ fn a_bad_label_does_not_make_the_file_unreadable() {
 }
 
 #[test]
-fn a_note_is_solid_unless_someone_chose_otherwise_and_never_fades_too_far() {
+fn a_note_is_solid_unless_someone_chose_otherwise() {
     let solid = |json: &str| {
         let style: Style = serde_json::from_str(json).unwrap();
         style.cleaned().solid
     };
     assert_eq!(solid("{}"), 100.0, "saved by an older version");
     assert_eq!(solid(r#"{"solid":80}"#), 80.0);
-    assert_eq!(solid(r#"{"solid":5}"#), 75.0);
+    assert_eq!(solid(r#"{"solid":0}"#), 0.0);
+    assert_eq!(solid(r#"{"solid":-5}"#), 0.0);
     assert_eq!(solid(r#"{"solid":900}"#), 100.0);
 }

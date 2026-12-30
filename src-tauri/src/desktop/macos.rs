@@ -97,6 +97,8 @@ pub fn set_see_through(window: &WebviewWindow, on: bool, paper: Color) -> tauri:
         w.setOpaque(!on);
         if on {
             w.setBackgroundColor(Some(&NSColor::clearColor()));
+            // Otherwise clicks go through where nothing is drawn. Saying it once is enough.
+            w.setIgnoresMouseEvents(false);
         }
     })
 }

@@ -25,7 +25,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Links | An item with a web address has a button that opens it in the browser. |
 | Moving and resizing | Drag the top of the note to move it, or an edge or corner to resize it. A lock prevents accidental changes to position and size. Ticking still works when locked. |
 | Labels | A note can shrink to a small label that shows its name, how many items are left and whether one is late. A click opens it and dragging moves it. **Line up labels** puts all of them in a column. |
-| See-through | A slider fades the background of a note down to 75%, so that the wallpaper shows through. The text never fades. Notes are solid unless someone moves it. |
+| See-through | A slider fades the background of a note, down to nothing, so that the wallpaper shows through. The text never fades. Notes are solid unless someone moves it. |
 | Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
 | Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size. |
 | Startup | Starts at login. This can be turned off. |
@@ -179,7 +179,7 @@ Tauri doesn't let a window be smaller than its smallest size, and changing that 
 
 Only the page's background fades. Fading the whole window would fade the text as well. A window has to be see-through for that, and only the notes that need it are: the app asks Windows for it when the slider leaves 100%, and takes it back when it returns. A solid note is the same window as before.
 
-The text has to be readable on a black and on a white wallpaper, with a contrast of at least 4.5 to 1. For the ready-made colours that is so down to 75%, with grey text that gets closer to the colour of the other text. A colour of someone's own that has less contrast stops fading sooner.
+The slider has no limit. Down to 75%, the ready-made colours keep a contrast of at least 4.5 to 1 on any wallpaper. To get there, grey text moves closer to the colour of the other text. Below that it depends on the wallpaper, and moving the slider back is easy: the panel it is in stays solid.
 
 ## Several screens
 
