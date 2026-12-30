@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 30 December 2026. Status: version 1.2.0 is the newest release, and this describes 1.3.1. There is no release 1.3.0, because only test builds had that number. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
+Date: 30 December 2026. This describes version 1.3.1. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
 
 ## Purpose
 
