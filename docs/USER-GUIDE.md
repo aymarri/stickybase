@@ -6,6 +6,7 @@ To install Stickybase, follow the steps in the [README](../README.md#download).
 - [Items](#items)
 - [Dates](#dates)
 - [Find or add](#find-or-add)
+- [Small labels](#small-labels)
 - [Undo](#undo)
 - [Finished items](#finished-items)
 - [Links](#links)
@@ -24,6 +25,8 @@ To install Stickybase, follow the steps in the [README](../README.md#download).
 
 The first time you open Stickybase, a yellow note appears near the top right of your main screen. Type a title, press <kbd>Enter</kbd> for the subheading, and <kbd>Enter</kbd> again for the first item. Everything saves by itself.
 
+The very first note also shows the keys for [Find or add](#find-or-add) at its bottom. Close that message with its cross. It doesn't come back.
+
 Notes sit on the desktop, so an app you open covers them. On Windows, <kbd>Win</kbd> + <kbd>D</kbd> shows the desktop, and pressing it again brings your apps back.
 
 Drag the strip along the top to move a note, and any edge or corner to resize it. When it is where you want it, click the padlock. A locked note can't be moved or resized by accident, but you can still tick and type.
@@ -33,6 +36,7 @@ These buttons are at the top of every note:
 | Button | What it does |
 |---|---|
 | Curved arrows | [Undo](#undo) a change, or do it again. They appear when there is something to undo or redo. |
+| Two arrows pointing at each other | Shrinks the note to a [small label](#small-labels) |
 | Plus | Makes another note with the same look |
 | Palette | [Colour, font and size](#colour-font-and-size), and **Copy as text** |
 | Padlock | Locks the note's place and size |
@@ -80,6 +84,7 @@ One small window looks through all your notes and adds items to them, without go
 - Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> in any app (<kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd> on a Mac).
 - Press <kbd>Ctrl</kbd> + <kbd>F</kbd> on a note (<kbd>Cmd</kbd> + <kbd>F</kbd> on a Mac).
 - Choose **Find or add** from the Stickybase icon's menu.
+- Click the magnifying glass at the top of the window with Help and Settings.
 
 <img src="images/find.png" alt="The Find or add window. A search for the word print shows items from three notes, grouped under the title and colour of each note." width="460">
 
@@ -92,7 +97,7 @@ One small window looks through all your notes and adds items to them, without go
 **To find something,** type in the second box. Capitals and accents don't matter, so `cafe` also finds "Café". If you type several words, you see the items that have all of them.
 
 - Tick or untick an item right there. The note changes too, and you can undo it on that note.
-- Click the text of an item, or **Show note**, to go to it. Your apps move out of the way, and the note has an outline for a moment. On Windows, <kbd>Win</kbd> + <kbd>D</kbd> brings your apps back.
+- Click the text of an item, or **Show note**, to go to it. Your apps move out of the way, and the note has an outline for a moment. If it was a [small label](#small-labels), it opens. On Windows, <kbd>Win</kbd> + <kbd>D</kbd> brings your apps back.
 
 Press <kbd>Esc</kbd> to close the window.
 
@@ -103,6 +108,24 @@ Open **Settings**, click **Change the keys** under **Find or add**, and press th
 Another app may already use the same keys. Stickybase then says so, and you can choose others.
 
 On some keyboards, such as Polish, <kbd>Ctrl</kbd> + <kbd>Alt</kbd> with a letter types a letter like ń. Stickybase doesn't take those keys, so that you can still write it. Settings then tells you to choose others.
+
+## Small labels
+
+Click the two arrows that point at each other at the top of a note, or press <kbd>Ctrl</kbd> + <kbd>M</kbd> (<kbd>Cmd</kbd> + <kbd>M</kbd> on a Mac). The note becomes a small label in the same place, which shows:
+
+<img src="images/labels.jpg" alt="Three small labels on a desktop: Saturday, Lisbon and This week. Each has a number, and two have a red dot." width="290">
+
+- its title, or its first line if it has no title
+- how many items are left to tick, or a tick when all of them are done
+- a red dot when an item is late
+
+**To open it again,** click the label or press the same keys. If the label is close to the edge of the screen, the note opens inward so that you see all of it. When you shrink it again, the label goes back to its old spot.
+
+**To move a label,** drag it. The note then opens where the label is. A label of a locked note stays where it is.
+
+Labels stay behind your apps like other notes, and are still labels after a restart. [Find or add](#find-or-add) searches them too, and can add items to them. A label uses as much memory as an open note.
+
+**To tidy up,** choose **Line up labels** from the Stickybase icon's menu. The labels go in a column on the right side of the screen they are on, in the order they had from top to bottom. Locked ones don't move.
 
 ## Undo
 
@@ -156,9 +179,11 @@ The same choice is at the top of the panel that opens when you click the palette
 
 ## Colour, font and size
 
-<img src="images/style.jpg" alt="The choices for headings, colour, font and size at the bottom of a note" width="290">
+<img src="images/style.jpg" alt="The choices for headings, colour, font, size and Solid at the bottom of a note" width="290">
 
 Click the palette. The last square, with the rainbow edge, lets you pick any colour. The text switches between dark and light so that you can read it. The font list has four fonts that come with Stickybase and every font on your computer. If you move your notes to a computer without that font, a similar one is used.
+
+**Solid** lets your wallpaper show through the note. Move it to the left to fade the background. The text stays as it is, and grey text gets darker so that you can still read it. The slider stops at 75%, and a colour that is hard to read fades less than that. A label has the same setting as its note.
 
 At the bottom of the panel, **All settings** opens the [Settings](#settings) page.
 
@@ -173,6 +198,7 @@ The icon is next to the clock on Windows and in the menu bar on a Mac. Click it 
 | New note | Makes a blank note |
 | Find or add | See [Find or add](#find-or-add) |
 | Hide notes, Show notes | Hides or shows all of them |
+| Line up labels | Puts your [small labels](#small-labels) in a column |
 | Bring back deleted note | Returns the last note you deleted. It works for your last 10 deleted notes, for 30 days. |
 | Start at login | Ticked when Stickybase opens by itself after you log in |
 | Settings | See [Settings](#settings) |
@@ -191,7 +217,7 @@ Choose **Settings** from the Stickybase icon's menu, or click the palette on a n
 
 - **Start at login:** the same choice as in the menu.
 - **Find or add:** the keys that open it from any app. See [Changing the keys](#changing-the-keys).
-- **New notes:** the colour, font and size for notes you make from the Stickybase icon, and whether finished items move to the bottom.
+- **New notes:** the colour, font, size and **Solid** for notes you make from the Stickybase icon, and whether finished items move to the bottom.
 - **Copies of your notes:** the days you can go back to.
 - **Deleted notes:** removes deleted notes and old copies from your computer for good. The notes on your desktop stay.
 
@@ -221,13 +247,14 @@ Version 0.1.0 doesn't have this menu item. Quit it, then [download](../README.md
 
 ## Keyboard
 
-On a Mac, use <kbd>Cmd</kbd> for a new note, for undo, for dates, for copying a note and for Find or add, <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> for redo, and <kbd>Option</kbd> in place of <kbd>Alt</kbd>.
+On a Mac, use <kbd>Cmd</kbd> for a new note, for undo, for dates, for copying a note, for shrinking a note and for Find or add, <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> for redo, and <kbd>Option</kbd> in place of <kbd>Alt</kbd>.
 
 | To do this | Press |
 |---|---|
 | New note | <kbd>Ctrl</kbd> + <kbd>N</kbd> |
 | Find or add, in any app | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> |
 | Find or add, on a note | <kbd>Ctrl</kbd> + <kbd>F</kbd> |
+| Shrink a note, or open it again | <kbd>Ctrl</kbd> + <kbd>M</kbd> |
 | Go to the next note | <kbd>Ctrl</kbd> + <kbd>Tab</kbd> |
 | Open Help | <kbd>F1</kbd> |
 | Undo | <kbd>Ctrl</kbd> + <kbd>Z</kbd> |
@@ -304,7 +331,7 @@ If the note is older than that, [go back to an earlier day](#going-back-to-an-ea
 
 **Check for updates can't reach GitHub.** Check that you are online and try again. A company or school network may block it. You can still download the new version in your browser and install it over the old one.
 
-**Can I go back to an older version?** Yes, from the [releases page](https://github.com/aymarri/stickybase/releases). Quit Stickybase, copy `notes.json` first, and install the older version over this one. Version 1.0.0 removes your [dates](#dates).
+**Can I go back to an older version?** Yes, from the [releases page](https://github.com/aymarri/stickybase/releases). Quit Stickybase, copy `notes.json` first, and install the older version over this one. Version 1.0.0 removes your [dates](#dates). Versions before 1.3.0 don't know about [small labels](#small-labels) and **Solid**, so they open every note at full size and fully solid.
 
 ### Windows
 

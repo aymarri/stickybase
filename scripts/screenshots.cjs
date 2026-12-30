@@ -34,13 +34,13 @@ const found = [
 
 (async () => {
   const browser = await chromium.launch();
-  async function open(url, size, content, scale = 2) {
+  async function open(url, size, content, scale = 2, shrunk = false) {
     const page = await browser.newPage({ viewport: size, deviceScaleFactor: scale });
     await page.clock.setFixedTime(NOW);
-    await page.addInitScript(([content, version, found]) => {
+    await page.addInitScript(([content, version, found, shrunk]) => {
       let id = 0;
       const answers = {
-        load_note: { content, notice: null, blocked: false, shrunk: false, tip: null, generation: 1 },
+        load_note: { content, notice: null, blocked: false, shrunk, tip: null, generation: 1 },
         app_info: { version, system: "windows" },
         find_notes: { notes: found, addTo: 1, blocked: false },
         list_fonts: ["Arial", "Georgia"],
@@ -61,14 +61,14 @@ const found = [
         transformCallback: () => ++id,
         invoke: async (command) => answers[command] ?? 1,
       };
-    }, [content, version, found]);
+    }, [content, version, found, shrunk]);
     await page.goto(base + url);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400);
     return page;
   }
-  const shot = async (content, size) => {
-    const page = await open("/index.html", size, content);
+  const shot = async (content, size, shrunk = false) => {
+    const page = await open("/index.html", size, content, 2, shrunk);
     await page.evaluate(() => {
       document.activeElement?.blur();
       document.getElementById("note").classList.add("away");
@@ -107,6 +107,15 @@ const found = [
     await around.waitForTimeout(200);
     await around.screenshot({ path: path.join(out, name), quality: 90 });
   }
+
+  // Three labels in a column.
+  const label = { width: 200, height: 36 };
+  const labels = [await shot(notes.today, label, true), await shot(notes.trip, label, true), await shot(notes.work, label, true)];
+  const row = await browser.newPage({ viewport: { width: 290, height: 200 }, deviceScaleFactor: 2 });
+  await row.setContent(`<style>body { margin: 0; background: url(${wall}) 62% 60% / 1500px; }
+    img { display: block; margin: 23px 0 0 45px; width: 200px; box-shadow: 0 2px 5px rgb(10 8 30 / .3), 0 12px 28px rgb(10 8 30 / .38); }</style>${labels.map((l) => `<img src="${l}">`).join("")}`);
+  await row.waitForTimeout(200);
+  await row.screenshot({ path: path.join(out, "labels.jpg"), quality: 90 });
 
   const before = { ...notes.today, items: notes.today.items.map((i) => (i.text === "Call the bank" ? { ...i, done: false } : i)) };
   const hover = await open("/index.html", small, before);

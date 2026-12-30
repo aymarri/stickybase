@@ -19,7 +19,7 @@ Write a list, tick things off, and leave it there. Your apps open on top of your
 <table>
 <tr>
 <td width="33%"><img src="docs/images/note.jpg" alt="A yellow note with ticked and unticked items. The dots for dragging are on the left of each one."></td>
-<td width="33%"><img src="docs/images/style.jpg" alt="A blue note with the choices for headings, colour, font and text size open"></td>
+<td width="33%"><img src="docs/images/style.jpg" alt="A blue note with the choices for headings, colour, font, text size and Solid open"></td>
 <td width="33%"><img src="docs/images/drag.jpg" alt="A pink note with no title. The last item is being dragged to the top."></td>
 </tr>
 <tr>
@@ -43,15 +43,19 @@ You don't need administrator rights on Windows. Older versions are on the [relea
 
 ### Install on Windows
 
-You will probably see one or two warnings on the way. They appear because Windows [doesn't recognise Stickybase yet](#why-is-there-a-warning).
+You will probably see one or two warnings on the way, because Windows [doesn't recognise Stickybase yet](#why-is-there-a-warning).
 
-1. **Download it** from the table above. If your browser holds the file back, [tell it to keep the file](#if-your-browser-holds-the-file-back).
-2. **Open `Stickybase-Windows-Setup.exe`** from your Downloads folder.
-3. **If a blue box says "Windows protected your PC",** click the small **More info** link in its text. A new button appears at the bottom. Click **Run anyway**.
-4. **Click Next** until it finishes, then open Stickybase.
+1. **Click the Windows link in the table above.** Your browser saves a file called `Stickybase-Windows-Setup.exe`. If it holds the file back, [tell it to keep the file](#if-your-browser-holds-the-file-back).
+2. **Open that file.** It is in your browser's downloads list and in your Downloads folder.
+3. **A blue box says "Windows protected your PC".** The button you need is hidden. Click the underlined words **More info** first, then the new button **Run anyway**. If there is no blue box, go on to the next step.
 
-A yellow note appears near the top right of your desktop, ready for you to type. If you can't see it, press <kbd>Win</kbd> + <kbd>D</kbd>.
-Or check the hidden app icons on the bottom right of your taskbar
+   <img src="docs/images/warning-1.png" alt="The blue box as it first appears. It says Windows protected your PC, and its only button is Don't run. The words More info are underlined below the text." width="380"> <img src="docs/images/warning-2.png" alt="The same box after clicking More info. It now shows the name of the file, an unknown publisher, and two buttons: Run anyway and Don't run." width="380">
+
+4. **The Stickybase installer opens.** Click **Next** on each page, then **Finish**.
+
+A yellow note appears near the top right of your desktop, ready for you to type. If an app covers it, press <kbd>Win</kbd> + <kbd>D</kbd> to see your desktop.
+
+Stickybase also has an icon next to the clock, with a menu for making notes, settings and help. Windows usually hides new icons behind the small **^** arrow there.
 
 #### If your browser holds the file back
 
@@ -68,12 +72,28 @@ Your PC may have Smart App Control turned on, or be managed by a school or workp
 
 ### Install on a Mac
 
-1. **Download it** from the table above and open the file.
-2. **Drag Stickybase into Applications,** then open it from there.
-3. **Your Mac will say it can't check the app.** Click **Done**.
-4. **Open System Settings, then Privacy & Security.** Scroll down and click **Open Anyway** next to the message about Stickybase.
+Nobody has tried Stickybase on a real Mac yet, so these steps come from Apple's instructions. To see which macOS you have, open the Apple menu and choose **About This Mac**.
 
-You do this once for each version.
+1. **Click the Mac link in the table above,** then open the downloaded file `Stickybase-macOS-beta.dmg`.
+2. **Drag Stickybase into Applications.**
+3. **Let your Mac open it.** How you do that depends on your macOS:
+
+**macOS 15 or later**
+
+1. Open Stickybase from Applications. Your Mac says it can't check the app. Click **Done**.
+2. Open **System Settings**, click **Privacy & Security** and scroll down to the message about Stickybase.
+3. Click **Open Anyway**, then **Open** or **Open Anyway** when it asks again. It may want your password.
+
+The **Open Anyway** button is there for about an hour. If it is gone, open Stickybase again and go back to that page.
+
+**macOS 11 to 14**
+
+1. In Applications, hold <kbd>Control</kbd> and click Stickybase, then choose **Open** from the menu.
+2. Your Mac warns you once more. Click **Open**.
+
+If that doesn't work, use the steps for macOS 15. On macOS 11 and 12 the page is called **System Preferences**, **Security & Privacy**, **General**.
+
+You do this once for each version. After that, Stickybase opens like any other app.
 
 ### Why is there a warning?
 
@@ -96,7 +116,9 @@ The buttons appear when you point at a note.
 | Give an item a date | Point at it and click the calendar, or press <kbd>Ctrl</kbd> + <kbd>D</kbd> |
 | Remove all finished items | Click **Clear finished** below your items |
 | Open a link | Click the small arrow at the end of the item |
+| Make it small | Click the two arrows that point at each other, or press <kbd>Ctrl</kbd> + <kbd>M</kbd>. See [Small labels](#small-labels). |
 | Change colour, font or text size | Click the palette |
+| Let your wallpaper show through | Click the palette and move **Solid** to the left. Only the background fades. |
 | Copy a note as plain text | Click the palette, then **Copy as text** |
 | Hide the title or subheading | Point at it and click the crossed-out eye at its end. Your items move up, and you can drag any of them to the very top. |
 | Bring it back | Click **+ Title** or **+ Subheading** below your items. Your text is still there. |
@@ -104,6 +126,14 @@ The buttons appear when you point at a note.
 | Make another note | Click the plus |
 | Find something, or add to a note from any app | Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd>. See [Find or add](#find-or-add). |
 | Delete a note | Click the bin. **Undo** stays there for 5 seconds, or until you click the cross. After that, the Stickybase icon can still bring the note back for 30 days. |
+
+### Small labels
+
+<img src="docs/images/labels.jpg" alt="Three small labels on a desktop: Saturday, Lisbon and This week. Each has a number, and two have a red dot." width="290">
+
+A shrunk note is a small label with its name and how many items are left. A red dot means that something on it is late. Click the label to open the note, or drag it somewhere else. Labels stay behind your apps and are still small after a restart.
+
+If they are all over the place, choose **Line up labels** from the Stickybase icon's menu.
 
 ### Find or add
 
@@ -120,7 +150,7 @@ On a Mac the keys are <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd>. You can
 
 ### The icon and Settings
 
-**The Stickybase icon** is next to the clock on Windows and in the menu bar on a Mac. Click it to make a note, find something, hide your notes, bring back a deleted one, choose whether Stickybase starts at login, check for updates, or open Settings and Help. On Windows it may be behind the small **^** arrow.
+**The Stickybase icon** is next to the clock on Windows and in the menu bar on a Mac. Click it to make a note, find something, hide your notes, line up labels, bring back a deleted one, choose whether Stickybase starts at login, check for updates, or open Settings and Help. On Windows it may be behind the small **^** arrow.
 
 **Settings** is where you choose how new notes look, change the keys for Find or add, and go back to an earlier day.
 

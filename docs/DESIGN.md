@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 29 December 2026. Status: version 1.2.0 is the newest release. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
+Date: 30 December 2026. Status: version 1.2.0 is the newest release, and this describes 1.3.0. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
 
 ## Purpose
 
@@ -16,7 +16,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 |---|---|
 | Notes | Any number. Each has its own position, size and style. |
 | Content | Title, subheading, plain text lines and tickbox items. Items can be added, edited, ticked, deleted and dragged into a new order. The title and subheading can each be hidden, which keeps their text and moves the items up. With both hidden, an item can be dragged to the very top. |
-| Find or add | One window that looks through all notes and adds an item to one of them. It opens from the icon's menu, with Ctrl+F on a note, and with keys that work in any app. Those keys can be changed or turned off. |
+| Find or add | One window that looks through all notes and adds an item to one of them. It opens from the icon's menu, with Ctrl+F on a note, from a button in the window with Help, and with keys that work in any app. Those keys can be changed or turned off. |
 | Dates | An item with a tickbox can have a day. A label on the item says Today, Tomorrow or the date, and turns red when the day has passed. |
 | What is due | Find or add lists every unticked item with a date, from all notes, until someone types a word to find. |
 | Copying | A whole note can be copied as plain text, to paste into another app. |
@@ -24,10 +24,12 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Finished items | They can be removed or unticked all at once. A switch on each note moves them to the bottom by themselves. It is off unless someone turns it on. |
 | Links | An item with a web address has a button that opens it in the browser. |
 | Moving and resizing | Drag the top of the note to move it, or an edge or corner to resize it. A lock prevents accidental changes to position and size. Ticking still works when locked. |
+| Labels | A note can shrink to a small label that shows its name, how many items are left and whether one is late. A click opens it and dragging moves it. **Line up labels** puts all of them in a column. |
+| See-through | A slider fades the background of a note down to 75%, so that the wallpaper shows through. The text never fades. Notes are solid unless someone moves it. |
 | Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
 | Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size. |
 | Startup | Starts at login. This can be turned off. |
-| Tray or menu bar icon | New note, find or add, show or hide notes, bring back a deleted note, start at login, settings, help, about, check for updates, quit. |
+| Tray or menu bar icon | New note, find or add, show or hide notes, line up labels, bring back a deleted note, start at login, settings, help, about, check for updates, quit. |
 | Settings | A page next to Help and About: start at login, the keys for Find or add, the look of new notes, going back to an earlier day, and removing deleted notes and old copies for good. It opens from the icon's menu and from **All settings** in a note's own choices. |
 | Help and About | An ordinary window with common questions, keyboard shortcuts, the version, updates and the licences. |
 | Updates | Only when someone clicks **Check for updates**. On Windows the app then downloads and installs the new version. On a Mac it opens the releases page. |
@@ -42,7 +44,7 @@ Pop-up reminders, a time of day, recurring tasks, cloud sync, accounts, images, 
 
 ### First run
 
-One blank note appears near the top right of the main screen, with the cursor in the title.
+One blank note appears near the top right of the main screen, with the cursor in the title. At its bottom it says which keys open Find or add, until someone closes that or starts the app again. No other note ever says so, and this one doesn't when another program already uses the keys. On a note less than 230 px high the message stays away, because it would cover what someone writes.
 
 ## Approaches considered
 
@@ -84,7 +86,9 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 | `src-tauri/src/startup` | Starting at login |
 | `scripts/desktop-check.ps1` | The desktop checks that run on GitHub's Windows machines |
 | `scripts/update-check.ps1` | Installs an older version there and updates it |
-| `scripts/desktop-tools.ps1` | What both of those share |
+| `scripts/label-check.ps1` | The same for notes that are shrunk to a label |
+| `scripts/see-through-check.ps1` | The same for notes that are not solid, and for the tip on the first note |
+| `scripts/desktop-tools.ps1` | What all of those share |
 | `scripts/release-files.sh` | Signs a release for the updater and writes `latest.json` |
 | `scripts/screenshots.cjs` | Makes the pictures in `docs/images` |
 | `scripts/licences.sh` | Lists the licences that the app shows |
@@ -162,6 +166,20 @@ Going to a note uses the same Windows function as Win+D, and then gives the note
 Loading the window's page takes up to half a second, and letters typed in that time are lost. So closing the window only hides it at first, and it opens again at once. The hidden page needs about 25 MB, so after 5 minutes without use the window really closes. The next opening then loads the page again. Someone who never opens it pays nothing.
 
 On Windows, Ctrl+Alt is the same as the AltGr key, which types letters on many keyboards. Ctrl+Alt+N would stop people from writing ń on a Polish keyboard. The app looks at every keyboard layout that is installed, doesn't take keys that type a letter, and says so in Settings.
+
+## Labels
+
+A shrunk note keeps its window. Only its size changes, to 200 by 36, and the page shows the label in place of the note. The note's own size stays in the file, so opening it brings back the same size to the pixel. Closing the window and making a new one would save memory, but opening would then take up to half a second.
+
+The file has the place of the label and the place of the note. As long as nobody moves either, each goes back to exactly where it was, also when the note had to open inward at the edge of a screen. Moving the label makes the note open there, and moving the open note makes its label go there.
+
+Tauri doesn't let a window be smaller than its smallest size, and changing that size hides a note. So the app answers Windows' question about the smallest size itself while a note is a label.
+
+## See-through notes
+
+Only the page's background fades. Fading the whole window would fade the text as well. A window has to be see-through for that, and only the notes that need it are: the app asks Windows for it when the slider leaves 100%, and takes it back when it returns. A solid note is the same window as before.
+
+The text has to be readable on a black and on a white wallpaper, with a contrast of at least 4.5 to 1. For the ready-made colours that is so down to 75%, with grey text that gets closer to the colour of the other text. A colour of someone's own that has less contrast stops fading sooner.
 
 ## Several screens
 

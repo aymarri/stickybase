@@ -1,25 +1,12 @@
-# Temporary, for trying labels and for pictures of the Windows warning.
+# Temporary, for trying labels and see-through notes.
 name: Label probe
 on:
   push:
     branches: [version-1.3]
-    paths: [scripts/label-check.ps1, scripts/see-through-check.ps1, scripts/warning-probe.ps1, .github/workflows/label-probe.yml]
+    paths: [scripts/label-check.ps1, scripts/see-through-check.ps1, .github/workflows/label-probe.yml]
 permissions:
   contents: read
 jobs:
-  warning:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-11-arm, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.ref }}
-      - shell: pwsh
-        run: ./scripts/warning-probe.ps1
   build:
     runs-on: windows-2025
     timeout-minutes: 30

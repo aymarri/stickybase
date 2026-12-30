@@ -112,6 +112,7 @@ jobs:
       matrix:
         # The first is Windows 11. It runs the normal x64 build.
         os: [windows-11-arm, windows-2025]
+        check: [desktop-check, label-check, see-through-check]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -123,12 +124,12 @@ jobs:
           name: Stickybase-Windows
           path: installer
       - shell: pwsh
-        run: ./scripts/desktop-check.ps1 -Installer (Get-Item installer/*.exe).FullName
+        run: ./scripts/${{ matrix.check }}.ps1 -Installer (Get-Item installer/*.exe).FullName
       - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: desktop-check-${{ matrix.os }}
-          path: desktop-check
+          name: ${{ matrix.check }}-${{ matrix.os }}
+          path: ${{ matrix.check }}
 
   update-check:
     if: github.event_name == 'workflow_dispatch'
