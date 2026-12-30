@@ -526,7 +526,7 @@ if ($help) {
 }
 Check "help closes and the note stays" ((Wait-For { @(Windows-Of stickybase).Count -eq 1 } 5) -and [W]::IsWindowVisible($note))
 Click ($c.L + 40) ($c.T + 50)
-[System.Windows.Forms.SendKeys]::SendWait("+{TAB 5}"); Start-Sleep -Milliseconds 300
+[System.Windows.Forms.SendKeys]::SendWait("+{TAB 6}"); Start-Sleep -Milliseconds 300
 [System.Windows.Forms.SendKeys]::SendWait("{LEFT 3}"); Start-Sleep 1
 $moved = [W]::Client($note)
 Check "arrow keys move it" ($moved.L -eq $c.L - 30 -and $moved.T -eq $c.T) (Edges $note)
