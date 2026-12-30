@@ -1,6 +1,6 @@
 # Checks notes that are shrunk to a label, with the installed app on a real Windows desktop.
 # For build machines only: it changes the screen and leaves notes behind.
-param([Parameter(Mandatory)][string]$Installer, [string]$Out = "label-check")
+param([Parameter(Mandatory)][string]$Installer, [string]$Out = "label-check", [int]$Rounds = 1)
 $ErrorActionPreference = "Stop"
 if (-not $env:CI) { throw "This script is for build machines only." }
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -92,12 +92,33 @@ $wrong = 0
 # There, back and there again.
 $ways = @(-300, 120), @(100, 60), @(-6, 0), @(150, -40), @(-80, 200)
 $back = @(80, -200), @(-150, 40), @(6, 0), @(-100, -60), @(300, -120)
-foreach ($way in $ways + $back + $ways) {
+$all = ($ways + $back) * $Rounds + $ways
+foreach ($way in $all) {
   $from = [W]::Client($note); Drag ($from.L + [int](60 * $s)) ($from.T + [int](18 * $s)) $way[0] $way[1]
   $to = [W]::Client($note)
   if (-not (Is-Label $note) -or [math]::Abs($to.L - $from.L - $way[0]) -gt 1 -or [math]::Abs($to.T - $from.T - $way[1]) -gt 1) { $wrong++; "  by $way : $($from.L),$($from.T) to $(Edges $note)" }
 }
-Check "dragging moves a label and never opens it" ($wrong -eq 0) "$wrong of 15 wrong"
+Check "dragging moves a label and never opens it" ($wrong -eq 0) "$wrong of $($all.Count) wrong"
+$wrong = 0
+foreach ($way in $back) {
+  $from = [W]::Client($note); Drag ($from.L + [int](60 * $s)) ($from.T + [int](18 * $s)) $way[0] $way[1] $note
+  $to = [W]::Client($note)
+  if (-not (Is-Label $note) -or [math]::Abs($to.L - $from.L - $way[0]) -gt 1 -or [math]::Abs($to.T - $from.T - $way[1]) -gt 1) { $wrong++; "  by $way : $($from.L),$($from.T) to $(Edges $note)" }
+}
+Check "also when Windows ends the drag halfway" ($wrong -eq 0) "$wrong of 5 wrong"
+# The button is up again before anything had time to start. The next drag has to work.
+$wrong = 0
+foreach ($way in $ways) {
+  $c = [W]::Client($note); $x = $c.L + [int](60 * $s); $y = $c.T + [int](18 * $s)
+  [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
+  [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 20
+  [void][W]::SetCursorPos($x + $way[0], $y + $way[1]); Start-Sleep -Milliseconds 5
+  [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep 1
+  $from = [W]::Client($note); Drag ($from.L + [int](60 * $s)) ($from.T + [int](18 * $s)) 40 -30
+  $to = [W]::Client($note)
+  if (-not (Is-Label $note) -or [math]::Abs($to.L - $from.L - 40) -gt 1 -or [math]::Abs($to.T - $from.T + 30) -gt 1) { $wrong++; "  after $way : $($from.L),$($from.T) to $(Edges $note)" }
+}
+Check "and after a very quick flick" ($wrong -eq 0) "$wrong of 5 wrong"
 Check "its new place is saved" (Wait-For { $p = (Saved).notes[0].label.position; $r = Rect $note; $p[0] -eq $r.L -and $p[1] -eq $r.T } 5) ((Saved).notes[0].label | ConvertTo-Json -Compress)
 $spot = Place $note
 Check "it opens where the label is" ((Open $note) -and (Place $note) -eq $spot) "$(Place $note), label at $spot"

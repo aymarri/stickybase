@@ -38,9 +38,10 @@ use windows::{
             Accessibility::{SetWinEventHook, HWINEVENTHOOK},
             HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI},
             Input::KeyboardAndMouse::{
-                GetKeyboardLayoutList, MapVirtualKeyExW, SendInput, ToUnicodeEx, HKL, INPUT,
-                INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
-                MAPVK_VK_TO_VSC, VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU, VK_SHIFT,
+                GetAsyncKeyState, GetKeyboardLayoutList, MapVirtualKeyExW, SendInput, ToUnicodeEx,
+                HKL, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS,
+                KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_LBUTTON,
+                VK_LCONTROL, VK_MENU, VK_RBUTTON, VK_RMENU, VK_SHIFT,
             },
             Shell::{
                 DefSubclassProc, IShellDispatch4, RemoveWindowSubclass, SetWindowSubclass, Shell,
@@ -56,6 +57,9 @@ const STEADY_MS: u32 = 1000;
 /// Show Desktop is animated, so the order is checked often for a moment after a change.
 const BURST_MS: u32 = 60;
 const BURST_CHECKS: u32 = 25;
+/// While a label is held, how often to look whether Windows is still dragging it.
+const HOLD_MS: u32 = 15;
+const HOLD_TIMER: usize = 0x5B01;
 /// Screens go and come back one by one, and Windows moves windows around in between.
 const SETTLE_MS: u32 = 1500;
 /// How many of the steady checks to wait after a note was moved.
@@ -184,12 +188,42 @@ pub fn drag_label(window: &WebviewWindow, held: (f64, f64)) -> tauri::Result<()>
     let px = |v: f64| (v * scale).round() as i32;
     let held = (px(held.0) + page.x - outer.x, px(held.1) + page.y - outer.y);
     HELD.set(Some((hwnd, held)));
+    unsafe { SetTimer(Some(hwnd), HOLD_TIMER, HOLD_MS, None) };
     put_under_pointer(hwnd);
     if let Some((window, told)) = note_window(hwnd) {
         // In case the button is already up, because then Windows has nothing more to report.
         (told.moved_by_person)(&window);
     }
     window.start_dragging()
+}
+
+/// Windows sometimes ends a drag while the button is still down, or never starts it. The label
+/// would stop halfway, so then it keeps following the pointer from here.
+fn keep_dragging(hwnd: HWND) {
+    if MOVING.get().is_some_and(|(h, _)| h == hwnd) {
+        return;
+    }
+    let is_held = HELD.get().is_some_and(|(h, _)| h == hwnd);
+    if is_held && still_dragging() {
+        return put_under_pointer(hwnd);
+    }
+    let _ = unsafe { KillTimer(Some(hwnd), HOLD_TIMER) };
+    if !is_held {
+        return;
+    }
+    HELD.set(None);
+    if let Some((window, told)) = note_window(hwnd) {
+        (told.moved_by_person)(&window);
+    }
+    // Tauri starts no other drag until it hears that this one is over.
+    unsafe { SendMessageW(hwnd, WM_EXITSIZEMOVE, None, None) };
+}
+
+/// The button is down, and nobody pressed Escape to put the label back.
+fn still_dragging() -> bool {
+    let is_down = |key: VIRTUAL_KEY| unsafe { GetAsyncKeyState(key.0.into()) } < 0;
+    let is_swapped = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
+    is_down(if is_swapped { VK_RBUTTON } else { VK_LBUTTON }) && !is_down(VK_ESCAPE)
 }
 
 /// Where the label that is being dragged belongs now. None for anything else.
@@ -463,13 +497,19 @@ unsafe extern "system" fn subclass(
         }
         WM_EXITSIZEMOVE => {
             // A click on the bar also comes here, without a move.
-            HELD.set(None);
+            if !still_dragging() {
+                HELD.set(None);
+            }
             let before = MOVING.take();
             if before.is_some() && before != rect(hwnd).map(|at| (hwnd, at)) {
                 if let Some((window, told)) = note_window(hwnd) {
                     (told.moved_by_person)(&window);
                 }
             }
+        }
+        WM_TIMER if wparam.0 == HOLD_TIMER => {
+            keep_dragging(hwnd);
+            return LRESULT(0);
         }
         WM_DISPLAYCHANGE => wait_for_screens(),
         WM_NCDESTROY => {

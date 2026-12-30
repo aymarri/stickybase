@@ -85,6 +85,8 @@ public static class W {
   public static void ClockChanged() { SendNotifyMessageW((IntPtr)0xFFFF, 0x1E, IntPtr.Zero, IntPtr.Zero); }
   // Also finds a window that is hidden.
   public static bool Exists(string title) { return FindWindowW(null, title) != IntPtr.Zero; }
+  // Ends whatever Windows is doing with the mouse for this window, such as a drag.
+  public static void Interrupt(IntPtr h) { SendMessageW(h, 0x1F, IntPtr.Zero, IntPtr.Zero); }
   public static void Close(IntPtr h) { PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string d, int mode, byte[] m);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettingsW(byte[] m, uint f);
@@ -223,10 +225,10 @@ function Clear-Screen([switch]$KeepApps) {
     Start-Sleep -Milliseconds 700
   }
 }
-function Drag([int]$x, [int]$y, [int]$dx, [int]$dy) {
+function Drag([int]$x, [int]$y, [int]$dx, [int]$dy, [IntPtr]$interrupt = 0) {
   [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
   [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 300
-  1..10 | ForEach-Object { [void][W]::SetCursorPos($x + $dx * $_ / 10, $y + $dy * $_ / 10); Start-Sleep -Milliseconds 30 }
+  1..10 | ForEach-Object { [void][W]::SetCursorPos($x + $dx * $_ / 10, $y + $dy * $_ / 10); Start-Sleep -Milliseconds 30; if ($_ -eq 3 -and $interrupt -ne 0) { [W]::Interrupt($interrupt) } }
   [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep 1
 }
 function Edges($h) { $c = [W]::Client($h); "$($c.L) $($c.T) $($c.R) $($c.B)" }
