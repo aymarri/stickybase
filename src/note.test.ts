@@ -1422,7 +1422,7 @@ describe("a see-through note", () => {
     expect([slider().value, slider().min, slider().max]).toEqual(["100", "0", "100"]);
     slide(90);
     slide(80);
-    expect(root.querySelector(".panel .percent")!.textContent).toBe("80%");
+    expect(slider().nextElementSibling!.textContent).toBe("80%");
     expect(page.classList.contains("faded")).toBe(true);
     expect(page.style.getPropertyValue("--solid")).toBe("80%");
     expect(editor.read().style.solid).toBe(80);
@@ -1433,12 +1433,26 @@ describe("a see-through note", () => {
     expect(actions.seeThrough).toHaveBeenCalledTimes(2);
   });
 
+  it("shows the text size compared with the normal one", () => {
+    const editor = open();
+    button("Look and layout").click();
+    const size = root.querySelector<HTMLInputElement>('.panel [aria-label="Text size"]')!;
+    const seen = ["10", "15", "32"].map((value) => {
+      size.value = value;
+      size.dispatchEvent(new Event("input", { bubbles: true }));
+      return size.nextElementSibling!.textContent;
+    });
+    expect(seen).toEqual(["67%", "100%", "213%"]);
+    expect(size.getAttribute("aria-valuetext")).toBe("213%");
+    expect(editor.read().style.fontSize).toBe(32);
+  });
+
   it("can fade completely, and the panel stays to bring it back", () => {
     const editor = open();
     button("Look and layout").click();
     slide(0);
     expect(page.style.getPropertyValue("--solid")).toBe("0%");
-    expect(root.querySelector(".panel .percent")!.textContent).toBe("0%");
+    expect(slider().nextElementSibling!.textContent).toBe("0%");
     expect(editor.read().style.solid).toBe(0);
     slide(100);
     expect(page.classList.contains("faded")).toBe(false);

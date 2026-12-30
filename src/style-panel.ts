@@ -1,6 +1,9 @@
 import { el, icon } from "./dom";
 import { BUNDLED_FONTS, COLOURS, type Style } from "./model";
 
+/** The text size of a new note, which is 100%. Also in src-tauri/src/notes/mod.rs. */
+const NORMAL_SIZE = 15;
+
 /** The choices for colour, font, text size and the opacity of the background. */
 export function lookFields(
   { background, font: fontName, fontSize, solid: howSolid }: Style,
@@ -55,42 +58,55 @@ export function lookFields(
     font.value = style.font;
   });
 
-  const size = el("input", {
-    type: "range",
-    min: "10",
-    max: "32",
-    step: "1",
-    "aria-label": "Text size",
-    input: () => update({ fontSize: Number(size.value) }),
+  const size = slider("Text size", 10, 32, style.fontSize, {
+    percent: (value) => (value / NORMAL_SIZE) * 100,
+    changed: (fontSize) => update({ fontSize }),
   });
-  size.value = String(style.fontSize);
-
-  const solid = el("input", {
-    type: "range",
-    min: "0",
-    max: "100",
-    step: "1",
-    "aria-label": "Opacity of the background",
+  const solid = slider("Opacity of the background", 0, 100, style.solid, {
     title: "To the left, your wallpaper shows through",
-    input: () => {
-      showPercent();
-      update({ solid: Number(solid.value) });
-    },
+    changed: (solid) => update({ solid }),
   });
-  solid.value = String(style.solid);
-  const percent = el("span", { class: "percent", "aria-hidden": "true" });
-  const showPercent = () => {
-    percent.textContent = `${solid.value}%`;
-    solid.setAttribute("aria-valuetext", percent.textContent);
-  };
-  showPercent();
 
   return [
     el("div", { class: "swatches" }, ...swatches, custom),
     el("label", { class: "field" }, el("span", {}, "Font"), font),
     el("label", { class: "field" }, el("span", {}, "Size"), size),
-    el("label", { class: "field" }, el("span", {}, "Opacity"), el("span", { class: "with-percent" }, solid, percent)),
+    el("label", { class: "field" }, el("span", {}, "Opacity"), solid),
   ];
+}
+
+/** A slider with its percentage beside it. */
+function slider(
+  name: string,
+  min: number,
+  max: number,
+  start: number,
+  { title = "", percent = (value: number) => value, changed }: {
+    title?: string;
+    percent?: (value: number) => number;
+    changed: (value: number) => void;
+  },
+): HTMLElement {
+  const shown = el("span", { class: "percent", "aria-hidden": "true" });
+  const show = () => {
+    shown.textContent = `${Math.round(percent(Number(input.value)))}%`;
+    input.setAttribute("aria-valuetext", shown.textContent);
+  };
+  const input = el("input", {
+    type: "range",
+    min: String(min),
+    max: String(max),
+    step: "1",
+    "aria-label": name,
+    title,
+    input: () => {
+      show();
+      changed(Number(input.value));
+    },
+  });
+  input.value = String(start);
+  show();
+  return el("span", { class: "with-percent" }, input, shown);
 }
 
 /** Which headings to show, how the note looks, what happens to finished items, and more to do. */

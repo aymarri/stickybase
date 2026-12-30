@@ -183,6 +183,8 @@ The same choice is at the top of the panel that opens when you click the palette
 
 Click the palette. The last square, with the rainbow edge, lets you pick any colour. The text switches between dark and light so that you can read it. The font list has four fonts that come with Stickybase and every font on your computer. If you move your notes to a computer without that font, a similar one is used.
 
+**Size** makes the text smaller or bigger. 100% is the normal size.
+
 **Opacity** lets your wallpaper show through the note. Move it to the left to fade the background. The text stays as it is, and grey text gets darker so that you can still read it. At 0% only the text is left. How low you can go and still read it depends on your wallpaper. The choices themselves stay solid, so you can always move the slider back. A label has the same setting as its note.
 
 At the bottom of the panel, **All settings** opens the [Settings](#settings) page.

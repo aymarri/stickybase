@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 30 December 2026. This describes version 1.3.1. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
+Date: 30 December 2026. This describes version 1.3.2. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
 
 ## Purpose
 
@@ -27,7 +27,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Labels | A note can shrink to a small label that shows its name, how many items are left and whether one is late. A click opens it and dragging moves it. **Line up labels** puts all of them in a column. |
 | Opacity | A slider from 100% down to 0% fades the background of a note, so that the wallpaper shows through. The text never fades. Notes start at 100%, which is fully solid. |
 | Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
-| Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size. |
+| Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size, shown as a percentage of the normal size. |
 | Startup | Starts at login. This can be turned off. |
 | Tray or menu bar icon | New note, find or add, show or hide notes, line up labels, bring back a deleted note, start at login, settings, help, about, check for updates, quit. |
 | Settings | A page next to Help and About: start at login, the keys for Find or add, the look of new notes, going back to an earlier day, and removing deleted notes and old copies for good. It opens from the icon's menu and from **All settings** in a note's own choices. |
