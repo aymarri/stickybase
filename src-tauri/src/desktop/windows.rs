@@ -197,15 +197,16 @@ pub fn drag_label(window: &WebviewWindow, held: (f64, f64)) -> tauri::Result<()>
     window.start_dragging()
 }
 
-/// Windows sometimes ends a drag while the button is still down, or never starts it. The label
-/// would stop halfway, so then it keeps following the pointer from here.
+/// Windows sometimes ends a drag while the button is still down, never starts it, or starts it
+/// and then doesn't move the label. So the label is put under the pointer from here as well.
 fn keep_dragging(hwnd: HWND) {
-    if MOVING.get().is_some_and(|(h, _)| h == hwnd) {
-        return;
-    }
     let is_held = HELD.get().is_some_and(|(h, _)| h == hwnd);
     if is_held && still_dragging() {
         return put_under_pointer(hwnd);
+    }
+    if MOVING.get().is_some_and(|(h, _)| h == hwnd) {
+        // Windows is about to say that it is over.
+        return;
     }
     let _ = unsafe { KillTimer(Some(hwnd), HOLD_TIMER) };
     if !is_held {

@@ -109,6 +109,8 @@ Check "also when Windows ends the drag halfway" ($wrong -eq 0) "$wrong of 5 wron
 # The button is up again before anything had time to start. The next drag has to work.
 $wrong = 0
 foreach ($way in $ways) {
+  # From the middle, because the pointer can't go past the edge of the screen.
+  $c = [W]::Client($note); Drag ($c.L + [int](60 * $s)) ($c.T + [int](18 * $s)) (800 - $c.L) (400 - $c.T)
   $c = [W]::Client($note); $x = $c.L + [int](60 * $s); $y = $c.T + [int](18 * $s)
   [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
   [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 20

@@ -28,28 +28,18 @@ jobs:
           name: probe-installer
           path: src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
-  old:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-11-arm, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.ref }}
-      - shell: pwsh
-        run: |
-          Invoke-WebRequest https://github.com/aymarri/stickybase/releases/download/v1.3.1/Stickybase-Windows-Setup.exe -OutFile old.exe
-          ./scripts/label-check.ps1 -Installer (Get-Item old.exe).FullName -Rounds 8
   new:
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-11-arm, windows-2025]
-        turn: [1, 2]
+        os: [windows-11-arm]
+        turn: [1, 2, 3, 4, 5, 6]
+        include:
+          - os: windows-2025
+            turn: 1
+          - os: windows-2025
+            turn: 2
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
