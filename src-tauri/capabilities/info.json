@@ -10,6 +10,7 @@
     "core:event:allow-unlisten",
     "allow-app-info",
     "allow-open-page",
+    "allow-open-find",
     "allow-open-notes-folder",
     "allow-save-report",
     "allow-load-settings",
