@@ -26,7 +26,7 @@ let root: HTMLElement;
 let actions: { [K in keyof Actions]: ReturnType<typeof vi.fn<Actions[K]>> };
 
 function open(part: Partial<Content> = {}, view: Partial<NoteView> = {}): NoteEditor {
-  return new NoteEditor(root, { content: content(part), notice: null, blocked: false, shrunk: false, generation: 0, ...view }, actions);
+  return new NoteEditor(root, { content: content(part), notice: null, blocked: false, shrunk: false, tip: null, generation: 0, ...view }, actions);
 }
 const boxes = () => [...root.querySelectorAll<HTMLTextAreaElement>(".item textarea")];
 const button = (name: string) => root.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)!;
@@ -1382,5 +1382,25 @@ describe("shrinking", () => {
     await vi.advanceTimersByTimeAsync(100);
     key(editor, "m");
     expect(actions.shrink).not.toHaveBeenCalled();
+  });
+});
+
+describe("the tip on the first note", () => {
+  const tip = () => root.querySelector('[data-kind="tip"]');
+
+  it("names the keys that are set, until it is closed", () => {
+    const editor = open({}, { tip: "Control+Shift+KeyK" });
+    expect(tip()!.textContent).toBe("Press Ctrl + Shift + K in any app to find something or add an item.");
+    settle();
+    expect(tip()).not.toBeNull();
+    button("Dismiss").click();
+    expect(tip()).toBeNull();
+    expect(editor.read()).toEqual(content());
+    expect(actions.save).not.toHaveBeenCalled();
+  });
+
+  it("is on no other note", () => {
+    open();
+    expect(tip()).toBeNull();
   });
 });

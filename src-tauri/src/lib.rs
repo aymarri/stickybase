@@ -83,8 +83,9 @@ pub fn run() {
             );
             startup::set_up(handle);
             tray::create(handle)?;
-            windows::open_all(handle)?;
+            // Before the notes, because the first one ever says which keys these are.
             shortcut::set_up(handle);
+            windows::open_all(handle)?;
             Ok(())
         })
         .build(tauri::generate_context!())

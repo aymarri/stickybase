@@ -40,6 +40,8 @@ pub struct Inner {
     pub notice: Option<String>,
     /// True when the saved notes must not be touched. Nothing can be edited then.
     pub blocked: bool,
+    /// The very first note, until it has shown its tip.
+    tip_for: Option<u64>,
     /// Notes whose windows are in their final position, so moves are worth saving.
     pub placed: HashSet<u64>,
     pub hidden: bool,
@@ -50,39 +52,11 @@ pub struct Inner {
 
 impl App {
     pub fn open(folder: PathBuf, handle: AppHandle) -> Self {
-        let mut storage = Storage::new(folder.clone());
-        let (mut first_run, mut notice, mut blocked) = (false, None, false);
         let now = clock::now();
-        let mut board = match storage.load(&now.day) {
-            Ok(Loaded::Notes(board)) => board,
-            Ok(Loaded::FirstRun) => {
-                first_run = true;
-                Board::default()
-            }
-            Ok(Loaded::FromBackup(board)) => {
-                notice = Some("Your notes file was damaged, so the last backup was opened. The newest changes may be missing.".into());
-                board
-            }
-            Ok(Loaded::FromCopy(board, day)) => {
-                notice = Some(format!("Your notes file was damaged, so the copy from {day} was opened. Changes since then are missing. The damaged file was kept in the notes folder."));
-                board
-            }
-            Ok(Loaded::Unreadable) => {
-                notice = Some("Your notes file and its backups could not be read. The damaged files were kept in the notes folder.".into());
-                Board::default()
-            }
-            Err(error) => {
-                blocked = true;
-                notice = Some(match error {
-                    LoadError::TooNew => "These notes were saved by a newer version of Stickybase. Install the newest version to open them. Nothing has been changed.",
-                    LoadError::Io => "Your notes file could not be opened. Another program may be using it. Quit Stickybase from its tray icon and try again. Nothing has been changed.",
-                }.into());
-                Board::default()
-            }
-        };
-        let unsaved = board.forget_old(now.seconds);
+        let mut inner = Inner::load(Storage::new(folder.clone()), &now.day);
+        inner.unsaved = inner.board.forget_old(now.seconds);
         let (changed, on_change) = channel();
-        if unsaved {
+        if inner.unsaved {
             let _ = changed.send(());
         }
         thread::spawn(move || loop {
@@ -101,17 +75,7 @@ impl App {
             }
         });
         Self {
-            inner: Mutex::new(Inner {
-                board,
-                storage,
-                unsaved,
-                first_run,
-                notice,
-                blocked,
-                placed: HashSet::new(),
-                hidden: false,
-                generation: 0,
-            }),
+            inner: Mutex::new(inner),
             changed,
             folder,
         }
@@ -133,6 +97,14 @@ impl App {
         drop(inner);
         let _ = self.changed.send(());
         result
+    }
+
+    pub fn first_note(&self) -> Option<Note> {
+        let note = self.lock().first_note();
+        if note.is_some() {
+            let _ = self.changed.send(());
+        }
+        note
     }
 
     /// Like `change`, but the change can wait until something else is saved.
@@ -208,6 +180,67 @@ impl App {
 }
 
 impl Inner {
+    fn load(mut storage: Storage, day: &str) -> Self {
+        let (mut first_run, mut notice, mut blocked) = (false, None, false);
+        let board = match storage.load(day) {
+            Ok(Loaded::Notes(board)) => board,
+            Ok(Loaded::FirstRun) => {
+                first_run = true;
+                Board::default()
+            }
+            Ok(Loaded::FromBackup(board)) => {
+                notice = Some("Your notes file was damaged, so the last backup was opened. The newest changes may be missing.".into());
+                board
+            }
+            Ok(Loaded::FromCopy(board, day)) => {
+                notice = Some(format!("Your notes file was damaged, so the copy from {day} was opened. Changes since then are missing. The damaged file was kept in the notes folder."));
+                board
+            }
+            Ok(Loaded::Unreadable) => {
+                notice = Some("Your notes file and its backups could not be read. The damaged files were kept in the notes folder.".into());
+                Board::default()
+            }
+            Err(error) => {
+                blocked = true;
+                notice = Some(match error {
+                    LoadError::TooNew => "These notes were saved by a newer version of Stickybase. Install the newest version to open them. Nothing has been changed.",
+                    LoadError::Io => "Your notes file could not be opened. Another program may be using it. Quit Stickybase from its tray icon and try again. Nothing has been changed.",
+                }.into());
+                Board::default()
+            }
+        };
+        Self {
+            board,
+            storage,
+            unsaved: false,
+            first_run,
+            notice,
+            blocked,
+            tip_for: None,
+            placed: HashSet::new(),
+            hidden: false,
+            generation: 0,
+        }
+    }
+
+    /// The blank note for someone who has none because there was nothing to open. Nobody gets
+    /// one who deleted all of theirs.
+    fn first_note(&mut self) -> Option<Note> {
+        let has_reason = self.first_run || self.notice.is_some();
+        if !self.board.notes.is_empty() || !has_reason {
+            return None;
+        }
+        let note = self.board.add(None);
+        self.unsaved = true;
+        self.tip_for = self.first_run.then_some(note.id);
+        Some(note)
+    }
+
+    /// Whether this note shows the tip. True only once, and only for the very first note.
+    pub fn take_tip(&mut self, id: u64) -> bool {
+        self.tip_for.take_if(|note| *note == id).is_some()
+    }
+
     fn save(&mut self) -> std::io::Result<()> {
         if self.unsaved && !self.blocked {
             self.storage.save(&self.board, &clock::now().day)?;
@@ -242,20 +275,55 @@ mod tests {
     use super::*;
     use std::fs;
 
+    const DAY: &str = "2027-01-09";
+
+    /// Starts the app with this folder, and gives the note that it makes by itself.
+    fn start(folder: &std::path::Path) -> (Inner, Option<Note>) {
+        let mut inner = Inner::load(Storage::new(folder.into()), DAY);
+        let note = inner.first_note();
+        (inner, note)
+    }
+
+    #[test]
+    fn only_the_very_first_note_has_the_tip_and_only_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut inner, first) = start(dir.path());
+        let first = first.unwrap().id;
+        let second = inner.board.add(Some(first)).id;
+        assert!(!inner.take_tip(second));
+        assert!(inner.take_tip(first));
+        assert!(!inner.take_tip(first), "not again when it loads again");
+        inner.save().unwrap();
+
+        // After a restart or an update there is a file.
+        let (mut inner, note) = start(dir.path());
+        assert_eq!(note, None);
+        assert!(!inner.take_tip(first));
+        // Someone deletes everything, and starts again.
+        inner.board.notes.clear();
+        inner.unsaved = true;
+        inner.save().unwrap();
+        let (mut inner, note) = start(dir.path());
+        assert_eq!(note, None);
+        let new = inner.board.add(None).id;
+        assert!(!inner.take_tip(new));
+    }
+
+    #[test]
+    fn a_note_with_a_message_about_a_damaged_file_has_no_tip() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("notes.json"), "{").unwrap();
+        let (mut inner, note) = start(dir.path());
+        assert!(inner.notice.is_some());
+        assert!(!inner.take_tip(note.unwrap().id));
+    }
+
     fn inner(folder: &std::path::Path) -> Inner {
-        let mut board = Board::default();
-        board.add(None);
-        Inner {
-            board,
-            storage: Storage::new(folder.into()),
-            unsaved: true,
-            first_run: false,
-            notice: None,
-            blocked: false,
-            placed: HashSet::new(),
-            hidden: false,
-            generation: 0,
-        }
+        let mut inner = Inner::load(Storage::new(folder.into()), DAY);
+        inner.first_run = false;
+        inner.board.add(None);
+        inner.unsaved = true;
+        inner
     }
 
     fn names(folder: &std::path::Path) -> Vec<String> {

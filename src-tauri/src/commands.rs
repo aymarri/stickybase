@@ -3,6 +3,7 @@
 use crate::{
     clock, desktop, find, info,
     notes::{Content, Note},
+    shortcut,
     state::App,
     tray,
     windows::{self, id_of},
@@ -16,12 +17,15 @@ pub struct NoteView {
     notice: Option<String>,
     blocked: bool,
     shrunk: bool,
+    /// The keys for "Find or add", on the very first note only.
+    tip: Option<String>,
     /// To send back with every save.
     generation: u64,
 }
 
 #[tauri::command]
 pub fn load_note(window: WebviewWindow, app: State<'_, App>) -> Option<NoteView> {
+    let keys = shortcut::working(window.app_handle());
     let mut inner = app.lock();
     if inner.blocked {
         return Some(NoteView {
@@ -29,10 +33,13 @@ pub fn load_note(window: WebviewWindow, app: State<'_, App>) -> Option<NoteView>
             notice: inner.notice.clone(),
             blocked: true,
             shrunk: false,
+            tip: None,
             generation: 0,
         });
     }
-    let note = inner.board.note(id_of(window.label())?)?;
+    let id = id_of(window.label())?;
+    let tip = keys.filter(|_| inner.take_tip(id));
+    let note = inner.board.note(id)?;
     let (content, shrunk) = (note.content.clone(), note.is_shrunk());
     // Shown once, on whichever note asks first. A label has no room for it, so it leaves that to
     // an open note. If there is none, the page opens the note.
@@ -43,6 +50,7 @@ pub fn load_note(window: WebviewWindow, app: State<'_, App>) -> Option<NoteView>
         notice,
         blocked: false,
         shrunk,
+        tip,
         generation: inner.generation,
     })
 }

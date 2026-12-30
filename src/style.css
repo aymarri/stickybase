@@ -492,6 +492,13 @@ textarea::placeholder {
   padding: 8px 12px;
 }
 
+/* On a small note, what is written there needs the room more. */
+@media (max-height: 230px) {
+  .status[data-kind="tip"] {
+    display: none;
+  }
+}
+
 .status :focus-visible {
   outline-color: var(--paper);
 }

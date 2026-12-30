@@ -37,9 +37,7 @@ pub fn open_all(app: &AppHandle) -> tauri::Result<()> {
         note.id = 0;
         return open(app, &note, false);
     }
-    if notes.is_empty() && (first_run || state.lock().notice.is_some()) {
-        notes.push(state.change(|board| board.add(None)));
-    }
+    notes.extend(state.first_note());
     for note in &notes {
         open(app, note, first_run)?;
     }

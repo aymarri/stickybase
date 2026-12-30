@@ -32,6 +32,12 @@ pub fn now(app: &AppHandle) -> FindKeys {
     }
 }
 
+/// The keys, if they open "Find or add" now.
+pub fn working(app: &AppHandle) -> Option<String> {
+    let now = now(app);
+    now.keys.filter(|_| now.problem.is_none())
+}
+
 /// Starts listening to the saved keys.
 pub fn set_up(app: &AppHandle) {
     let keys = app.state::<App>().lock().board.find_keys.clone();

@@ -33,6 +33,8 @@ export interface NoteView {
   blocked: boolean;
   /** It is a small label now. */
   shrunk: boolean;
+  /** The keys that open "Find or add". Only the very first note ever has this. */
+  tip: string | null;
   /** Goes back to the app with every save, which ignores what was typed before a copy came back. */
   generation: number;
 }

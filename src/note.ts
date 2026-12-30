@@ -4,6 +4,7 @@ import { inkFor } from "./colour";
 import { dateChoice } from "./date-choice";
 import { today, watchDay } from "./dates";
 import { el, fit, icon } from "./dom";
+import { shown } from "./find-keys";
 import { History } from "./history";
 import { FULL, ItemList, sameItem } from "./items";
 import { MAX_TEXT, nameOf, type At, type Change, type Content, type NoteView, type Style } from "./model";
@@ -46,7 +47,7 @@ interface Cursor {
 }
 
 /** Each kind of message has its own line, so that one never hides another. */
-type MessageKind = "save-error" | "notice" | "undo" | "copied";
+type MessageKind = "tip" | "save-error" | "notice" | "undo" | "copied";
 
 /** A line above the items that can be hidden. Its text is kept while it is hidden. */
 interface Heading {
@@ -217,6 +218,7 @@ export class NoteEditor {
     this.listen();
     this.listenToLabel();
     if (view.shrunk) this.showShrunk(true);
+    if (view.tip) this.say("tip", `Press ${shown(view.tip)} in any app to find something or add an item.`);
     if (view.notice) {
       this.shrink(false);
       this.say("notice", view.notice);
