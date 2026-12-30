@@ -3,7 +3,7 @@ name: Label probe
 on:
   push:
     branches: [version-1.3]
-    paths: [scripts/label-check.ps1, scripts/warning-probe.ps1, .github/workflows/label-probe.yml]
+    paths: [scripts/label-check.ps1, scripts/see-through-check.ps1, scripts/warning-probe.ps1, .github/workflows/label-probe.yml]
 permissions:
   contents: read
 jobs:
@@ -59,3 +59,21 @@ jobs:
           path: installer
       - shell: pwsh
         run: ./scripts/label-check.ps1 -Installer (Get-Item installer/*.exe).FullName
+  see-through:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v6
+        with:
+          name: probe-installer
+          path: installer
+      - shell: pwsh
+        run: ./scripts/see-through-check.ps1 -Installer (Get-Item installer/*.exe).FullName

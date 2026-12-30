@@ -1,4 +1,4 @@
-# Used by desktop-check.ps1, label-check.ps1 and update-check.ps1. $Out must be the folder for pictures.
+# Used by desktop-check.ps1, label-check.ps1, see-through-check.ps1 and update-check.ps1. $Out must be the folder for pictures.
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
