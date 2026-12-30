@@ -1,7 +1,7 @@
 import { el, icon } from "./dom";
 import { BUNDLED_FONTS, COLOURS, LEAST_SOLID, type Style } from "./model";
 
-/** The choices for colour, font, text size and how solid the background is. */
+/** The choices for colour, font, text size and the opacity of the background. */
 export function lookFields(
   { background, font: fontName, fontSize, solid: howSolid }: Style,
   changed: (style: Style) => void,
@@ -70,17 +70,26 @@ export function lookFields(
     min: String(LEAST_SOLID),
     max: "100",
     step: "1",
-    "aria-label": "How solid the background is",
+    "aria-label": "Opacity of the background",
     title: "To the left, your wallpaper shows through",
-    input: () => update({ solid: Number(solid.value) }),
+    input: () => {
+      showPercent();
+      update({ solid: Number(solid.value) });
+    },
   });
   solid.value = String(style.solid);
+  const percent = el("span", { class: "percent", "aria-hidden": "true" });
+  const showPercent = () => {
+    percent.textContent = `${solid.value}%`;
+    solid.setAttribute("aria-valuetext", percent.textContent);
+  };
+  showPercent();
 
   return [
     el("div", { class: "swatches" }, ...swatches, custom),
     el("label", { class: "field" }, el("span", {}, "Font"), font),
     el("label", { class: "field" }, el("span", {}, "Size"), size),
-    el("label", { class: "field" }, el("span", {}, "Solid"), solid),
+    el("label", { class: "field" }, el("span", {}, "Opacity"), el("span", { class: "with-percent" }, solid, percent)),
   ];
 }
 

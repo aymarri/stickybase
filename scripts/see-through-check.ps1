@@ -24,7 +24,7 @@ function Colour($h) {
 function Near($a, $b, [int]$by = 3) { ([math]::Abs($a[0] - $b[0]) -le $by) -and ([math]::Abs($a[1] - $b[1]) -le $by) -and ([math]::Abs($a[2] - $b[2]) -le $by) }
 function Slide([string]$keys) {
   Press-Button $note 68; Start-Sleep -Milliseconds 700
-  [void](Click-Part $note "How solid the background is" "Slider"); Start-Sleep -Milliseconds 300
+  [void](Click-Part $note "Opacity of the background" "Slider"); Start-Sleep -Milliseconds 300
   Keys $keys; Start-Sleep -Milliseconds 500; Shot "the slider after $keys"
   Press-Button $note 68; Start-Sleep 1
 }

@@ -179,11 +179,11 @@ The same choice is at the top of the panel that opens when you click the palette
 
 ## Colour, font and size
 
-<img src="images/style.jpg" alt="The choices for headings, colour, font, size and Solid at the bottom of a note" width="290">
+<img src="images/style.jpg" alt="The choices for headings, colour, font, size and opacity at the bottom of a note" width="290">
 
 Click the palette. The last square, with the rainbow edge, lets you pick any colour. The text switches between dark and light so that you can read it. The font list has four fonts that come with Stickybase and every font on your computer. If you move your notes to a computer without that font, a similar one is used.
 
-**Solid** lets your wallpaper show through the note. Move it to the left to fade the background. The text stays as it is, and grey text gets darker so that you can still read it. The slider stops at 75%, and a colour that is hard to read fades less than that. A label has the same setting as its note.
+**Opacity** lets your wallpaper show through the note. Move it to the left to fade the background. The text stays as it is, and grey text gets darker so that you can still read it. The slider stops at 75%, and a colour that is hard to read fades less than that. A label has the same setting as its note.
 
 At the bottom of the panel, **All settings** opens the [Settings](#settings) page.
 
@@ -217,7 +217,7 @@ Choose **Settings** from the Stickybase icon's menu, or click the palette on a n
 
 - **Start at login:** the same choice as in the menu.
 - **Find or add:** the keys that open it from any app. See [Changing the keys](#changing-the-keys).
-- **New notes:** the colour, font, size and **Solid** for notes you make from the Stickybase icon, and whether finished items move to the bottom.
+- **New notes:** the colour, font, size and **Opacity** for notes you make from the Stickybase icon, and whether finished items move to the bottom.
 - **Copies of your notes:** the days you can go back to.
 - **Deleted notes:** removes deleted notes and old copies from your computer for good. The notes on your desktop stay.
 
@@ -331,7 +331,7 @@ If the note is older than that, [go back to an earlier day](#going-back-to-an-ea
 
 **Check for updates can't reach GitHub.** Check that you are online and try again. A company or school network may block it. You can still download the new version in your browser and install it over the old one.
 
-**Can I go back to an older version?** Yes, from the [releases page](https://github.com/aymarri/stickybase/releases). Quit Stickybase, copy `notes.json` first, and install the older version over this one. Version 1.0.0 removes your [dates](#dates). Versions before 1.3.0 don't know about [small labels](#small-labels) and **Solid**, so they open every note at full size and fully solid.
+**Can I go back to an older version?** Yes, from the [releases page](https://github.com/aymarri/stickybase/releases). Quit Stickybase, copy `notes.json` first, and install the older version over this one. Version 1.0.0 removes your [dates](#dates). Versions before 1.3.0 don't know about [small labels](#small-labels) and **Opacity**, so they open every note at full size and fully solid.
 
 ### Windows
 

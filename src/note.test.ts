@@ -1409,7 +1409,7 @@ describe("the tip on the first note", () => {
 
 describe("a see-through note", () => {
   const page = document.documentElement;
-  const slider = () => root.querySelector<HTMLInputElement>('.panel [aria-label="How solid the background is"]')!;
+  const slider = () => root.querySelector<HTMLInputElement>('.panel [aria-label="Opacity of the background"]')!;
   const slide = (to: number) => {
     slider().value = String(to);
     slider().dispatchEvent(new Event("input", { bubbles: true }));
@@ -1422,6 +1422,7 @@ describe("a see-through note", () => {
     expect([slider().value, slider().min, slider().max]).toEqual(["100", "75", "100"]);
     slide(90);
     slide(80);
+    expect(root.querySelector(".panel .percent")!.textContent).toBe("80%");
     expect(page.classList.contains("faded")).toBe(true);
     expect(page.style.getPropertyValue("--solid")).toBe("80%");
     expect(editor.read().style.solid).toBe(80);

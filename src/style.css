@@ -668,9 +668,20 @@ textarea::placeholder {
 
 .field {
   display: grid;
-  grid-template-columns: 36px 1fr;
+  grid-template-columns: 48px 1fr;
   align-items: center;
   gap: 8px;
+}
+
+.with-percent {
+  display: grid;
+  grid-template-columns: 1fr 4.5ch;
+  align-items: center;
+  gap: 6px;
+}
+
+.percent {
+  text-align: right;
 }
 
 .field select {

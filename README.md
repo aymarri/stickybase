@@ -19,7 +19,7 @@ Write a list, tick things off, and leave it there. Your apps open on top of your
 <table>
 <tr>
 <td width="33%"><img src="docs/images/note.jpg" alt="A yellow note with ticked and unticked items. The dots for dragging are on the left of each one."></td>
-<td width="33%"><img src="docs/images/style.jpg" alt="A blue note with the choices for headings, colour, font, text size and Solid open"></td>
+<td width="33%"><img src="docs/images/style.jpg" alt="A blue note with the choices for headings, colour, font, text size and opacity open"></td>
 <td width="33%"><img src="docs/images/drag.jpg" alt="A pink note with no title. The last item is being dragged to the top."></td>
 </tr>
 <tr>
@@ -118,7 +118,7 @@ The buttons appear when you point at a note.
 | Open a link | Click the small arrow at the end of the item |
 | Make it small | Click the two arrows that point at each other, or press <kbd>Ctrl</kbd> + <kbd>M</kbd>. See [Small labels](#small-labels). |
 | Change colour, font or text size | Click the palette |
-| Let your wallpaper show through | Click the palette and move **Solid** to the left. Only the background fades. |
+| Let your wallpaper show through | Click the palette and move **Opacity** to the left. Only the background fades. |
 | Copy a note as plain text | Click the palette, then **Copy as text** |
 | Hide the title or subheading | Point at it and click the crossed-out eye at its end. Your items move up, and you can drag any of them to the very top. |
 | Bring it back | Click **+ Title** or **+ Subheading** below your items. Your text is still there. |
