@@ -189,7 +189,7 @@ const FROM_0_2_0: &str = r##"{
   "startupConfigured": true
 }"##;
 
-/// Version 1.3.0 adds this, and an older one ignores it.
+/// Version 1.3.1 adds this, and an older one ignores it.
 fn remove_solid(style: &mut serde_json::Value) {
     let solid = style.as_object_mut().unwrap().remove("solid");
     assert_eq!(solid, Some(100.0.into()));

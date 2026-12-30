@@ -331,7 +331,7 @@ If the note is older than that, [go back to an earlier day](#going-back-to-an-ea
 
 **Check for updates can't reach GitHub.** Check that you are online and try again. A company or school network may block it. You can still download the new version in your browser and install it over the old one.
 
-**Can I go back to an older version?** Yes, from the [releases page](https://github.com/aymarri/stickybase/releases). Quit Stickybase, copy `notes.json` first, and install the older version over this one. Version 1.0.0 removes your [dates](#dates). Versions before 1.3.0 don't know about [small labels](#small-labels) and **Opacity**, so they open every note at full size and fully solid.
+**Can I go back to an older version?** Yes, from the [releases page](https://github.com/aymarri/stickybase/releases). Quit Stickybase, copy `notes.json` first, and install the older version over this one. Version 1.0.0 removes your [dates](#dates). Versions before 1.3.1 don't know about [small labels](#small-labels) and **Opacity**, so they open every note at full size and fully solid.
 
 ### Windows
 

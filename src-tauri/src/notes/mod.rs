@@ -62,7 +62,7 @@ pub struct Style {
     pub font: String,
     pub font_size: f64,
     /// How much of the background can be seen, in percent. The text never fades. Versions
-    /// before 1.3.0 did not have this.
+    /// before 1.3.1 did not have this.
     pub solid: f64,
 }
 
@@ -142,7 +142,7 @@ impl Default for Frame {
 }
 
 /// The small label that a note becomes when someone shrinks it, and where that belongs. It is
-/// apart from `Frame`, which always has the full size: versions before 1.3.0 don't know about
+/// apart from `Frame`, which always has the full size: versions before 1.3.1 don't know about
 /// labels and open the note as it was.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

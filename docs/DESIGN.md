@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 30 December 2026. Status: version 1.2.0 is the newest release, and this describes 1.3.0. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
+Date: 30 December 2026. Status: version 1.2.0 is the newest release, and this describes 1.3.1. There is no release 1.3.0, because only test builds had that number. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
 
 ## Purpose
 
@@ -25,7 +25,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Links | An item with a web address has a button that opens it in the browser. |
 | Moving and resizing | Drag the top of the note to move it, or an edge or corner to resize it. A lock prevents accidental changes to position and size. Ticking still works when locked. |
 | Labels | A note can shrink to a small label that shows its name, how many items are left and whether one is late. A click opens it and dragging moves it. **Line up labels** puts all of them in a column. |
-| See-through | A slider fades the background of a note, down to nothing, so that the wallpaper shows through. The text never fades. Notes are solid unless someone moves it. |
+| Opacity | A slider from 100% down to 0% fades the background of a note, so that the wallpaper shows through. The text never fades. Notes start at 100%, which is fully solid. |
 | Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
 | Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size. |
 | Startup | Starts at login. This can be turned off. |
@@ -175,11 +175,17 @@ The file has the place of the label and the place of the note. As long as nobody
 
 Tauri doesn't let a window be smaller than its smallest size, and changing that size hides a note. So the app answers Windows' question about the smallest size itself while a note is a label.
 
+With a quick movement, the pointer has already left the label by the time Windows starts to drag it. So the app puts the label back under the pointer when the drag starts and at every step of it.
+
+**Line up labels** makes a column at the right side of each screen, for the labels on that screen. They keep their order from top to bottom, and a locked label stays where it is.
+
 ## See-through notes
 
 Only the page's background fades. Fading the whole window would fade the text as well. A window has to be see-through for that, and only the notes that need it are: the app asks Windows for it when the slider leaves 100%, and takes it back when it returns. A solid note is the same window as before.
 
-The slider has no limit. Down to 75%, the ready-made colours keep a contrast of at least 4.5 to 1 on any wallpaper. To get there, grey text moves closer to the colour of the other text. Below that it depends on the wallpaper, and moving the slider back is easy: the panel it is in stays solid.
+The slider, **Opacity**, goes from 100% to 0% in steps of 1%, and shows the number next to it. A note and its label share the setting. At 0% the text and the buttons are left, with a faint strip behind the buttons. The note can still be clicked everywhere. On a Mac the app has to ask for that, because clicks there normally go through the empty parts of a window.
+
+There is no lower limit, because moving the slider back is easy: the panel it is in stays solid. Down to 75%, the ready-made colours keep a contrast of at least 4.5 to 1 on any wallpaper. To get there, grey text moves closer to the colour of the other text. Below that it depends on the wallpaper. Dark text is hard to see on a dark one, and light text on a light one.
 
 ## Several screens
 
@@ -384,8 +390,9 @@ Measured on 26 to 30 December 2026 on GitHub's Windows 11 (build 26200) and Wind
 | A label at the edge of the screen, after a restart, at 150% and back, and on a smaller screen and back | It returns to exactly where it was, and so does its note |
 | Four labels lined up, with one locked | They don't overlap, keep their order, and the locked one stays |
 | A note at 75% over a red wallpaper | The colour is exactly three quarters note and one quarter wallpaper, also after moving, resizing, Win+D and a restart. A solid note has exactly its own colour |
+| A note at 0% over a red wallpaper | Only the wallpaper is left where nothing is written. The note can still be clicked and moved, and is the same after a restart, on both machines |
 | White flashes while a note opens, solid or see-through | None, on both machines |
-| Memory of a see-through note, reserved | 4 to 7 MB more than the same note when solid |
+| Memory of a see-through note, reserved | 4 to 11 MB more than the same note when solid |
 | The tip on the very first note | There at the first start, gone after its cross or a restart |
 | Several monitors, screen readers | Not tested |
 
