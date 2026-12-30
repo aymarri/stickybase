@@ -393,7 +393,7 @@ $first = Front-Is $note
 $clicked = Click-Part $note "All settings" "Button"
 Check "also when it is open already" ($first -and $clicked -and (Is-Settings)) "note in front: $first, clicked: $clicked, $([W]::Cls([W]::GetForegroundWindow()))"
 [void][W]::ShowWindow((Settings-Page), 6); Start-Sleep 1
-[void](Click-Part $note "Look and layout" "Button"); Keys "{TAB 15}"; Keys "{ENTER}"
+[void](Click-Part $note "Look and layout" "Button"); Keys "{TAB 16}"; Keys "{ENTER}"
 Check "and when it is minimised, with only the keyboard" (Is-Settings) ([W]::Cls([W]::GetForegroundWindow()))
 [W]::Close((Settings-Page)); [void](Wait-For { -not (Settings-Page) } 5)
 Clear-Screen
