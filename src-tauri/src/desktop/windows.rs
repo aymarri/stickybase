@@ -74,6 +74,8 @@ thread_local! {
     static RESCALED: RefCell<Vec<(HWND, u32)>> = const { RefCell::new(Vec::new()) };
     /// Where a note was when a person started to move or resize it.
     static MOVING: Cell<Option<(HWND, Rect)>> = const { Cell::new(None) };
+    /// The label that is being dragged, and how far from its corner the pointer holds it.
+    static HELD: Cell<Option<(HWND, (i32, i32))>> = const { Cell::new(None) };
     /// Notes that moved, and how many quiet checks ago. Windows also moves windows when a
     /// screen comes or goes, and says so only a little later.
     static MOVED: RefCell<Vec<(HWND, u32)>> = const { RefCell::new(Vec::new()) };
@@ -173,6 +175,38 @@ pub fn set_locked(window: &WebviewWindow, locked: bool) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Someone started to drag a label, at this place in it in logical pixels. The pointer has moved
+/// on by now, and with a quick movement it is no longer above the label. It also moves on until
+/// Windows takes over, so the label is put under it again at every step.
+pub fn drag_label(window: &WebviewWindow, held: (f64, f64)) -> tauri::Result<()> {
+    let (hwnd, scale) = (window.hwnd()?, window.scale_factor()?);
+    let (outer, page) = (window.outer_position()?, window.inner_position()?);
+    let px = |v: f64| (v * scale).round() as i32;
+    let held = (px(held.0) + page.x - outer.x, px(held.1) + page.y - outer.y);
+    HELD.set(Some((hwnd, held)));
+    put_under_pointer(hwnd);
+    if let Some((window, told)) = note_window(hwnd) {
+        // In case the button is already up, because then Windows has nothing more to report.
+        (told.moved_by_person)(&window);
+    }
+    window.start_dragging()
+}
+
+/// Where the label that is being dragged belongs now. None for anything else.
+fn under_pointer(hwnd: HWND) -> Option<(i32, i32)> {
+    let (_, held) = HELD.get().filter(|(h, _)| *h == hwnd)?;
+    let mut at = POINT::default();
+    unsafe { GetCursorPos(&mut at) }.ok()?;
+    Some((at.x - held.0, at.y - held.1))
+}
+
+fn put_under_pointer(hwnd: HWND) {
+    if let Some((x, y)) = under_pointer(hwnd) {
+        let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOSIZE;
+        let _ = unsafe { SetWindowPos(hwnd, None, x, y, 0, 0, flags) };
+    }
+}
+
 /// Lets the wallpaper show through where the page leaves the background out. Only the notes
 /// that need it get this, so nothing changes for the others. `paper` is their colour.
 pub fn set_see_through(window: &WebviewWindow, on: bool, paper: Color) -> tauri::Result<()> {
@@ -200,6 +234,7 @@ pub fn set_see_through(window: &WebviewWindow, on: bool, paper: Color) -> tauri:
 /// size, for the same reason as above.
 pub fn set_label(window: &WebviewWindow, is_label: bool) -> tauri::Result<()> {
     let hwnd = window.hwnd()?;
+    HELD.set(None);
     LABELS.with_borrow_mut(|l| {
         l.retain(|h| *h != hwnd);
         if is_label {
@@ -413,9 +448,22 @@ unsafe extern "system" fn subclass(
                 });
             }
         }
-        WM_ENTERSIZEMOVE => MOVING.set(rect(hwnd).map(|at| (hwnd, at))),
+        WM_ENTERSIZEMOVE => {
+            MOVING.set(rect(hwnd).map(|at| (hwnd, at)));
+            put_under_pointer(hwnd);
+        }
+        WM_MOVING => {
+            if let Some((x, y)) = under_pointer(hwnd) {
+                // Safety: Windows sends the place that the window is about to get.
+                let to = unsafe { &mut *(lparam.0 as *mut RECT) };
+                (to.right, to.bottom) = (x + to.right - to.left, y + to.bottom - to.top);
+                (to.left, to.top) = (x, y);
+                return LRESULT(1);
+            }
+        }
         WM_EXITSIZEMOVE => {
             // A click on the bar also comes here, without a move.
+            HELD.set(None);
             let before = MOVING.take();
             if before.is_some() && before != rect(hwnd).map(|at| (hwnd, at)) {
                 if let Some((window, told)) = note_window(hwnd) {

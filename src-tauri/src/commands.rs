@@ -139,7 +139,7 @@ pub fn shrink_note(window: WebviewWindow, shrunk: bool) {
 /// A label is being dragged, from this place in it.
 #[tauri::command]
 pub fn drag_label(window: WebviewWindow, x: f64, y: f64) -> Result<(), String> {
-    windows::drag_label(&window, (x, y)).map_err(|e| e.to_string())
+    desktop::drag_label(&window, (x, y)).map_err(|e| e.to_string())
 }
 
 /// Someone is moving the slider for this. The look itself is saved with the note, as always.

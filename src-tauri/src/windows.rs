@@ -315,24 +315,6 @@ fn border(window: &WebviewWindow) -> Border {
     }
 }
 
-/// Someone started to drag a label at this place in it, in logical pixels. The pointer has moved
-/// on by now, and with a quick movement it is no longer above the label.
-pub fn drag_label(window: &WebviewWindow, held: (f64, f64)) -> tauri::Result<()> {
-    if cfg!(windows) {
-        let (pointer, scale) = (window.cursor_position()?, window.scale_factor()?);
-        let (outer, inner) = (window.outer_position()?, window.inner_position()?);
-        let at =
-            |pointer: f64, held: f64, edge: i32| (pointer - held * scale).round() as i32 - edge;
-        window.set_position(PhysicalPosition::new(
-            at(pointer.x, held.0, inner.x - outer.x),
-            at(pointer.y, held.1, inner.y - outer.y),
-        ))?;
-        // In case the button is already up, because then the system has nothing more to report.
-        remember(window);
-    }
-    window.start_dragging()
-}
-
 /// Moves and grows a note, in logical pixels. A label only moves.
 pub fn nudge(window: &WebviewWindow, by: (i32, i32), grow: (i32, i32)) {
     let (Ok(at), Ok(scale), Some(size)) = (

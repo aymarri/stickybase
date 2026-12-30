@@ -89,12 +89,15 @@ Check "opening it does not bring it in front of an app" ([W]::At($c.L + [int](15
 "== Dragging"
 [void](Shrink $note); Start-Sleep 1
 $wrong = 0
-foreach ($way in @(-300, 120), @(100, 60), @(-6, 0), @(150, -40), @(-80, 200)) {
+# There, back and there again.
+$ways = @(-300, 120), @(100, 60), @(-6, 0), @(150, -40), @(-80, 200)
+$back = @(80, -200), @(-150, 40), @(6, 0), @(-100, -60), @(300, -120)
+foreach ($way in $ways + $back + $ways) {
   $from = [W]::Client($note); Drag ($from.L + [int](60 * $s)) ($from.T + [int](18 * $s)) $way[0] $way[1]
   $to = [W]::Client($note)
   if (-not (Is-Label $note) -or [math]::Abs($to.L - $from.L - $way[0]) -gt 1 -or [math]::Abs($to.T - $from.T - $way[1]) -gt 1) { $wrong++; "  by $way : $($from.L),$($from.T) to $(Edges $note)" }
 }
-Check "dragging moves a label and never opens it" ($wrong -eq 0) "$wrong of 5 wrong"
+Check "dragging moves a label and never opens it" ($wrong -eq 0) "$wrong of 15 wrong"
 Check "its new place is saved" (Wait-For { $p = (Saved).notes[0].label.position; $r = Rect $note; $p[0] -eq $r.L -and $p[1] -eq $r.T } 5) ((Saved).notes[0].label | ConvertTo-Json -Compress)
 $spot = Place $note
 Check "it opens where the label is" ((Open $note) -and (Place $note) -eq $spot) "$(Place $note), label at $spot"

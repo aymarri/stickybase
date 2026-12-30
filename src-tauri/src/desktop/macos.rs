@@ -101,6 +101,11 @@ pub fn set_see_through(window: &WebviewWindow, on: bool, paper: Color) -> tauri:
     })
 }
 
+/// Someone started to drag a label, at a place in it that only Windows needs to know.
+pub fn drag_label(window: &WebviewWindow, _held: (f64, f64)) -> tauri::Result<()> {
+    window.start_dragging()
+}
+
 pub fn show(window: &WebviewWindow, focus: bool) -> tauri::Result<()> {
     with(window, |w| w.orderFrontRegardless())?;
     if focus {

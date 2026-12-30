@@ -316,7 +316,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-**Don't run `desktop-check.ps1` or `update-check.ps1` on your own PC.** They close programs, change settings and delete the notes. GitHub runs them before every release, and when someone starts them with **Run workflow** on the [Build page](https://github.com/aymarri/stickybase/actions/workflows/build.yml).
+**Don't run any of the `-check.ps1` scripts on your own PC.** They close programs, change settings and delete the notes. GitHub runs them before every release, and when someone starts them with **Run workflow** on the [Build page](https://github.com/aymarri/stickybase/actions/workflows/build.yml).
 
 After adding or updating a library or font, check that its licence works with AGPL-3.0 and run `scripts/licences.sh`. After changing how a note looks, `scripts/screenshots.cjs` makes the pictures again.
 
@@ -340,7 +340,7 @@ GitHub Actions also installs the app on Windows 11 and Windows Server 2025 machi
 
 ### Results so far
 
-Measured on 26 to 28 December 2026 on GitHub's Windows 11 (build 26200) and Windows Server 2025 (build 26100) machines, and on the project owner's Windows 11 laptop.
+Measured on 26 to 30 December 2026 on GitHub's Windows 11 (build 26200) and Windows Server 2025 (build 26100) machines, and on the project owner's Windows 11 laptop.
 
 | Check | Result |
 |---|---|
@@ -379,6 +379,14 @@ Measured on 26 to 28 December 2026 on GitHub's Windows 11 (build 26200) and Wind
 | No connection, no newer version, an older version, a changed file | Each shows its own message, and nothing is installed |
 | 87 updates in a row on Windows 11, with the test leaving the program file alone | The installer never stopped. It does stop if another program is reading that file at the same moment, and then offers Retry |
 | A note with 600 items, in Chromium | A key press takes about 20 ms, and undo about 35 ms. In 1.1.0 the app's own part of a key press is 2.3 ms, and 4 ms when every item has a date. It was 2.0 ms in 1.0.0 |
+| Shrinking and opening a note 20 times | Every edge is at the same pixel each time, on both machines |
+| Dragging a label, also so fast that the pointer leaves it at once | It stays under the pointer, never opens, and its new place is saved |
+| A label at the edge of the screen, after a restart, at 150% and back, and on a smaller screen and back | It returns to exactly where it was, and so does its note |
+| Four labels lined up, with one locked | They don't overlap, keep their order, and the locked one stays |
+| A note at 75% over a red wallpaper | The colour is exactly three quarters note and one quarter wallpaper, also after moving, resizing, Win+D and a restart. A solid note has exactly its own colour |
+| White flashes while a note opens, solid or see-through | None, on both machines |
+| Memory of a see-through note, reserved | 4 to 7 MB more than the same note when solid |
+| The tip on the very first note | There at the first start, gone after its cross or a restart |
 | Several monitors, screen readers | Not tested |
 
 The macOS build is labelled as beta until someone has run the desktop checks on a real Mac.
