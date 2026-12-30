@@ -20,6 +20,8 @@ export interface Actions {
   close(): void;
   fonts(): Promise<string[]>;
   drag(): void;
+  /** The same for a label, which was taken hold of at this place in it. */
+  dragLabel(x: number, y: number): void;
   resize(corner: string): void;
   /** Moves and grows the note, for the keyboard. */
   nudge(x: number, y: number, wider: number, taller: number): void;
@@ -280,10 +282,14 @@ export class NoteEditor {
   /** A click opens the note, and dragging moves the label. A drag must never open it. */
   private listenToLabel(): void {
     let from: { x: number; y: number } | undefined;
+    let held = { x: 0, y: 0 };
     const isFar = (e: MouseEvent) =>
       from !== undefined && Math.hypot(e.screenX - from.x, e.screenY - from.y) > STILL;
     let moved = false;
+    // A label is so low that a quick pointer has left it before it moves for the first time.
+    this.label.addEventListener("pointerdown", (e) => this.label.setPointerCapture?.(e.pointerId));
     this.label.addEventListener("mousedown", (e) => {
+      held = { x: e.clientX, y: e.clientY };
       from = e.button === 0 ? { x: e.screenX, y: e.screenY } : undefined;
       moved = false;
     });
@@ -291,7 +297,7 @@ export class NoteEditor {
       if (moved || !(e.buttons & 1) || !isFar(e)) return;
       moved = true;
       // From here on the system moves the window, and this page hears nothing until it is done.
-      if (!this.locked) this.actions.drag();
+      if (!this.locked) this.actions.dragLabel(held.x, held.y);
     });
     this.label.addEventListener("click", (e) => {
       // Without a detail it comes from the keyboard.

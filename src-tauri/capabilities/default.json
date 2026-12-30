@@ -19,6 +19,7 @@
     "allow-list-fonts",
     "allow-nudge",
     "allow-shrink-note",
+    "allow-drag-label",
     "allow-see-through",
     "allow-next-note",
     "allow-open-help",

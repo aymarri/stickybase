@@ -73,6 +73,7 @@ beforeEach(() => {
     close: vi.fn(),
     fonts: vi.fn<Actions["fonts"]>().mockResolvedValue(["Arial", "Nunito"]),
     drag: vi.fn(),
+    dragLabel: vi.fn(),
     resize: vi.fn(),
     nudge: vi.fn(),
     shrink: vi.fn(),
@@ -1268,10 +1269,10 @@ describe("shrinking", () => {
     later();
     mouse("mousedown", 50);
     mouse("mousemove", 52);
-    expect(actions.drag).not.toHaveBeenCalled();
+    expect(actions.dragLabel).not.toHaveBeenCalled();
     mouse("mousemove", 60);
     mouse("mousemove", 90);
-    expect(actions.drag).toHaveBeenCalledTimes(1);
+    expect(actions.dragLabel).toHaveBeenCalledTimes(1);
     // Back where it started, in case the page still hears about the end of the drag.
     mouse("click", 50);
     expect(isShrunk()).toBe(true);
@@ -1287,7 +1288,7 @@ describe("shrinking", () => {
     mouse("mousemove", 90);
     mouse("click", 90);
     press(label(), "ArrowLeft");
-    expect(actions.drag).not.toHaveBeenCalled();
+    expect(actions.dragLabel).not.toHaveBeenCalled();
     expect(actions.nudge).not.toHaveBeenCalled();
     expect(isShrunk()).toBe(true);
   });

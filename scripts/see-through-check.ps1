@@ -97,7 +97,9 @@ $seen = Colours-At-Start; "  colours at the start: $(($seen.GetEnumerator() | Fo
 Check "it is still see-through after a restart" (Near (Colour $note) $want) "$(Colour $note)"
 Check "and never flashes white as it opens" (-not ($seen.Keys | Where-Object { Is-White $_ })) "$($seen.Keys)"
 Shot "see-through after a restart"
-Press-Button $note 120; Start-Sleep 1; Shot "see-through label"
+Press-Button $note 120
+# A label is a little darker under the pointer.
+[void][W]::SetCursorPos(5, 500); Start-Sleep 1; Shot "see-through label"
 $c = [W]::Client($note); $image = New-Object Drawing.Bitmap 1, 1
 [Drawing.Graphics]::FromImage($image).CopyFromScreen($c.L + 5, $c.B - 6, 0, 0, $image.Size); $p = $image.GetPixel(0, 0)
 Check "its label is see-through as well" (Near @($p.R, $p.G, $p.B) $want) "$($p.R) $($p.G) $($p.B)"

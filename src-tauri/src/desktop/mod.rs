@@ -21,6 +21,15 @@ use tauri::{AppHandle, WebviewWindow};
 /// How many times to call `uncover` at most, with a tenth of a second in between.
 pub const UNCOVER_CHECKS: u32 = 30;
 
+/// A note's window as it was at another display scale.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub struct Before {
+    pub at: (i32, i32),
+    /// How much wider and taller it was than what people can see of it.
+    pub edge: (i32, i32),
+    pub scale: f64,
+}
+
 /// What this part tells the rest of the app. All of it happens on the main thread.
 #[derive(Clone, Copy)]
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
@@ -33,7 +42,7 @@ pub struct Told {
     /// A note was moved in another way, while no screen came or went.
     #[cfg_attr(not(windows), allow(dead_code))]
     pub moved_otherwise: fn(&WebviewWindow),
-    /// A note was at this place and got another size, because its display scale changed from this.
+    /// A note got another size because its display scale changed. It was like this before.
     #[cfg_attr(not(windows), allow(dead_code))]
-    pub rescaled: fn(&WebviewWindow, (i32, i32), f64),
+    pub rescaled: fn(&WebviewWindow, Before),
 }

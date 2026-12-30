@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "list_fonts",
     "nudge",
     "shrink_note",
+    "drag_label",
     "see_through",
     "next_note",
     "open_help",

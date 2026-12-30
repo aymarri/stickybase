@@ -310,6 +310,24 @@ fn border(window: &WebviewWindow) -> (i32, i32) {
     }
 }
 
+/// Someone started to drag a label at this place in it, in logical pixels. The pointer has moved
+/// on by now, and with a quick movement it is no longer above the label.
+pub fn drag_label(window: &WebviewWindow, held: (f64, f64)) -> tauri::Result<()> {
+    if cfg!(windows) {
+        let (pointer, scale) = (window.cursor_position()?, window.scale_factor()?);
+        let (outer, inner) = (window.outer_position()?, window.inner_position()?);
+        let at =
+            |pointer: f64, held: f64, edge: i32| (pointer - held * scale).round() as i32 - edge;
+        window.set_position(PhysicalPosition::new(
+            at(pointer.x, held.0, inner.x - outer.x),
+            at(pointer.y, held.1, inner.y - outer.y),
+        ))?;
+        // In case the button is already up, because then the system has nothing more to report.
+        remember(window);
+    }
+    window.start_dragging()
+}
+
 /// Moves and grows a note, in logical pixels. A label only moves.
 pub fn nudge(window: &WebviewWindow, by: (i32, i32), grow: (i32, i32)) {
     let (Ok(at), Ok(scale), Some(size)) = (
@@ -506,13 +524,12 @@ pub fn moved_otherwise(window: &WebviewWindow) {
 
 /// The display scale changed, so the note got a new size and with that a new place. That is
 /// where it belongs from now on, unless it was only there while its own screen is gone.
-/// `scale` is the one from before.
-pub fn rescaled(window: &WebviewWindow, before: (i32, i32), scale: f64) {
+pub fn rescaled(window: &WebviewWindow, before: desktop::Before) {
     let app = window.app_handle();
     let state = app.state::<App>();
     let note = id_of(window.label()).and_then(|id| state.note(id));
     let screens = screens(app);
-    let note = note.filter(|n| placement::home(&n.shown(), &screens) == Some(before));
+    let note = note.filter(|n| placement::home(&n.shown(), &screens) == Some(before.at));
     let (Some(note), Some(now)) = (note, frame_of(window)) else {
         return;
     };
@@ -522,12 +539,14 @@ pub fn rescaled(window: &WebviewWindow, before: (i32, i32), scale: f64) {
         .find(|s| Some(&s.whole) == now.screen.as_ref());
     let other = note.unseen().and_then(|frame| {
         let (at, screen) = (placement::home(&frame, &screens)?, screen?);
-        let size = |scale: f64| {
+        // The edge that nobody sees changes with the scale as well.
+        let size = |scale: f64, edge: (i32, i32)| {
             let px = |v: f64| (v * scale).round() as i32;
-            (px(frame.width), px(frame.height))
+            (px(frame.width) + edge.0, px(frame.height) + edge.1)
         };
-        let was: Rect = (at.0, at.1, size(scale).0, size(scale).1);
-        let to = placement::after_scaling(was, size(screen.scale), screen.area());
+        let old = size(before.scale, before.edge);
+        let was: Rect = (at.0, at.1, old.0, old.1);
+        let to = placement::after_scaling(was, size(screen.scale, border(window)), screen.area());
         Some(to)
     });
     state.change(|board| board.with_note(note.id, |note| note.put_scaled(now, other)));

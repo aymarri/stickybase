@@ -92,10 +92,10 @@ $wrong = 0
 foreach ($way in @(-300, 120), @(100, 60), @(-6, 0), @(150, -40), @(-80, 200)) {
   $from = [W]::Client($note); Drag ($from.L + [int](60 * $s)) ($from.T + [int](18 * $s)) $way[0] $way[1]
   $to = [W]::Client($note)
-  if (-not (Is-Label $note) -or [math]::Abs($to.L - $from.L - $way[0]) -gt 8 -or [math]::Abs($to.T - $from.T - $way[1]) -gt 8) { $wrong++; "  by $way : $($from.L),$($from.T) to $(Edges $note)" }
+  if (-not (Is-Label $note) -or [math]::Abs($to.L - $from.L - $way[0]) -gt 1 -or [math]::Abs($to.T - $from.T - $way[1]) -gt 1) { $wrong++; "  by $way : $($from.L),$($from.T) to $(Edges $note)" }
 }
 Check "dragging moves a label and never opens it" ($wrong -eq 0) "$wrong of 5 wrong"
-Check "its new place is saved" (Wait-For { (Saved).notes[0].label.position[1] -eq ([W]::Client($note)).T } 5) (Read-Notes)
+Check "its new place is saved" (Wait-For { $p = (Saved).notes[0].label.position; $r = Rect $note; $p[0] -eq $r.L -and $p[1] -eq $r.T } 5) ((Saved).notes[0].label | ConvertTo-Json -Compress)
 $spot = Place $note
 Check "it opens where the label is" ((Open $note) -and (Place $note) -eq $spot) "$(Place $note), label at $spot"
 Start-Sleep 1
@@ -104,6 +104,7 @@ Check "and goes back to that spot" ((Shrink $note) -and (Place $note) -eq $spot)
 "== At the edge of the screen"
 $c = [W]::Client($note); Drag ($c.L + 60) ($c.T + 18) ($screen.Width - 205 - $c.L) ($screen.Height - 100 - $c.T)
 $spot = Place $note; Shot "label at the edge"
+Check "the label is at the edge" (([W]::Client($note)).R -gt $screen.Width - 20) (Edges $note)
 Check "a note that opens there can be seen completely" ((Open $note) -and (In-View $note)) (Edges $note)
 Shot "opened at the edge"; $opened = Edges $note; Start-Sleep 1
 Check "its label goes back to its old spot" ((Shrink $note) -and (Place $note) -eq $spot) "$(Place $note), was $spot"
@@ -179,9 +180,10 @@ Check "labels can be hidden and shown" ($all[1] -and $all[2] -and "$($known | Fo
 "== Find or add"
 [void](Pick-From-Menu "Find or add" { Windows-Of stickybase }); Start-Sleep 1
 $find = @(Windows-Of stickybase)[0]
+Keys "eggs"; Start-Sleep 1
 [void](Click-Part $find "Eggs" "CheckBox")
 Check "it can tick an item on a label" (Wait-For { (Page-Text $note) -match "Shopping, 1 item left" } 5) (Page-Text $note)
-Keys "milk"; Start-Sleep 1; Shot "find or add"
+[void](Click-Part $find "Find" "Edit"); Keys "^a"; Keys "milk"; Start-Sleep 1; Shot "find or add"
 [void](Click-Part $find "Milk" "Button")
 Check "going to an item opens its note" (Wait-For { -not (Is-Label $note) -and [W]::GetForegroundWindow() -eq $note } 10) "$(Edges $note), front $([W]::Cls([W]::GetForegroundWindow()))"
 Start-Sleep 1; Shot "opened from Find or add"

@@ -6,7 +6,7 @@
 //! A note then moves up to be directly above the desktop again. It is never
 //! "always on top", so an app opened from there still covers it.
 
-use super::Told;
+use super::{Before, Told};
 use crate::placement::{after_scaling, Rect};
 use std::{
     cell::{Cell, RefCell},
@@ -592,10 +592,15 @@ fn match_scale() {
         if old == dpi || tried {
             continue;
         }
-        let before = rect(note);
+        let (before, inside) = (rect(note), inner_size(note).unwrap_or_default());
         rescale(note, old, dpi);
         if let (Some(before), Some((window, told))) = (before, note_window(note)) {
-            (told.rescaled)(&window, (before.0, before.1), f64::from(old) / 96.0);
+            let was = Before {
+                at: (before.0, before.1),
+                edge: (before.2 - inside.0, before.3 - inside.1),
+                scale: f64::from(old) / 96.0,
+            };
+            (told.rescaled)(&window, was);
         }
         log(&format!("display scale changed from {old} to {dpi}"));
     }
