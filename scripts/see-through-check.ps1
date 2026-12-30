@@ -22,6 +22,8 @@ function Colour($h) {
   $p = $image.GetPixel(0, 0); $image.Dispose(); @($p.R, $p.G, $p.B)
 }
 function Near($a, $b, [int]$by = 3) { ([math]::Abs($a[0] - $b[0]) -le $by) -and ([math]::Abs($a[1] - $b[1]) -le $by) -and ([math]::Abs($a[2] - $b[2]) -le $by) }
+# A slow machine can take more than a second to shrink or open a note, most of all after a restart.
+function Low { $c = [W]::Client($note); ($c.B - $c.T) -lt 60 * $s }
 function Slide([string]$keys) {
   Press-Button $note 68; Start-Sleep -Milliseconds 700
   [void](Click-Part $note "Opacity of the background" "Slider"); Start-Sleep -Milliseconds 300
@@ -97,13 +99,17 @@ $seen = Colours-At-Start; "  colours at the start: $(($seen.GetEnumerator() | Fo
 Check "it is still see-through after a restart" (Near (Colour $note) $want) "$(Colour $note)"
 Check "and never flashes white as it opens" (-not ($seen.Keys | Where-Object { Is-White $_ })) "$($seen.Keys)"
 Shot "see-through after a restart"
-Press-Button $note 120
+Press-Button $note 120; $watch = [Diagnostics.Stopwatch]::StartNew()
+Check "it can be shrunk" (Wait-For { Low } 15) (Edges $note)
+"  took $($watch.ElapsedMilliseconds) ms"
 # A label is a little darker under the pointer.
 [void][W]::SetCursorPos(5, 500); Start-Sleep 1; Shot "see-through label"
 $c = [W]::Client($note); $image = New-Object Drawing.Bitmap 1, 1
 [Drawing.Graphics]::FromImage($image).CopyFromScreen($c.L + 5, $c.B - 6, 0, 0, $image.Size); $p = $image.GetPixel(0, 0)
 Check "its label is see-through as well" (Near @($p.R, $p.G, $p.B) $want) "$($p.R) $($p.G) $($p.B)"
-Click ($c.L + [int](60 * $s)) ($c.T + [int](18 * $s)); Start-Sleep 1
+Click ($c.L + [int](60 * $s)) ($c.T + [int](18 * $s))
+Check "and opened" (Wait-For { -not (Low) } 15) (Edges $note)
+Start-Sleep 1
 
 "== Nothing left of the background"
 $red = @(255, 0, 0); Slide "{HOME}"
