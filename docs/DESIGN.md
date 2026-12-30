@@ -175,7 +175,7 @@ The file has the place of the label and the place of the note. As long as nobody
 
 Tauri doesn't let a window be smaller than its smallest size, and changing that size hides a note. So the app answers Windows' question about the smallest size itself while a note is a label.
 
-With a quick movement, the pointer has already left the label by the time Windows starts to drag it. So the app puts the label back under the pointer when the drag starts and at every step of it.
+With a quick movement, the pointer has already left the label by the time Windows starts to drag it. So the app puts the label back under the pointer when the drag starts and at every step of it. Once in a while Windows also ends a drag while the button is still down, or stops moving the label. So the app itself looks every 15 ms where the pointer is, until the button is up.
 
 **Line up labels** makes a column at the right side of each screen, for the labels on that screen. They keep their order from top to bottom, and a locked label stays where it is.
 
@@ -386,7 +386,8 @@ Measured on 26 to 30 December 2026 on GitHub's Windows 11 (build 26200) and Wind
 | 87 updates in a row on Windows 11, with the test leaving the program file alone | The installer never stopped. It does stop if another program is reading that file at the same moment, and then offers Retry |
 | A note with 600 items, in Chromium | A key press takes about 20 ms, and undo about 35 ms. In 1.1.0 the app's own part of a key press is 2.3 ms, and 4 ms when every item has a date. It was 2.0 ms in 1.0.0 |
 | Shrinking and opening a note 20 times | Every edge is at the same pixel each time, on both machines |
-| Dragging a label, also so fast that the pointer leaves it at once | It stays under the pointer, never opens, and its new place is saved |
+| Dragging a label, also so fast that the pointer leaves it at once | It stays under the pointer, never opens, and its new place is saved. All of 680 drags in a row were right, 510 of them on Windows 11. In 1.3.1 about 1 in 130 stopped halfway |
+| Windows ends the drag of a label halfway, done on purpose | The label keeps following the pointer, on both machines. In 1.3.1 it stopped there |
 | A label at the edge of the screen, after a restart, at 150% and back, and on a smaller screen and back | It returns to exactly where it was, and so does its note |
 | Four labels lined up, with one locked | They don't overlap, keep their order, and the locked one stays |
 | A note at 75% over a red wallpaper | The colour is exactly three quarters note and one quarter wallpaper, also after moving, resizing, Win+D and a restart. A solid note has exactly its own colour |
