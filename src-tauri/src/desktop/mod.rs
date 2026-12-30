@@ -12,6 +12,7 @@ mod system;
 #[path = "plain.rs"]
 mod system;
 
+use crate::placement::Border;
 pub use system::{
     attach, hide, letter_of, person_is_moving, report, screen_id, set_label, set_locked,
     set_see_through, show, start, take_keyboard, uncover,
@@ -25,8 +26,7 @@ pub const UNCOVER_CHECKS: u32 = 30;
 #[cfg_attr(not(windows), allow(dead_code))]
 pub struct Before {
     pub at: (i32, i32),
-    /// How much wider and taller it was than what people can see of it.
-    pub edge: (i32, i32),
+    pub edge: Border,
     pub scale: f64,
 }
 

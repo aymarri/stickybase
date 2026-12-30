@@ -31,13 +31,17 @@ const GRAB_HEIGHT: f64 = 24.0;
 /// The place a person gave this note, if its screen is there now. Positions are measured
 /// from the main screen, so they all shift when another screen becomes the main one.
 pub fn home(frame: &Frame, screens: &[Screen]) -> Option<(i32, i32)> {
-    let at = frame.position?;
     let size = (frame.width, frame.height);
-    let to = match &frame.screen {
+    own_place(frame, screens).filter(|at| can_reach(*at, size, screens))
+}
+
+/// The same, but also when nobody can reach the note there with the display scale of now.
+pub fn own_place(frame: &Frame, screens: &[Screen]) -> Option<(i32, i32)> {
+    let at = frame.position?;
+    Some(match &frame.screen {
         None => at,
         Some(was) => shifted(at, was, &same_screen(was, screens)?.whole),
-    };
-    can_reach(to, size, screens).then_some(to)
+    })
 }
 
 fn shifted(at: (i32, i32), was: &OnScreen, now: &OnScreen) -> (i32, i32) {
@@ -63,14 +67,33 @@ pub fn was_sent_away(frame: &Frame, now: &OnScreen, screens: &[Screen]) -> bool 
             .is_some_and(|own| own.whole != *now)
 }
 
+/// How far the window of a note reaches past what people can see of it.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Border {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl Border {
+    /// The size of the window around something of this size.
+    pub fn around(self, (width, height): (i32, i32)) -> (i32, i32) {
+        (
+            width + self.left + self.right,
+            height + self.top + self.bottom,
+        )
+    }
+}
+
 /// The place nearest to `frame` where something of this size, in logical pixels, can be seen
-/// completely. `border` is how much wider and taller its window is than what people see of it.
-pub fn nearby(frame: &Frame, size: (f64, f64), border: (i32, i32), screens: &[Screen]) -> Spot {
+/// completely.
+pub fn nearby(frame: &Frame, size: (f64, f64), border: Border, screens: &[Screen]) -> Spot {
     let at = frame.position.unwrap_or_default();
     let was = frame.screen.as_ref();
     let px = |v: f64, scale: f64| (v * scale).round() as i32;
     let inside = |at, scale, area| {
-        let size = (px(size.0, scale) + border.0, px(size.1, scale) + border.1);
+        let size = border.around((px(size.0, scale), px(size.1, scale)));
         within(at, size, with_border(area, border))
     };
     if let Some((was, now)) = was.and_then(|was| Some((was, same_screen(was, screens)?))) {
@@ -90,9 +113,9 @@ pub fn nearby(frame: &Frame, size: (f64, f64), border: (i32, i32), screens: &[Sc
     }
 }
 
-/// The border is invisible and lies on the left, on the right and below.
-fn with_border((x, y, width, height): Rect, border: (i32, i32)) -> Rect {
-    (x - border.0 / 2, y, width + border.0, height + border.1)
+fn with_border((x, y, width, height): Rect, border: Border) -> Rect {
+    let (width, height) = border.around((width, height));
+    (x - border.left, y - border.top, width, height)
 }
 
 fn within(at: (i32, i32), size: (i32, i32), area: Rect) -> (i32, i32) {
@@ -108,15 +131,15 @@ fn within(at: (i32, i32), size: (i32, i32), area: Rect) -> (i32, i32) {
 pub fn columns(
     s: &Screen,
     size: (f64, f64),
-    border: (i32, i32),
+    border: Border,
     taken: &[(i32, i32)],
     count: usize,
 ) -> Vec<(i32, i32)> {
     let px = |v: f64| (v * s.scale).round() as i32;
     let (width, height, gap) = (px(size.0), px(size.1), px(GAP));
     let (right, top) = (
-        s.x + s.width - px(MARGIN) - width - border.0 / 2,
-        s.y + px(MARGIN),
+        s.x + s.width - px(MARGIN) - width - border.left,
+        s.y + px(MARGIN) - border.top,
     );
     let in_one = ((s.height - 2 * px(MARGIN) + gap) / (height + gap)).max(1) as usize;
     let is_free = |at: &(i32, i32)| {
@@ -362,7 +385,12 @@ mod tests {
 
     const NOTE: (f64, f64) = (280.0, 300.0);
     const LABEL: (f64, f64) = (200.0, 36.0);
-    const BORDER: (i32, i32) = (14, 7);
+    const BORDER: Border = Border {
+        left: 7,
+        top: 1,
+        right: 7,
+        bottom: 7,
+    };
 
     #[test]
     fn something_that_can_be_seen_completely_stays_where_it_is() {
@@ -375,19 +403,39 @@ mod tests {
     }
 
     #[test]
+    fn a_place_that_a_bigger_scale_puts_out_of_reach_is_still_its_own() {
+        let mut bigger = main();
+        bigger.scale = 1.5;
+        let low = on(&main(), (1700, 1010));
+        assert_eq!(home(&low, &[main()]), Some((1700, 1010)));
+        assert_eq!(home(&low, &[bigger.clone()]), None);
+        assert_eq!(own_place(&low, &[bigger]), Some((1700, 1010)));
+    }
+
+    #[test]
     fn a_note_that_opens_at_an_edge_moves_inward_until_all_of_it_can_be_seen() {
         let corner = on(&main(), (1700, 1000));
         let (at, _) = nearby(&corner, NOTE, BORDER, &[main()]);
         // What people see ends at the side of the screen and at the taskbar.
-        assert_eq!((at.0 + 7 + 280, at.1 + 300), (1920, 1040));
+        assert_eq!((at.0 + 7 + 280, at.1 + 1 + 300), (1920, 1040));
         // At the scale of its own screen.
-        let (at, screen) = nearby(&on(&left(), (-100, 100)), NOTE, (0, 0), &[main(), left()]);
+        let (at, screen) = nearby(
+            &on(&left(), (-100, 100)),
+            NOTE,
+            Border::default(),
+            &[main(), left()],
+        );
         assert_eq!((at.0 + 420, screen), (0, Some(left().whole)));
     }
 
     #[test]
     fn a_place_on_an_unplugged_screen_is_worked_out_for_when_it_is_back() {
-        let (at, screen) = nearby(&on(&left(), (-100, 100)), NOTE, (0, 0), &[main()]);
+        let (at, screen) = nearby(
+            &on(&left(), (-100, 100)),
+            NOTE,
+            Border::default(),
+            &[main()],
+        );
         assert!(at.0 < -100 && at.0 > -500, "{at:?}");
         assert_eq!(screen, Some(left().whole));
     }
@@ -395,11 +443,11 @@ mod tests {
     #[test]
     fn labels_line_up_along_the_right_and_then_in_a_next_column() {
         let all = columns(&main(), LABEL, BORDER, &[], 30);
-        assert_eq!(all[0], (1920 - 24 - 200 - 7, 24));
-        assert_eq!(all[1], (all[0].0, 24 + 44));
+        assert_eq!(all[0], (1920 - 24 - 200 - 7, 24 - 1));
+        assert_eq!(all[1], (all[0].0, 23 + 44));
         let first = all.iter().take_while(|at| at.0 == all[0].0).count();
-        assert!(all[first - 1].1 + 36 <= 1040 && first < 30);
-        assert_eq!(all[first], (all[0].0 - 208, 24));
+        assert!(all[first - 1].1 + 1 + 36 <= 1040 && first < 30);
+        assert_eq!(all[first], (all[0].0 - 208, 23));
     }
 
     #[test]
@@ -409,8 +457,8 @@ mod tests {
             let all = columns(&main(), LABEL, BORDER, &[taken], 2);
             all.iter().map(|at| at.1).collect::<Vec<_>>()
         };
-        assert_eq!(ys((x, 60)), [112, 156]);
-        assert_eq!(ys((300, 60)), [24, 68]);
+        assert_eq!(ys((x, 60)), [111, 155]);
+        assert_eq!(ys((300, 60)), [23, 67]);
     }
 
     #[test]

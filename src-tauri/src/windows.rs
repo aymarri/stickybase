@@ -3,7 +3,7 @@
 use crate::{
     desktop, find,
     notes::{Frame, Note, OnScreen, Style, LABEL_SIZE, MIN_HEIGHT, MIN_WIDTH},
-    placement::{self, can_reach, place, Rect, Screen},
+    placement::{self, can_reach, place, Border, Rect, Screen},
     state::App,
 };
 use std::{sync::mpsc::channel, thread, time::Duration};
@@ -299,14 +299,19 @@ fn line_up_now(app: &AppHandle) {
     }
 }
 
-/// How much wider and taller the window is than what people can see of it.
-fn border(window: &WebviewWindow) -> (i32, i32) {
-    match (window.outer_size(), window.inner_size()) {
-        (Ok(outer), Ok(inner)) => (
-            outer.width.saturating_sub(inner.width) as i32,
-            outer.height.saturating_sub(inner.height) as i32,
-        ),
-        _ => (0, 0),
+fn border(window: &WebviewWindow) -> Border {
+    let (Ok(outer), Ok(inner)) = (window.outer_size(), window.inner_size()) else {
+        return Border::default();
+    };
+    let (Ok(at), Ok(page)) = (window.outer_position(), window.inner_position()) else {
+        return Border::default();
+    };
+    let (left, top) = (page.x - at.x, page.y - at.y);
+    Border {
+        left,
+        top,
+        right: outer.width as i32 - inner.width as i32 - left,
+        bottom: outer.height as i32 - inner.height as i32 - top,
     }
 }
 
@@ -529,7 +534,7 @@ pub fn rescaled(window: &WebviewWindow, before: desktop::Before) {
     let state = app.state::<App>();
     let note = id_of(window.label()).and_then(|id| state.note(id));
     let screens = screens(app);
-    let note = note.filter(|n| placement::home(&n.shown(), &screens) == Some(before.at));
+    let note = note.filter(|n| placement::own_place(&n.shown(), &screens) == Some(before.at));
     let (Some(note), Some(now)) = (note, frame_of(window)) else {
         return;
     };
@@ -538,11 +543,11 @@ pub fn rescaled(window: &WebviewWindow, before: desktop::Before) {
         .iter()
         .find(|s| Some(&s.whole) == now.screen.as_ref());
     let other = note.unseen().and_then(|frame| {
-        let (at, screen) = (placement::home(&frame, &screens)?, screen?);
+        let (at, screen) = (placement::own_place(&frame, &screens)?, screen?);
         // The edge that nobody sees changes with the scale as well.
-        let size = |scale: f64, edge: (i32, i32)| {
+        let size = |scale: f64, edge: Border| {
             let px = |v: f64| (v * scale).round() as i32;
-            (px(frame.width) + edge.0, px(frame.height) + edge.1)
+            edge.around((px(frame.width), px(frame.height)))
         };
         let old = size(before.scale, before.edge);
         let was: Rect = (at.0, at.1, old.0, old.1);

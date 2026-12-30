@@ -7,7 +7,7 @@
 //! "always on top", so an app opened from there still covers it.
 
 use super::{Before, Told};
-use crate::placement::{after_scaling, Rect};
+use crate::placement::{after_scaling, Border, Rect};
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
@@ -597,7 +597,12 @@ fn match_scale() {
         if let (Some(before), Some((window, told))) = (before, note_window(note)) {
             let was = Before {
                 at: (before.0, before.1),
-                edge: (before.2 - inside.0, before.3 - inside.1),
+                // Only the sum of two opposite sides matters here.
+                edge: Border {
+                    right: before.2 - inside.0,
+                    bottom: before.3 - inside.1,
+                    ..Border::default()
+                },
                 scale: f64::from(old) / 96.0,
             };
             (told.rescaled)(&window, was);

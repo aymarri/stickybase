@@ -129,6 +129,7 @@ if ([W]::Scale(2)) {
   [void][W]::Scale(0); Start-Sleep 5; $s = [W]::GetDpiForWindow($note) / 96
   Check "the label shrinks along with the scale" (Is-Label $note) "$(Edges $note) at $s"
   Check "back in its old spot" ((Place $note) -eq $spot) "$(Place $note), was $spot"
+  "  saved: $((Saved).notes[0].label | ConvertTo-Json -Compress) $((Saved).notes[0].frame | ConvertTo-Json -Compress)"
   Check "and the note is as it was before all that" ((Open $note) -and (Edges $note) -eq $full) "$(Edges $note), was $full"
   Start-Sleep 1
 } else { "SKIP  this machine cannot change its display scale" }
