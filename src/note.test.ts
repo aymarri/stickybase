@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COLOURS, type Content, type NoteView } from "./model";
 import { isBrowserKey } from "./browser-keys";
-import { contrast, inkFor } from "./colour";
+import { contrast, faded, inkFor, mix } from "./colour";
 import { linksIn } from "./links";
 import { NoteEditor, type Actions } from "./note";
 
@@ -17,7 +17,7 @@ const content = (part: Partial<Content> = {}): Content => ({
     { kind: "text", text: "Ask about fees", done: false },
   ],
   finishedLast: false,
-  style: { background: "#ffe27a", font: "Nunito", fontSize: 15 },
+  style: { background: "#ffe27a", font: "Nunito", fontSize: 15, solid: 100 },
   locked: false,
   ...part,
 });
@@ -76,6 +76,7 @@ beforeEach(() => {
     resize: vi.fn(),
     nudge: vi.fn(),
     shrink: vi.fn(),
+    seeThrough: vi.fn(),
     nextNote: vi.fn(),
     help: vi.fn(),
     settings: vi.fn(),
@@ -816,11 +817,11 @@ describe("style", () => {
     const size = root.querySelector<HTMLInputElement>("input[type=range]")!;
     size.value = "22";
     size.dispatchEvent(new Event("input"));
-    expect(editor.read().style).toEqual({ background: "#2e3440", font: "Arial", fontSize: 22 });
+    expect(editor.read().style).toEqual({ background: "#2e3440", font: "Arial", fontSize: 22, solid: 100 });
   });
 
   it("keeps a font that is not installed on this computer", async () => {
-    const editor = open({ style: { background: "#ffe27a", font: "Gone Sans", fontSize: 15 } });
+    const editor = open({ style: { background: "#ffe27a", font: "Gone Sans", fontSize: 15, solid: 100 } });
     button("Look and layout").click();
     await vi.waitFor(() => expect(root.querySelector("option[value=Arial]")).not.toBeNull());
     expect(root.querySelector("select")!.value).toBe("Gone Sans");
@@ -1402,5 +1403,47 @@ describe("the tip on the first note", () => {
   it("is on no other note", () => {
     open();
     expect(tip()).toBeNull();
+  });
+});
+
+describe("a see-through note", () => {
+  const page = document.documentElement;
+  const slider = () => root.querySelector<HTMLInputElement>('.panel [aria-label="How solid the background is"]')!;
+  const slide = (to: number) => {
+    slider().value = String(to);
+    slider().dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  it("is solid until the slider is moved, and says so to the app only when that changes", () => {
+    const editor = open();
+    expect(page.classList.contains("faded")).toBe(false);
+    button("Look and layout").click();
+    expect([slider().value, slider().min, slider().max]).toEqual(["100", "75", "100"]);
+    slide(90);
+    slide(80);
+    expect(page.classList.contains("faded")).toBe(true);
+    expect(page.style.getPropertyValue("--solid")).toBe("80%");
+    expect(editor.read().style.solid).toBe(80);
+    expect(actions.seeThrough).toHaveBeenCalledTimes(1);
+    slide(100);
+    expect(page.classList.contains("faded")).toBe(false);
+    expect(page.style.getPropertyValue("--soft-share")).toBe("72%");
+    expect(actions.seeThrough).toHaveBeenCalledTimes(2);
+  });
+
+  it("can be read on any wallpaper, in every colour", () => {
+    for (const [name, hex] of [...COLOURS, ["dull", "#7d7d7d"], ["red", "#c0392b"]] as [string, string][]) {
+      for (const chosen of [99, 90, 75]) {
+        const { solid, soft } = faded(hex, chosen);
+        expect(solid, name).toBeGreaterThanOrEqual(chosen);
+        // A colour that was already hard to read stays solid instead.
+        if (solid === 100) continue;
+        for (const wall of ["#000000", "#ffffff", "#808080"]) {
+          const paper = mix(hex, wall, solid / 100);
+          expect(contrast(inkFor(hex), paper), `${name} at ${solid}`).toBeGreaterThanOrEqual(4.5);
+          if (soft < 100) expect(contrast(mix(inkFor(hex), hex, soft / 100), paper), `grey on ${name}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
   });
 });

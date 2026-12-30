@@ -14,7 +14,7 @@ const note = (part: Partial<Content>): Content => ({
     item("Library shuts at 7", { kind: "text" }),
   ],
   finishedLast: false,
-  style: { background: "#ffe27a", font: "Nunito", fontSize: 15 },
+  style: { background: "#ffe27a", font: "Nunito", fontSize: 15, solid: 100 },
   locked: false,
   ...part,
 });

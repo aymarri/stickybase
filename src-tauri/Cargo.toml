@@ -57,6 +57,7 @@ windows = { version = "0.62.2", features = [
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", features = [
   "NSApplication",
+  "NSColor",
   "NSResponder",
   "NSWindow",
 ] }

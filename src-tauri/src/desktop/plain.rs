@@ -1,6 +1,6 @@
 use super::Told;
 use crate::notes::{LABEL_SIZE, MIN_HEIGHT, MIN_WIDTH};
-use tauri::{AppHandle, WebviewWindow};
+use tauri::{window::Color, AppHandle, WebviewWindow};
 
 pub fn start(_app: &AppHandle, _told: Told) {}
 
@@ -27,6 +27,10 @@ pub fn set_label(window: &WebviewWindow, is_label: bool) -> tauri::Result<()> {
 
 pub fn set_locked(window: &WebviewWindow, locked: bool) -> tauri::Result<()> {
     window.set_resizable(!locked)
+}
+
+pub fn set_see_through(_: &WebviewWindow, _on: bool, _paper: Color) -> tauri::Result<()> {
+    Ok(())
 }
 
 pub fn show(window: &WebviewWindow, _focus: bool) -> tauri::Result<()> {

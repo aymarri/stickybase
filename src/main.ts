@@ -18,6 +18,7 @@ function open(view: NoteView): NoteEditor {
     drag: () => void here.startDragging(),
     nudge: (x, y, wider, taller) => void invoke("nudge", { x, y, wider, taller }),
     shrink: (shrunk) => void invoke("shrink_note", { shrunk }),
+    seeThrough: (style) => void invoke("see_through", { style }),
     nextNote: () => void invoke("next_note"),
     help: () => void invoke("open_help"),
     settings: () => void invoke("open_settings"),

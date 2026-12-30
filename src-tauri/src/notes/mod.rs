@@ -17,6 +17,8 @@ const KEEP_DELETED: i64 = 30 * 24 * 60 * 60;
 // Both limits are also in src/model.ts, so that a note never shows more than is saved.
 const MAX_ITEMS: usize = 2000;
 const MAX_TEXT: usize = 20_000;
+/// Below this, text is hard to read on some wallpapers. Also in src/model.ts.
+const LEAST_SOLID: f64 = 75.0;
 const DEFAULT_BACKGROUND: &str = "#ffe27a";
 const DEFAULT_FONT: &str = "Nunito";
 /// Command instead of Ctrl on a Mac.
@@ -61,6 +63,9 @@ pub struct Style {
     pub background: String,
     pub font: String,
     pub font_size: f64,
+    /// How much of the background can be seen, in percent. The text never fades. Versions
+    /// before 1.3.0 did not have this.
+    pub solid: f64,
 }
 
 impl Default for Style {
@@ -69,6 +74,7 @@ impl Default for Style {
             background: DEFAULT_BACKGROUND.into(),
             font: DEFAULT_FONT.into(),
             font_size: 15.0,
+            solid: 100.0,
         }
     }
 }
@@ -523,6 +529,10 @@ impl Content {
 }
 
 impl Style {
+    pub fn is_see_through(&self) -> bool {
+        self.solid < 100.0
+    }
+
     fn cleaned(mut self) -> Self {
         if !is_colour(&self.background) {
             self.background = DEFAULT_BACKGROUND.into();
@@ -535,6 +545,11 @@ impl Style {
             self.font_size.clamp(10.0, 32.0)
         } else {
             Style::default().font_size
+        };
+        self.solid = if self.solid.is_finite() {
+            self.solid.clamp(LEAST_SOLID, 100.0)
+        } else {
+            100.0
         };
         self
     }

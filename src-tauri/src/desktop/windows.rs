@@ -16,15 +16,18 @@ use std::{
     sync::OnceLock,
     time::Instant,
 };
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{window::Color, AppHandle, Manager, WebviewWindow};
 use windows::{
     core::{w, Result, HSTRING, PWSTR},
     Win32::{
         Foundation::{CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
-        Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
+        Graphics::Dwm::{
+            DwmEnableBlurBehindWindow, DwmGetWindowAttribute, DWMWA_CLOAKED, DWM_BB_BLURREGION,
+            DWM_BB_ENABLE, DWM_BLURBEHIND,
+        },
         Graphics::Gdi::{
-            EnumDisplayDevicesW, GetMonitorInfoW, MonitorFromWindow, DISPLAY_DEVICEW, HMONITOR,
-            MONITORINFO, MONITOR_DEFAULTTONEAREST,
+            CreateRectRgn, DeleteObject, EnumDisplayDevicesW, GetMonitorInfoW, MonitorFromWindow,
+            DISPLAY_DEVICEW, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST,
         },
         System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER},
         System::Threading::{
@@ -168,6 +171,29 @@ pub fn set_locked(window: &WebviewWindow, locked: bool) -> tauri::Result<()> {
         }
     });
     Ok(())
+}
+
+/// Lets the wallpaper show through where the page leaves the background out. Only the notes
+/// that need it get this, so nothing changes for the others. `paper` is their colour.
+pub fn set_see_through(window: &WebviewWindow, on: bool, paper: Color) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?;
+    unsafe {
+        // The same as Tauri does for a window that is see-through from the start: Windows
+        // blurs an area of no size, and then takes black for "nothing here".
+        let nowhere = CreateRectRgn(0, 0, -1, -1);
+        let blur = DWM_BLURBEHIND {
+            dwFlags: DWM_BB_ENABLE | DWM_BB_BLURREGION,
+            fEnable: on.into(),
+            hRgnBlur: nowhere,
+            fTransitionOnMaximized: false.into(),
+        };
+        if DwmEnableBlurBehindWindow(hwnd, &blur).is_err() {
+            log("could not make a note see-through");
+        }
+        let _ = DeleteObject(nowhere.into());
+    }
+    // This one does not hide the note: it only stores the colour and paints again.
+    window.set_background_color(Some(if on { Color(0, 0, 0, 0) } else { paper }))
 }
 
 /// Lets a note become as small as a label, which nobody can resize. Doesn't use Tauri's smallest

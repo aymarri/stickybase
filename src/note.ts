@@ -1,6 +1,6 @@
 import { COMMAND, letterOf } from "./browser-keys";
 import { caretOf, indexAt } from "./caret";
-import { inkFor } from "./colour";
+import { faded, inkFor } from "./colour";
 import { dateChoice } from "./date-choice";
 import { today, watchDay } from "./dates";
 import { el, fit, icon } from "./dom";
@@ -25,6 +25,8 @@ export interface Actions {
   nudge(x: number, y: number, wider: number, taller: number): void;
   /** Makes the window as small as a label, or as big as the note again. */
   shrink(shrunk: boolean): void;
+  /** Makes the window see-through, or solid again, for this look. */
+  seeThrough(style: Style): void;
   nextNote(): void;
   help(): void;
   /** Opens the Settings page. */
@@ -711,7 +713,12 @@ export class NoteEditor {
   private applyStyle(): void {
     const { background, font, fontSize } = this.style;
     const ink = inkFor(background);
-    const set = (name: string, value: string) => document.documentElement.style.setProperty(name, value);
+    const { solid, soft } = faded(background, this.style.solid);
+    const page = document.documentElement;
+    const set = (name: string, value: string) => page.style.setProperty(name, value);
+    page.classList.toggle("faded", solid < 100);
+    set("--solid", `${solid}%`);
+    set("--soft-share", `${soft}%`);
     set("--paper", background);
     set("--ink", ink);
     set("--font", `${JSON.stringify(font)}, system-ui, sans-serif`);
@@ -734,7 +741,10 @@ export class NoteEditor {
     this.panel = stylePanel(
       this.style,
       (style) => {
+        // Only when it starts or stops. In between, the page alone fades the paper.
+        const turned = (style.solid < 100) !== (this.style.solid < 100);
         this.style = style;
+        if (turned) this.actions.seeThrough(style);
         this.applyStyle();
         this.save();
       },

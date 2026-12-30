@@ -11,7 +11,7 @@ const NOW = new Date(2027, 0, 9, 10);
 const item = (text, done = false, kind = "tick", due) => ({ kind, text, done, due });
 const dated = (text, due) => item(text, false, "tick", due);
 const note = (title, subheading, items, background, font, fontSize = 15, hidden = false) => ({
-  title, subheading, items, style: { background, font, fontSize }, locked: false, finishedLast: false, hideTitle: hidden, hideSubheading: hidden || !subheading,
+  title, subheading, items, style: { background, font, fontSize, solid: 100 }, locked: false, finishedLast: false, hideTitle: hidden, hideSubheading: hidden || !subheading,
 });
 const notes = {
   today: note("Saturday", "Errands",
@@ -40,14 +40,14 @@ const found = [
     await page.addInitScript(([content, version, found]) => {
       let id = 0;
       const answers = {
-        load_note: { content, notice: null, blocked: false, generation: 1 },
+        load_note: { content, notice: null, blocked: false, shrunk: false, tip: null, generation: 1 },
         app_info: { version, system: "windows" },
         find_notes: { notes: found, addTo: 1, blocked: false },
         list_fonts: ["Arial", "Georgia"],
         load_settings: {
           startAtLogin: true,
           findKeys: { keys: "CommandOrControl+Alt+KeyN", problem: null },
-          newNotes: { background: "#ffe27a", font: "Nunito", fontSize: 15, finishedLast: false },
+          newNotes: { background: "#ffe27a", font: "Nunito", fontSize: 15, solid: 100, finishedLast: false },
           copies: [
             { name: "notes-2027-01-08.json", day: "2027-01-08", time: null, notes: ["Saturday", "Lisbon", "This week"] },
             { name: "notes-2027-01-05.json", day: "2027-01-05", time: null, notes: ["Saturday", "Lisbon"] },

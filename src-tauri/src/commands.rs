@@ -2,7 +2,7 @@
 
 use crate::{
     clock, desktop, find, info,
-    notes::{Content, Note},
+    notes::{Content, Note, Style},
     shortcut,
     state::App,
     tray,
@@ -134,6 +134,12 @@ pub fn nudge(window: WebviewWindow, app: State<'_, App>, x: i32, y: i32, wider: 
 #[tauri::command]
 pub fn shrink_note(window: WebviewWindow, shrunk: bool) {
     windows::set_shrunk(&window, shrunk);
+}
+
+/// Someone is moving the slider for this. The look itself is saved with the note, as always.
+#[tauri::command]
+pub fn see_through(window: WebviewWindow, style: Style) {
+    windows::see_through(&window, &style);
 }
 
 /// Moves the keyboard to the next note. Notes are not in Alt+Tab.

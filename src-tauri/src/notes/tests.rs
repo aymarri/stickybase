@@ -189,6 +189,12 @@ const FROM_0_2_0: &str = r##"{
   "startupConfigured": true
 }"##;
 
+/// Version 1.3.0 adds this, and an older one ignores it.
+fn remove_solid(style: &mut serde_json::Value) {
+    let solid = style.as_object_mut().unwrap().remove("solid");
+    assert_eq!(solid, Some(100.0.into()));
+}
+
 #[test]
 fn a_file_from_0_2_0_loads_unchanged() {
     let board = serde_json::from_str::<Board>(FROM_0_2_0).unwrap().cleaned();
@@ -197,6 +203,7 @@ fn a_file_from_0_2_0_loads_unchanged() {
     // The new version adds these, and an older one ignores them.
     let extra = new["notes"][0].as_object_mut().unwrap();
     assert_eq!(extra.remove("finishedLast"), Some(false.into()));
+    remove_solid(&mut new["notes"][0]["style"]);
     let extra = new.as_object_mut().unwrap();
     assert_eq!(extra.remove("deleted"), Some(serde_json::json!([])));
     assert!(extra.remove("newNotes").is_some());
@@ -329,10 +336,13 @@ const FROM_1_0_0: &str = r##"{
 }"##;
 
 #[test]
-fn a_file_from_1_0_0_loads_and_saves_unchanged() {
+fn a_file_from_1_0_0_loads_and_saves_unchanged_apart_from_being_solid() {
     let board = serde_json::from_str::<Board>(FROM_1_0_0).unwrap().cleaned();
     let old: serde_json::Value = serde_json::from_str(FROM_1_0_0).unwrap();
-    assert_eq!(serde_json::to_value(&board).unwrap(), old);
+    let mut new = serde_json::to_value(&board).unwrap();
+    remove_solid(&mut new["notes"][0]["style"]);
+    remove_solid(&mut new["newNotes"]);
+    assert_eq!(new, old);
 }
 
 fn cleaned_due(item: &str) -> Option<String> {
@@ -516,4 +526,16 @@ fn a_bad_label_does_not_make_the_file_unreadable() {
         assert_eq!(board.notes[0].content.title, "a");
         assert!(!board.notes[0].is_shrunk());
     }
+}
+
+#[test]
+fn a_note_is_solid_unless_someone_chose_otherwise_and_never_fades_too_far() {
+    let solid = |json: &str| {
+        let style: Style = serde_json::from_str(json).unwrap();
+        style.cleaned().solid
+    };
+    assert_eq!(solid("{}"), 100.0, "saved by an older version");
+    assert_eq!(solid(r#"{"solid":80}"#), 80.0);
+    assert_eq!(solid(r#"{"solid":5}"#), 75.0);
+    assert_eq!(solid(r#"{"solid":900}"#), 100.0);
 }

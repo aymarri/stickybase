@@ -11,9 +11,19 @@
   --ink: #241f14;
   --font: "Nunito", system-ui, sans-serif;
   --size: 15px;
-  --soft: color-mix(in srgb, var(--ink) 72%, var(--paper));
+  --soft: color-mix(in srgb, var(--ink) var(--soft-share, 72%), var(--paper));
   --line: color-mix(in srgb, var(--ink) 22%, var(--paper));
   --press: color-mix(in srgb, var(--ink) 10%, var(--paper));
+}
+
+/* The wallpaper shows through the paper of this note, and through nothing else. What lies on
+   the paper is only a thin layer of ink here, or it would be more solid than the rest. */
+.faded {
+  --press: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.faded body {
+  background: color-mix(in srgb, var(--paper) var(--solid), transparent);
 }
 
 * {
@@ -709,7 +719,6 @@ textarea::placeholder {
   align-items: center;
   gap: 8px;
   border-radius: 0;
-  background: var(--paper);
   font: 14px/1.4 var(--font);
   text-align: left;
 }

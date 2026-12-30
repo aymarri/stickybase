@@ -2,7 +2,7 @@
 
 use crate::{
     desktop, find,
-    notes::{Frame, Note, OnScreen, LABEL_SIZE, MIN_HEIGHT, MIN_WIDTH},
+    notes::{Frame, Note, OnScreen, Style, LABEL_SIZE, MIN_HEIGHT, MIN_WIDTH},
     placement::{self, can_reach, place, Rect, Screen},
     state::App,
 };
@@ -94,6 +94,7 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
 
     let app = app.clone();
     let (id, shrunk, locked) = (note.id, note.is_shrunk(), note.content.locked);
+    let style = note.content.style.clone();
     window.clone().run_on_main_thread(move || {
         let state = app.state::<App>();
         let (size, screens) = ((frame.width, frame.height), screens(&app));
@@ -107,6 +108,9 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
         move_to(&window, at, size);
         let _ = desktop::attach(&window);
         let _ = desktop::set_locked(&window, locked);
+        if style.is_see_through() {
+            see_through(&window, &style);
+        }
         if shrunk {
             // Only now can the window be smaller than a note.
             let _ = desktop::set_label(&window, true);
@@ -132,6 +136,12 @@ fn open(app: &AppHandle, note: &Note, focus: bool) -> tauri::Result<()> {
             let _ = desktop::show(&window, focus);
         }
     })
+}
+
+/// Makes the window see-through or solid, as this look says. The page fades the paper.
+pub fn see_through(window: &WebviewWindow, style: &Style) {
+    let paper = colour(&style.background);
+    let _ = desktop::set_see_through(window, style.is_see_through(), paper);
 }
 
 pub fn show_all(app: &AppHandle) {
@@ -414,10 +424,11 @@ pub fn reload_all(app: &AppHandle) -> tauri::Result<()> {
             continue;
         };
         let (locked, shrunk) = (note.content.locked, note.is_shrunk());
-        let for_window = window.clone();
+        let (for_window, style) = (window.clone(), note.content.style.clone());
         window.run_on_main_thread(move || {
             let _ = desktop::set_locked(&for_window, locked);
             let _ = desktop::set_label(&for_window, shrunk);
+            see_through(&for_window, &style);
         })?;
         app.emit_to(label(note.id), "reload", ())?;
     }

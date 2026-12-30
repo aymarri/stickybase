@@ -8,7 +8,7 @@ let actions: { [K in keyof SettingsActions]: ReturnType<typeof vi.fn<SettingsAct
 let page: SettingsPage;
 const settings = (part: Partial<Settings> = {}): Settings => ({
   startAtLogin: true,
-  newNotes: { background: "#ffe27a", font: "Nunito", fontSize: 15, finishedLast: false },
+  newNotes: { background: "#ffe27a", font: "Nunito", fontSize: 15, solid: 100, finishedLast: false },
   findKeys: { keys: "CommandOrControl+Alt+KeyN", problem: null },
   copies: [
     { name: "before-2026-12-27-140509.json", day: "2026-12-27", time: "140509", notes: ["Now"] },
@@ -116,7 +116,7 @@ it("saves how new notes look", async () => {
   click("Slate");
   root.querySelector<HTMLInputElement>(".look .switch input")!.click();
   expect(actions.setNewNotes).toHaveBeenLastCalledWith({
-    background: "#2e3440", font: "Nunito", fontSize: 15, finishedLast: true,
+    background: "#2e3440", font: "Nunito", fontSize: 15, solid: 100, finishedLast: true,
   });
 });
 

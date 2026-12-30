@@ -1,13 +1,13 @@
 import { el, icon } from "./dom";
-import { BUNDLED_FONTS, COLOURS, type Style } from "./model";
+import { BUNDLED_FONTS, COLOURS, LEAST_SOLID, type Style } from "./model";
 
-/** The choices for colour, font and text size. */
+/** The choices for colour, font, text size and how solid the background is. */
 export function lookFields(
-  { background, font: fontName, fontSize }: Style,
+  { background, font: fontName, fontSize, solid: howSolid }: Style,
   changed: (style: Style) => void,
   installedFonts: () => Promise<string[]>,
 ): HTMLElement[] {
-  let style: Style = { background, font: fontName, fontSize };
+  let style: Style = { background, font: fontName, fontSize, solid: howSolid };
   const update = (part: Partial<Style>) => {
     style = { ...style, ...part };
     swatches.forEach((s) => s.setAttribute("aria-pressed", String(s.dataset.hex === style.background)));
@@ -65,10 +65,22 @@ export function lookFields(
   });
   size.value = String(style.fontSize);
 
+  const solid = el("input", {
+    type: "range",
+    min: String(LEAST_SOLID),
+    max: "100",
+    step: "1",
+    "aria-label": "How solid the background is",
+    title: "To the left, your wallpaper shows through",
+    input: () => update({ solid: Number(solid.value) }),
+  });
+  solid.value = String(style.solid);
+
   return [
     el("div", { class: "swatches" }, ...swatches, custom),
     el("label", { class: "field" }, el("span", {}, "Font"), font),
     el("label", { class: "field" }, el("span", {}, "Size"), size),
+    el("label", { class: "field" }, el("span", {}, "Solid"), solid),
   ];
 }
 

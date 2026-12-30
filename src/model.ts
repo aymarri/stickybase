@@ -12,6 +12,8 @@ export interface Style {
   background: string;
   font: string;
   fontSize: number;
+  /** How much of the background can be seen, in percent. The text never fades. */
+  solid: number;
 }
 
 export interface Content {
@@ -57,6 +59,9 @@ export type Change = ({ do: "tick"; done: boolean } & At) | { do: "add"; text: s
 // The app cuts off anything over these limits, so a note must not show more than this.
 export const MAX_ITEMS = 2000;
 export const MAX_TEXT = 20_000;
+
+/** Below this, text is hard to read on some wallpapers. Also in src-tauri/src/notes/mod.rs. */
+export const LEAST_SOLID = 75;
 
 export const BUNDLED_FONTS = ["Nunito", "Lora", "Patrick Hand", "JetBrains Mono"];
 

@@ -44,6 +44,7 @@ pub fn run() {
             commands::list_fonts,
             commands::nudge,
             commands::shrink_note,
+            commands::see_through,
             commands::next_note,
             commands::open_help,
             commands::open_settings,

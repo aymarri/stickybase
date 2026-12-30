@@ -7,9 +7,9 @@ use crate::{
     state::App,
 };
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSApplication, NSEvent, NSWindow, NSWindowCollectionBehavior};
+use objc2_app_kit::{NSApplication, NSColor, NSEvent, NSWindow, NSWindowCollectionBehavior};
 use std::{thread, time::Duration};
-use tauri::{AppHandle, LogicalSize, Manager, WebviewWindow};
+use tauri::{window::Color, AppHandle, LogicalSize, Manager, WebviewWindow};
 
 /// How often to look whether a screen was added or removed.
 const LOOK_EVERY: Duration = Duration::from_secs(3);
@@ -86,6 +86,19 @@ pub fn set_label(window: &WebviewWindow, is_label: bool) -> tauri::Result<()> {
     let note = id.and_then(|id| window.state::<App>().note(id));
     let locked = note.is_some_and(|note| note.content.locked);
     window.set_resizable(!is_label && !locked)
+}
+
+/// Lets the wallpaper show through where the page leaves the background out.
+pub fn set_see_through(window: &WebviewWindow, on: bool, paper: Color) -> tauri::Result<()> {
+    if !on {
+        window.set_background_color(Some(paper))?;
+    }
+    with(window, move |w| {
+        w.setOpaque(!on);
+        if on {
+            w.setBackgroundColor(Some(&NSColor::clearColor()));
+        }
+    })
 }
 
 pub fn show(window: &WebviewWindow, focus: bool) -> tauri::Result<()> {
