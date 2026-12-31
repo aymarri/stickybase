@@ -54,6 +54,10 @@ const found = [
             { name: "notes-2027-01-02.json", day: "2027-01-02", time: null, notes: ["Saturday"] },
           ],
           deleted: 2,
+          phone: {
+            on: true, folder: "G:\\My Drive\\Stickybase", copied: true, health: "fine", copiedAt: Date.now() / 1000 - 120, leftOut: 0,
+            notes: [{ id: 1, name: "Saturday", picked: true }, { id: 2, name: "Lisbon", picked: true }, { id: 3, name: "This week", picked: false }],
+          },
         },
       };
       window.__TAURI_INTERNALS__ = {
@@ -79,6 +83,7 @@ const found = [
     return `data:image/png;base64,${png.toString("base64")}`;
   };
 
+  // phone.jpg is not made here. The widget is drawn by Claude's own tools.
   // The notes are real. The desktop around them is drawn in desktop-picture.html.
   const fs = require("fs");
   const parts = {
@@ -160,5 +165,9 @@ const found = [
   const settings = await open("/info.html#settings", { width: 560, height: 820 }, null);
   await settings.waitForTimeout(300);
   await settings.screenshot({ path: path.join(out, "settings.png") });
+  await settings.setViewportSize({ width: 560, height: 2000 });
+  const from = await settings.locator("h2", { hasText: "Phone" }).boundingBox();
+  const to = await settings.locator("h2", { hasText: "Back up your notes" }).boundingBox();
+  await settings.screenshot({ path: path.join(out, "phone-settings.png"), clip: { x: 0, y: from.y - 20, width: 560, height: to.y - from.y } });
   await browser.close();
 })();

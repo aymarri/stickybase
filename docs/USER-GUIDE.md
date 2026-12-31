@@ -7,6 +7,7 @@ To install Stickybase, follow the steps in the [README](../README.md#download).
 - [Dates](#dates)
 - [Find or add](#find-or-add)
 - [Small labels](#small-labels)
+- [Notes on your iPhone](#notes-on-your-iphone)
 - [Undo](#undo)
 - [Finished items](#finished-items)
 - [Links](#links)
@@ -127,6 +128,77 @@ Labels stay behind your apps like other notes, and are still labels after a rest
 
 **To tidy up,** choose **Line up labels** from the Stickybase icon's menu. The labels go in a column on the right side of the screen they are on, in the order they had from top to bottom. Locked ones don't move.
 
+## Notes on your iPhone
+
+<img src="images/phone.jpg" alt="The iPhone widget in its large size, twice: once with items and Done buttons, once with the rows for mixing a colour. Below them is the Lock Screen widget." width="600">
+
+A widget on your iPhone can show the notes you pick, and you can tick items there. It is a widget in the Claude app, and it gets your notes through Google Drive. You need an iPhone with iOS 26.4 or later, a paid Claude plan, and a Google account.
+
+### Setting it up
+
+**On your computer**
+
+1. Install [Google Drive for desktop](https://support.google.com/drive/answer/10838124) and sign in. Use the Google account that you will connect to Claude in step 5.
+2. Open the Google Drive folder on your computer, go to **My Drive**, and make a folder in it. Call it **Stickybase**, for example.
+3. In Stickybase, open **Settings** and find **Phone**. Tick **Show notes on my phone**, click **Choose a folder** and pick the folder you just made.
+4. Tick the notes you want on your phone. A moment later it says when they were last copied.
+
+   <img src="images/phone-settings.png" alt="The Phone part of Settings. It is on, with a folder in My Drive and the time of the last copy. Saturday and Lisbon are ticked, and This week is not." width="420">
+
+**In Claude**
+
+5. In Claude's settings, open **Connectors** and connect **Google Drive**.
+6. Download the two files of the widget, [widget.js](../stickybase-widget/widget.js) and [widget.json](../stickybase-widget/widget.json). On each page, the download button is at the top right of the file.
+7. Start a new chat, attach both files and send this:
+
+   ```text
+   Make this iPhone widget for me, exactly as it is in these two files. It uses my Google Drive connector.
+   ```
+
+So far only the maker of Stickybase has set up the widget, so step 7 may go a little differently for you. If it doesn't work, [report a problem](https://github.com/aymarri/stickybase/issues/new/choose).
+
+**On your iPhone**
+
+8. Open the same chat in the Claude app and tap the widget's card. If it asks to use Google Drive, tap **Allow**.
+9. Hold an empty spot on your Home Screen, tap **Edit**, then **Add Widget**, and choose **Claude**. Add **Widgets** in the size you want.
+10. Hold the new widget, tap **Edit Widget** and choose the Stickybase one.
+
+### Using the widget
+
+| To do this | Do this |
+|---|---|
+| Tick an item | Tap **Done** next to it. If the button then says **Tap again**, tap it once more. |
+| See more items | Tap the arrows at the top |
+| Go to your next note | Tap the title |
+| Always show the same note | Hold the widget, tap **Edit Widget** and type the note's title under **Title** |
+| Get the newest version now | Tap the round arrow |
+| Change the colour | Tap the palette, then a colour. The whole note changes at once, so you can try a few. |
+| Mix your own colour | In the large size, tap the palette and then **Custom** |
+
+A colour you choose there is only for that note on your phone. **Same as laptop** goes back to the note's own colour. The small size has no room for the palette and the round arrow.
+
+### On the Lock Screen
+
+Hold the Lock Screen, tap **Customize**, then **Lock Screen**, and tap the row of widgets. Add the wide **Widgets** one from Claude and close that list with its cross. Then tap the new widget, choose Stickybase and tap **Done**.
+
+It shows the title, how many items are left, and the next one or two. A tap on it looks for changes. To tick something, use the Home Screen.
+
+Anyone who picks up your phone can read what is on the Lock Screen. You can turn that off in the iPhone's own settings, under **Face ID & Passcode**, **Lock Screen Widgets**.
+
+### How long it takes
+
+A tick on the phone usually reaches your computer within a minute or so, if Stickybase and Google Drive are running there. If they aren't, the tick waits in the folder.
+
+From the computer to the phone, the widget looks by itself every 15 to 60 minutes. iOS decides when, to save battery. The round arrow is quicker, once Google Drive has the new copy. Open the Claude app at least once a week, because after seven days without it the widget gets nothing new.
+
+### What is in the folder
+
+`stickybase-notes.txt` is the copy of the notes you picked, and each tick from the phone is a small file that Stickybase removes when it has done it. Don't rename them. If your notes are too long for one copy, Settings says how many items did not fit.
+
+If the folder is in Google Drive, Google gets the copy and can keep older versions of it for a while.
+
+**To stop,** untick **Show notes on my phone** in Settings and click **Remove the copy**.
+
 ## Undo
 
 Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>Cmd</kbd> + <kbd>Z</kbd> on a Mac), or click the curved arrow at the top of the note, which appears after your first change. It takes back your last change to the text or the list: typing, ticking, setting a date, deleting, joining, reordering, pasting or hiding a heading. <kbd>Ctrl</kbd> + <kbd>Y</kbd>, or the arrow next to it, does the change again.
@@ -215,11 +287,12 @@ Windows hides new icons. Click the small **^** arrow next to the clock, then dra
 
 Choose **Settings** from the Stickybase icon's menu, or click the palette on a note and then **All settings**.
 
-<img src="images/settings.png" alt="The Settings page, with Start at login, the keys for Find or add, the look of new notes, copies of your notes and deleted notes" width="520">
+<img src="images/settings.png" alt="The Settings page, with Start at login, the keys for Find or add, the look of new notes and the notes for the phone" width="520">
 
 - **Start at login:** the same choice as in the menu.
 - **Find or add:** the keys that open it from any app. See [Changing the keys](#changing-the-keys).
 - **New notes:** the colour, font, size and **Opacity** for notes you make from the Stickybase icon, and whether finished items move to the bottom.
+- **Phone:** the notes that you want on your phone, and the folder for them. See [Notes on your iPhone](#notes-on-your-iphone).
 - **Back up your notes:** opens the folder with your notes file, so that you can copy it.
 - **Copies of your notes:** the days you can go back to.
 - **Deleted notes:** removes deleted notes and old copies from your computer for good. The notes on your desktop stay.

@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 30 December 2026. This describes version 1.3.2. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
+Date: 31 December 2026. This describes version 1.4.0. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
 
 ## Purpose
 
@@ -25,12 +25,13 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Links | An item with a web address has a button that opens it in the browser. |
 | Moving and resizing | Drag the top of the note to move it, or an edge or corner to resize it. A lock prevents accidental changes to position and size. Ticking still works when locked. |
 | Labels | A note can shrink to a small label that shows its name, how many items are left and whether one is late. A click opens it and dragging moves it. **Line up labels** puts all of them in a column. |
+| Phone | A copy of the notes someone picks goes in a folder they choose, and ticks that arrive in that folder are done on the notes. With Google Drive in between, a widget in the Claude app on an iPhone shows those notes. Off unless someone turns it on. |
 | Opacity | A slider from 100% down to 0% fades the background of a note, so that the wallpaper shows through. The text never fades. Notes start at 100%, which is fully solid. |
 | Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
 | Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size, shown as a percentage of the normal size. |
 | Startup | Starts at login. This can be turned off. |
 | Tray or menu bar icon | New note, find or add, show or hide notes, line up labels, bring back a deleted note, start at login, settings, help, about, check for updates, quit. |
-| Settings | A page next to Help and About: start at login, the keys for Find or add, the look of new notes, going back to an earlier day, and removing deleted notes and old copies for good. It opens from the icon's menu and from **All settings** in a note's own choices. |
+| Settings | A page next to Help and About: start at login, the keys for Find or add, the look of new notes, the notes for a phone, a button that opens the notes folder, going back to an earlier day, and removing deleted notes and old copies for good. It opens from the icon's menu and from **All settings** in a note's own choices. |
 | Help and About | An ordinary window with common questions, keyboard shortcuts, the version, updates and the licences. |
 | Updates | Only when someone clicks **Check for updates**. On Windows the app then downloads and installs the new version. On a Mac it opens the releases page. |
 | Keyboard | Everything can be done without a mouse, including moving and resizing. |
@@ -40,7 +41,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 
 ### Not planned for now
 
-Pop-up reminders, a time of day, recurring tasks, cloud sync, accounts, images, Markdown and Linux. The app also never checks for updates by itself.
+Pop-up reminders, a time of day, recurring tasks, sync between computers, writing or deleting items on a phone, an Android widget, accounts, images, Markdown and Linux. The app also never checks for updates by itself.
 
 ### First run
 
@@ -79,6 +80,8 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 | `src-tauri/src/windows` | Opening, showing and hiding note windows |
 | `src-tauri/src/settings` | What the Settings page can do |
 | `src-tauri/src/find` | Find or add, and handing its changes to the notes |
+| `src-tauri/src/phone` | The copy for a phone, and the ticks that come back |
+| `stickybase-widget` | The iPhone widget. It runs inside the Claude app and is not part of Stickybase itself. |
 | `src-tauri/src/shortcut` | The keys that open it from any app |
 | `src-tauri/src/info` | Opening Help and About, and the few web pages and files they link to |
 | `src-tauri/src/update` | Looking for a new version and installing it |
@@ -179,6 +182,17 @@ With a quick movement, the pointer has already left the label by the time Window
 
 **Line up labels** makes a column at the right side of each screen, for the labels on that screen. They keep their order from top to bottom, and a locked label stays where it is.
 
+## Notes on a phone
+
+Stickybase stays offline. It writes one file, `stickybase-notes.txt`, in a folder that someone chooses, and another program such as Google Drive for desktop carries it to the cloud. An app of our own for the phone would need an Apple developer account and a server for the notes, so the phone side is a widget in the Claude app, which reads the file through Claude's Google Drive connector.
+
+- **The copy** has only the picked notes. It is written again a few seconds after the last change, and only when something in it is different. It has at most 100,000 bytes. When there is more, finished items are left out first, and Settings says how many items did not fit.
+- **Marks are written as codes.** Google Drive hands a text file to Claude as Markdown and puts a backslash before some marks. In the copy every mark in a text is a code such as `\u0023`, which Drive leaves alone.
+- **A tick** is a new small file in the same folder, with the note, the place and the text of the item. Stickybase looks for these every 3 seconds, ticks the item in the note's own window, so that undo works, and removes the file. Anyone who can write in the folder can make such a file, so nothing in it is trusted: it can only tick an item that is there, on a note that was picked.
+- **The widget** shows a ticked item as done until a newer copy says so too. A colour that someone picks in it stays in the widget and is never written to the folder.
+
+iOS decides when a widget may look for changes. The widget asks for every 15 minutes, and up to an hour is normal.
+
 ## See-through notes
 
 Only the page's background fades. Fading the whole window would fade the text as well. A window has to be see-through for that, and only the notes that need it are: the app asks Windows for it when the slider leaves 100%, and takes it back when it returns. A solid note is the same window as before.
@@ -224,6 +238,8 @@ The limit has to be set by the app. Setting it through the `WEBVIEW2_ADDITIONAL_
 The app goes online only when someone clicks **Check for updates** or **Update and restart**. It then fetches `latest.json` and the installer from this project's GitHub releases, and sends nothing about the person or their notes. This happens in Rust, so the pages themselves have no permission to go online. Help and About can open six fixed web addresses, in the browser and only when a button is clicked. A link in a note opens in the browser in the same way. The app accepts only `http` and `https` addresses, and refuses one with a user name in it, because that can make an address look like another website. Note text is always shown as text and never run as code.
 
 Deleted text stays in the notes file and the daily copies for a while. **Remove deleted notes and old copies** in Settings deletes it. The files are not encrypted. Each kind of window can only call the functions it needs. They are listed in `src-tauri/capabilities`, and a test compares those lists with the code.
+
+Notes for a phone are off until someone turns them on. Stickybase then writes the picked notes in the chosen folder, and doesn't send them anywhere itself. In a Google Drive folder, Google gets that copy, and Claude reads it for the widget.
 
 The keys for Find or add are registered with the system. The app is told only when exactly those keys are pressed, and sees nothing else that is typed.
 
@@ -395,6 +411,7 @@ Measured on 26 to 30 December 2026 on GitHub's Windows 11 (build 26200) and Wind
 | White flashes while a note opens, solid or see-through | None, on both machines |
 | Memory of a see-through note, reserved | 4 to 11 MB more than the same note when solid |
 | The tip on the very first note | There at the first start, gone after its cross or a restart |
+| Notes on an iPhone, with Google Drive and the widget | On one real iPhone with the owner's laptop, notes arrived and ticks went both ways. A change took about a minute to reach the phone with the round arrow |
 | Several monitors, screen readers | Not tested |
 
 The macOS build is labelled as beta until someone has run the desktop checks on a real Mac.
@@ -407,6 +424,7 @@ The macOS build is labelled as beta until someone has run the desktop checks on 
 | Windows warns people about an unsigned installer | Explain the warning, then apply to [SignPath Foundation](https://signpath.org/) for free signing once the app has regular users. Approval is not guaranteed. |
 | The private update key is lost | Keep a backup. Without it, people have to install the next version by hand. |
 | macOS blocks an app that Apple has not checked | Explain how to allow it. Removing the warning needs a paid Apple developer account. |
+| Claude or Google changes how the widget or the connector works | The copy is a plain text file with a version number, so another app or widget could read it. Nothing else in Stickybase depends on it. |
 | Windows 10 PC without WebView2 | The installer downloads it when missing |
 
 ## Licence

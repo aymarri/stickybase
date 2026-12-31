@@ -8,7 +8,7 @@
 
 Free and open source, for Windows and macOS
 
-[**Download**](#download) · [User guide](docs/USER-GUIDE.md) · [Report a problem](https://github.com/aymarri/stickybase/issues/new/choose)
+[**Download**](#download) · [On your iPhone](#on-your-iphone) · [User guide](docs/USER-GUIDE.md) · [Report a problem](https://github.com/aymarri/stickybase/issues/new/choose)
 
 </div>
 
@@ -33,11 +33,13 @@ Notes save as you type, in a file on your own computer. There is no account and 
 
 ## Download
 
+This page is about version 1.4.0, which adds [notes on your iPhone](#on-your-iphone). If you'd rather wait until more people have tried it, [version 1.3.2](https://github.com/aymarri/stickybase/releases/tag/v1.3.2) has everything else.
+
 | Your computer | Download | Status |
 |---|---|---|
-| **Windows 11** | [**Stickybase for Windows**](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-Windows-Setup.exe) | Tested |
-| **Windows 10** | [Stickybase for Windows](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-Windows-Setup.exe) (the same file) | Tested |
-| **Mac** (macOS 11 or later) | [Stickybase for Mac](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-macOS-beta.dmg) | Beta, not yet tried on a real Mac |
+| **Windows 11** | [**Stickybase for Windows**](https://github.com/aymarri/stickybase/releases/download/v1.4.0/Stickybase-Windows-Setup.exe) | Tested |
+| **Windows 10** | [Stickybase for Windows](https://github.com/aymarri/stickybase/releases/download/v1.4.0/Stickybase-Windows-Setup.exe) (the same file) | Tested |
+| **Mac** (macOS 11 or later) | [Stickybase for Mac](https://github.com/aymarri/stickybase/releases/download/v1.4.0/Stickybase-macOS-beta.dmg) | Beta, not yet tried on a real Mac |
 
 You don't need administrator rights on Windows. Older versions are on the [releases page](https://github.com/aymarri/stickybase/releases).
 
@@ -148,17 +150,41 @@ Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> in any app. A small window
 
 On a Mac the keys are <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd>. You can change them or turn them off in **Settings**. The window also opens from the Stickybase icon, and with <kbd>Ctrl</kbd> + <kbd>F</kbd> on a note.
 
+### On your iPhone
+
+<img src="docs/images/phone.jpg" alt="The iPhone widget in its large size, twice. A yellow note called Saturday has a Done button beside each open item. A blue note called Lisbon has rows of circles open for colour, strength and brightness. Below them is the Lock Screen widget, with the title, 3 left and two items." width="720">
+
+You can see the notes you pick in a widget on your iPhone and tick things off there. A tick on the phone also ticks the item on your computer, and what you change on the computer shows up on the phone.
+
+- **Home Screen:** the items of one note, each with a **Done** button. Tap the title to go to your next note.
+- **Lock Screen:** the title, how many items are left, and the next one or two.
+- **Colours:** tap the palette to give a note another colour on your phone. The note on your computer keeps its own.
+
+Stickybase puts a copy of those notes in a folder on your computer, Google Drive takes it from there, and a widget in the Claude app reads it. That means you need:
+
+| What | Why |
+|---|---|
+| An iPhone with iOS 26.4 or later | Older versions can't show these widgets |
+| A paid Claude plan | Claude's widgets need one |
+| [Google Drive for desktop](https://support.google.com/drive/answer/10838124) on your computer | It carries the copy to your phone, and the ticks back |
+
+A tick usually arrives within a minute or so. The other way, the widget looks for changes by itself every 15 to 60 minutes, because iOS decides when. The round arrow on the widget looks straight away.
+
+You can't write or delete items on the phone yet. The [user guide](docs/USER-GUIDE.md#notes-on-your-iphone) has the steps to set it up, which take about ten minutes.
+
 ### The icon and Settings
 
 **The Stickybase icon** is next to the clock on Windows and in the menu bar on a Mac. Click it to make a note, find something, hide your notes, line up labels, bring back a deleted one, choose whether Stickybase starts at login, check for updates, or open Settings and Help. On Windows it may be behind the small **^** arrow.
 
-**Settings** is where you choose how new notes look, change the keys for Find or add, and go back to an earlier day.
+**Settings** is where you choose how new notes look, change the keys for Find or add, pick the notes for your phone, back up your notes and go back to an earlier day.
 
 The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, going back to an earlier day and moving to another computer. It also answers [questions and problems](docs/USER-GUIDE.md#questions-and-problems).
 
 ## Updating and removing
 
-**To update on Windows,** right-click the Stickybase icon and choose **Check for updates**. If there is a new version, click **Update and restart**. Stickybase saves your notes, closes for a few seconds and opens again. It never checks by itself.
+**To get 1.4.0,** [download it](#download) and install it over the version you have. Your notes stay.
+
+**To update on Windows after that,** right-click the Stickybase icon and choose **Check for updates**. If there is a new version, click **Update and restart**. Stickybase saves your notes, closes for a few seconds and opens again. It never checks by itself.
 
 **If you have version 0.1.0,** it doesn't have that button. Quit Stickybase from its icon, then download and install the new version once, over the old one. Your notes stay.
 
@@ -170,7 +196,9 @@ The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, going back to an
 
 ## Your privacy
 
-Your notes are saved in a file on your computer. Stickybase has no account, tracking or sync. The app goes online only when you click **Check for updates** or **Update and restart**. It then asks GitHub for the newest version and sends nothing about you or your notes. As with any website, GitHub can see your internet address. Links in your notes, and the buttons in Help that lead to a web page, open in your browser when you click them.
+Your notes are saved in a file on your computer. Stickybase has no account and no tracking. The app goes online only when you click **Check for updates** or **Update and restart**. It then asks GitHub for the newest version and sends nothing about you or your notes. As with any website, GitHub can see your internet address. Links in your notes, and the buttons in Help that lead to a web page, open in your browser when you click them.
+
+**If you turn on notes on your phone,** Stickybase writes a copy of the notes you picked in the folder you chose. It doesn't send that copy anywhere itself. If the folder is in Google Drive, Google gets the copy and can keep older versions of it for a while, and Claude reads it for the widget. This is off until you turn it on, and notes you didn't pick are never in the copy.
 
 Text that you delete stays on your computer for a while, in deleted notes and in the daily copies. To remove it for good, open **Settings** and click **Remove deleted notes and old copies**.
 
@@ -181,13 +209,14 @@ Text that you delete stays on your computer for a while, in deleted notes and in
 | Windows 11 | Used on a real laptop, including a restart. Every change is also tested on a Windows 11 machine at GitHub, with real clicks and key presses. |
 | macOS | Builds, but nobody has run it on a real Mac |
 | Display scaling | At 150%, a note grows with everything else, stays on the screen and keeps its size after a restart |
+| iPhone widget | Used on one real iPhone with a Windows 11 laptop. Ticks went both ways. |
 | Several screens | Not tried with real monitors yet. At GitHub, a note moves into view when its part of the screen disappears, and goes back to its place when that part returns. |
 | Memory | Stickybase itself used 3 to 4.5 MB with one note and 5 MB with three on Windows 11. It draws notes with WebView2, a part of Windows that Task Manager lists separately. Together they used about 60 MB with one note and 100 MB with three, a minute after starting. That differed a lot between test machines: 40 to 84 MB and 72 to 122 MB. Find or add needs about 25 MB more, and gives it back when you haven't opened it for 5 minutes. |
 | Processor | Almost nothing when you are not using it |
 
 ## More
 
-An item can have a date, but nothing pops up when it is due. Pop-up reminders, sync and Linux are not planned for now. The [design and build plan](docs/DESIGN.md) explains the choices and lists the test results.
+An item can have a date, but nothing pops up when it is due. Pop-up reminders, sync between computers, an Android widget and Linux are not planned for now. The [design and build plan](docs/DESIGN.md) explains the choices and lists the test results.
 
 Stickybase is built with [Tauri 2](https://v2.tauri.app/), Rust and TypeScript. If something doesn't work, [report a problem](https://github.com/aymarri/stickybase/issues/new/choose).
 
