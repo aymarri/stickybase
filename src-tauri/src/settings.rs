@@ -2,6 +2,7 @@
 
 use crate::{
     notes::NewNotes,
+    phone,
     shortcut::{self, FindKeys},
     startup,
     state::App,
@@ -21,12 +22,14 @@ pub struct Settings {
     copies: Vec<Copy>,
     /// How many deleted notes are kept.
     deleted: usize,
+    phone: phone::View,
 }
 
 #[tauri::command]
 pub fn load_settings(handle: AppHandle, app: State<'_, App>) -> Settings {
     let copies = app.copies();
     let find_keys = shortcut::now(&handle);
+    let phone = phone::view(&handle);
     let inner = app.lock();
     Settings {
         start_at_login: startup::is_on(),
@@ -34,6 +37,7 @@ pub fn load_settings(handle: AppHandle, app: State<'_, App>) -> Settings {
         find_keys,
         copies,
         deleted: inner.board.deleted.len(),
+        phone,
     }
 }
 

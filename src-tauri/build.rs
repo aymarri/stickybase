@@ -33,6 +33,10 @@ const COMMANDS: &[&str] = &[
     "set_find_keys",
     "use_copy",
     "forget_deleted",
+    "set_phone",
+    "set_note_on_phone",
+    "choose_phone_folder",
+    "remove_phone_copy",
     "check_for_updates",
     "install_update",
 ];

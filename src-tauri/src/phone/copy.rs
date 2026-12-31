@@ -1,0 +1,279 @@
+//! The copy of the picked notes that a phone reads.
+//!
+//! It is a `.txt` file, because Google Drive's connector reads those, and holds one line of JSON:
+//!
+//! ```json
+//! {"version":1,"copied":1798725909,"notes":[{"id":3,"title":"Shop","subheading":"",
+//!  "colour":"#ffe27a","items":[{"index":0,"kind":"tick","text":"Milk","done":false,
+//!  "due":"2027-01-09"}],"leftOut":2}]}
+//! ```
+//!
+//! `copied` is in seconds since 1970. `index` is the item's place on the note, which goes back in
+//! a tick. `leftOut` is there only when not everything fitted.
+
+use crate::notes::{Item, ItemKind, Note};
+use serde::Serialize;
+use serde_json::Value;
+use std::{
+    fs, io,
+    io::Write,
+    path::{Path, PathBuf},
+};
+
+const NAME: &str = "stickybase-notes.txt";
+/// A widget gets at most 256 KB at a time, and the marks in JSON can double on the way there.
+const MAX_SIZE: usize = 100_000;
+/// Nobody reads more than this of a title on a phone.
+const MAX_TITLE: usize = 200;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PhoneNote<'a> {
+    id: u64,
+    title: String,
+    subheading: String,
+    colour: &'a str,
+    items: Vec<PhoneItem<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    left_out: Option<usize>,
+}
+
+#[derive(Serialize)]
+struct PhoneItem<'a> {
+    index: usize,
+    kind: ItemKind,
+    text: &'a str,
+    done: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    due: Option<&'a str>,
+}
+
+/// What belongs in the copy now.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Content {
+    /// A list in JSON.
+    notes: String,
+    /// How many items did not fit.
+    pub left_out: usize,
+}
+
+impl Content {
+    pub fn of(notes: &[Note]) -> Self {
+        Self::within(notes, MAX_SIZE)
+    }
+
+    /// Finished items go first when there is too much. After that, whatever comes last.
+    fn within(notes: &[Note], room: usize) -> Self {
+        let mut notes: Vec<_> = notes.iter().map(PhoneNote::new).collect();
+        if size(&notes) > room {
+            for note in &mut notes {
+                note.keep(|item| !item.done);
+            }
+        }
+        if size(&notes) > room {
+            let items: usize = notes.iter().flat_map(|note| &note.items).map(cost).sum();
+            // Room for `leftOut` on each note too.
+            let rest = size(&notes) - items + notes.len() * 20;
+            let mut room = room.saturating_sub(rest);
+            for note in &mut notes {
+                note.keep(|item| {
+                    let left = room.checked_sub(cost(item));
+                    room = left.unwrap_or(0);
+                    left.is_some()
+                });
+            }
+        }
+        Self {
+            left_out: notes.iter().filter_map(|note| note.left_out).sum(),
+            notes: json(&notes),
+        }
+    }
+}
+
+impl<'a> PhoneNote<'a> {
+    fn new(note: &'a Note) -> Self {
+        let content = &note.content;
+        let heading = |text: &str, hidden| match hidden {
+            true => String::new(),
+            false => text.chars().take(MAX_TITLE).collect(),
+        };
+        let items = content.items.iter().enumerate();
+        Self {
+            id: note.id,
+            title: heading(&content.title, content.hide_title),
+            subheading: heading(&content.subheading, content.hide_subheading),
+            colour: &content.style.background,
+            items: items
+                .filter(|(_, item)| !item.text.trim().is_empty())
+                .map(|(index, item)| PhoneItem::new(index, item))
+                .collect(),
+            left_out: None,
+        }
+    }
+
+    fn keep(&mut self, keep: impl FnMut(&PhoneItem) -> bool) {
+        let before = self.items.len();
+        self.items.retain(keep);
+        let left_out = self.left_out.unwrap_or(0) + before - self.items.len();
+        self.left_out = (left_out > 0).then_some(left_out);
+    }
+}
+
+impl<'a> PhoneItem<'a> {
+    fn new(index: usize, item: &'a Item) -> Self {
+        Self {
+            index,
+            kind: item.kind,
+            text: &item.text,
+            done: item.done,
+            due: item.due.as_deref(),
+        }
+    }
+}
+
+fn json(value: &impl Serialize) -> String {
+    serde_json::to_string(value).expect("text and numbers can always be written")
+}
+
+fn size(value: &impl Serialize) -> usize {
+    json(value).len()
+}
+
+fn cost(item: &PhoneItem) -> usize {
+    // And a comma.
+    size(item) + 1
+}
+
+pub fn path(folder: &Path) -> PathBuf {
+    folder.join(NAME)
+}
+
+/// Writes over the file that is there. A new file with the same name would be another one to
+/// Google Drive, which shows a new file as empty for up to a minute. A phone that gets half a
+/// file can't read it as JSON, and keeps what it had.
+pub fn write(folder: &Path, content: &Content, seconds: i64) -> io::Result<()> {
+    let notes = &content.notes;
+    let text = format!(r#"{{"version":1,"copied":{seconds},"notes":{notes}}}"#);
+    let mut file = fs::File::create(path(folder))?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()
+}
+
+/// When the copy in this folder was made, if it already says the same.
+pub fn made_at(folder: &Path, content: &Content) -> Option<i64> {
+    let copy: Value = serde_json::from_slice(&fs::read(path(folder)).ok()?).ok()?;
+    let notes: Value = serde_json::from_str(&content.notes).ok()?;
+    (copy["notes"] == notes).then(|| copy["copied"].as_i64())?
+}
+
+/// Fine when it is already gone, but not when the whole folder is.
+pub fn remove(folder: &Path) -> io::Result<()> {
+    match fs::remove_file(path(folder)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound && folder.is_dir() => Ok(()),
+        done => done,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::notes::Board;
+    use serde_json::json;
+
+    fn note(change: impl FnOnce(&mut crate::notes::Content)) -> Note {
+        let mut note = Board::default().add(None);
+        change(&mut note.content);
+        note
+    }
+
+    fn item(text: &str, done: bool) -> Item {
+        Item {
+            kind: ItemKind::Tick,
+            text: text.into(),
+            done,
+            due: None,
+        }
+    }
+
+    fn value(content: &Content) -> Value {
+        serde_json::from_str(&content.notes).unwrap()
+    }
+
+    #[test]
+    fn it_has_what_a_phone_shows_and_nothing_else() {
+        let note = note(|content| {
+            content.title = "Shop".into();
+            content.subheading = "secret".into();
+            content.hide_subheading = true;
+            content.items = vec![
+                item("", false),
+                item("Milk", true),
+                Item {
+                    due: Some("2027-01-09".into()),
+                    ..item("Eggs", false)
+                },
+                Item {
+                    kind: ItemKind::Text,
+                    ..item("Shuts at 7", false)
+                },
+            ];
+        });
+        assert_eq!(
+            value(&Content::of(&[note])),
+            json!([{
+                "id": 1, "title": "Shop", "subheading": "", "colour": "#ffe27a",
+                "items": [
+                    { "index": 1, "kind": "tick", "text": "Milk", "done": true },
+                    { "index": 2, "kind": "tick", "text": "Eggs", "done": false, "due": "2027-01-09" },
+                    { "index": 3, "kind": "text", "text": "Shuts at 7", "done": false },
+                ],
+            }])
+        );
+        assert_eq!(value(&Content::of(&[])), json!([]));
+    }
+
+    #[test]
+    fn finished_items_are_the_first_to_go_when_it_is_too_big() {
+        let long = "\"x\"".repeat(20);
+        let note = note(|content| {
+            content.items = (0..40).map(|i| item(&long, i % 2 == 0)).collect();
+        });
+        let notes = [note.clone(), note];
+        let all = Content::of(&notes);
+        assert_eq!(all.left_out, 0);
+        let half = Content::within(&notes, all.notes.len() - 1);
+        assert_eq!(half.left_out, 40);
+        assert_eq!(value(&half)[1]["leftOut"], 20);
+
+        let few = Content::within(&notes, 2000);
+        assert!(few.notes.len() <= 2000 && few.notes.len() > 1700);
+        let left: usize = (0..2)
+            .map(|i| value(&few)[i]["items"].as_array().unwrap().len())
+            .sum();
+        assert_eq!(few.left_out, 80 - left);
+        // Too small for anything still gives the notes.
+        assert_eq!(Content::within(&notes, 0).left_out, 80);
+    }
+
+    #[test]
+    fn it_is_written_over_and_knows_when_it_says_the_same() {
+        let dir = tempfile::tempdir().unwrap();
+        let (one, none) = (
+            Content::of(&[note(|c| c.title = "One".into())]),
+            Content::of(&[]),
+        );
+        assert_eq!(made_at(dir.path(), &one), None);
+        write(dir.path(), &one, 5).unwrap();
+        assert_eq!(made_at(dir.path(), &one), Some(5));
+        assert_eq!(made_at(dir.path(), &none), None);
+        write(dir.path(), &none, 6).unwrap();
+        assert_eq!(made_at(dir.path(), &none), Some(6));
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+
+        remove(dir.path()).unwrap();
+        remove(dir.path()).unwrap();
+        let gone = dir.path().join("gone");
+        assert!(remove(&gone).is_err() && write(&gone, &one, 7).is_err());
+        assert!(!gone.exists());
+    }
+}

@@ -1,11 +1,17 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
 import { keysOf, shown } from "./find-keys";
+import type { Phone } from "./phone";
 import { dayName, SettingsPage, type Settings, type SettingsActions } from "./settings";
 
 let root: HTMLElement;
 let actions: { [K in keyof SettingsActions]: ReturnType<typeof vi.fn<SettingsActions[K]>> };
 let page: SettingsPage;
+const phone = (part: Partial<Phone> = {}): Phone => ({
+  on: false, folder: null, copied: false, health: "waiting", copiedAt: null, leftOut: 0,
+  notes: [{ id: 3, name: "Shop", picked: false }, { id: 5, name: "", picked: false }],
+  ...part,
+});
 const settings = (part: Partial<Settings> = {}): Settings => ({
   startAtLogin: true,
   newNotes: { background: "#ffe27a", font: "Nunito", fontSize: 15, solid: 100, finishedLast: false },
@@ -15,6 +21,7 @@ const settings = (part: Partial<Settings> = {}): Settings => ({
     { name: "notes-2026-12-21.json", day: "2026-12-21", time: null, notes: ["Today", "", "Lisbon"] },
   ],
   deleted: 2,
+  phone: phone(),
   ...part,
 });
 const click = (name: string) =>
@@ -33,6 +40,10 @@ beforeEach(() => {
     useCopy: vi.fn<SettingsActions["useCopy"]>().mockResolvedValue(),
     forgetDeleted: vi.fn<SettingsActions["forgetDeleted"]>().mockResolvedValue(),
     fonts: vi.fn<SettingsActions["fonts"]>().mockResolvedValue(["Arial"]),
+    setPhone: vi.fn<SettingsActions["setPhone"]>().mockResolvedValue(),
+    setNoteOnPhone: vi.fn<SettingsActions["setNoteOnPhone"]>().mockResolvedValue(),
+    choosePhoneFolder: vi.fn<SettingsActions["choosePhoneFolder"]>().mockResolvedValue(),
+    removePhoneCopy: vi.fn<SettingsActions["removePhoneCopy"]>().mockResolvedValue(),
   };
   page = new SettingsPage(root, actions);
 });
@@ -163,4 +174,65 @@ it("reads keys by the letter that is on them", () => {
   expect(key("N", "KeyN", { shiftKey: true })).toBeUndefined();
   expect(key("F9", "F9", { ctrlKey: true })).toBe("Control+F9");
   expect(shown("Control+Shift+Digit1")).toBe("Ctrl + Shift + 1");
+});
+
+const box = (name: string) =>
+  [...root.querySelectorAll("label")].find((label) => label.textContent === name)!.querySelector("input")!;
+const isShown = (name: string) => {
+  const found = [...root.querySelectorAll("button, h3")].find((e) => e.textContent === name);
+  return !!found && !found.closest("[hidden]");
+};
+const showPhone = async (part: Partial<Phone>) => {
+  actions.load.mockResolvedValue(settings({ phone: phone(part) }));
+  await page.refresh();
+};
+
+it("shows nothing about the phone until it is turned on, and then asks for a folder", async () => {
+  await page.refresh();
+  expect(box("Show notes on my phone").checked).toBe(false);
+  expect(isShown("Choose a folder") || isShown("Notes on your phone") || isShown("Remove the copy")).toBe(false);
+  actions.load.mockResolvedValue(settings({ phone: phone({ on: true, health: "nofolder" }) }));
+  box("Show notes on my phone").click();
+  expect(actions.setPhone).toHaveBeenCalledWith(true);
+  await vi.waitFor(() => expect(isShown("Choose a folder")).toBe(true));
+  expect(text()).toContain("Nothing is copied until then.");
+  click("Choose a folder");
+  expect(actions.choosePhoneFolder).toHaveBeenCalled();
+});
+
+it("lets someone pick notes for the phone, and keeps the keyboard there", async () => {
+  await showPhone({ on: true, folder: "G:\\My Drive", health: "fine", copiedAt: 1 });
+  expect(text()).toContain("Pick the notes that you want on your phone.");
+  const picked = phone().notes.map((note) => ({ ...note, picked: note.id === 5 }));
+  actions.load.mockResolvedValue(settings({ phone: phone({ on: true, folder: "G:\\My Drive", notes: picked }) }));
+  box("Blank note").focus();
+  box("Blank note").click();
+  expect(actions.setNoteOnPhone).toHaveBeenCalledWith(5, true);
+  await vi.waitFor(() => expect(text()).toContain("One moment…"));
+  expect(box("Blank note").checked && !box("Shop").checked).toBe(true);
+  expect(document.activeElement).toBe(box("Blank note"));
+});
+
+it("says how the copy for the phone is going", async () => {
+  const on = { on: true, folder: "G:\\My Drive", notes: [{ id: 3, name: "Shop", picked: true }] };
+  const at = (...time: [number, number, number, number, number]) => new Date(...time).getTime() / 1000;
+  await showPhone({ ...on, health: "fine", copiedAt: at(2026, 11, 27, 9, 5) });
+  expect(text()).toContain("Last copied today at 09:05.");
+  await showPhone({ ...on, health: "fine", copiedAt: at(2026, 11, 26, 9, 5), leftOut: 3 });
+  expect(text()).toContain("Last copied on 26 December at 09:05. 3 items did not fit.");
+  await showPhone({ ...on, health: "missing" });
+  expect(text()).toContain("This folder is not there now.");
+  await showPhone({ ...on, health: "refused" });
+  expect(text()).toContain("can't write in this folder");
+});
+
+it("offers to remove the copy for the phone after it is turned off", async () => {
+  await showPhone({ folder: "G:\\My Drive", copied: true });
+  actions.removePhoneCopy.mockRejectedValueOnce("Its folder may not be there now.");
+  click("Remove the copy");
+  await vi.waitFor(() => expect(text()).toContain("Its folder may not be there now."));
+  actions.load.mockResolvedValue(settings({ phone: phone({ folder: "G:\\My Drive" }) }));
+  click("Remove the copy");
+  await vi.waitFor(() => expect(isShown("Remove the copy")).toBe(false));
+  expect(text()).not.toContain("Its folder may not be there now.");
 });

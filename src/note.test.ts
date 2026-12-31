@@ -913,8 +913,8 @@ describe("Find or add", () => {
 
   it("changes nothing when the item is gone or can't be ticked", () => {
     const editor = open();
-    expect(editor.apply({ do: "tick", index: 0, text: "Buy bread", done: true })).toContain("gone");
-    expect(editor.apply({ do: "tick", index: 2, text: "Ask about fees", done: true })).toContain("gone");
+    expect(editor.apply({ do: "tick", index: 0, text: "Buy bread", done: true })).toBe("item-gone");
+    expect(editor.apply({ do: "tick", index: 2, text: "Ask about fees", done: true })).toBe("item-gone");
     expect(editor.read()).toEqual(content());
   });
 
@@ -926,6 +926,20 @@ describe("Find or add", () => {
     await editor.flush();
     expect(saved().items.map((i) => i.text)).toContain("Eggs");
     expect(saved().items.some((i) => i.text.includes("!"))).toBe(true);
+    expect(document.activeElement).toBe(boxes()[1]);
+    expect(boxes()[1]!.selectionStart).toBe(cursor);
+  });
+
+  it("loses nothing that is being typed while an item is ticked from elsewhere", async () => {
+    const editor = open();
+    type(boxes()[1]!, "!");
+    const typed = texts(editor);
+    const cursor = boxes()[1]!.selectionStart;
+    const other = editor.read().items.findIndex((i) => i.kind === "tick" && !i.done);
+    expect(editor.apply({ do: "tick", index: other, text: typed[other]!, done: true })).toBeNull();
+    await editor.flush();
+    expect(saved().items.map((i) => i.text)).toEqual(typed);
+    expect(saved().items[other]!.done).toBe(true);
     expect(document.activeElement).toBe(boxes()[1]);
     expect(boxes()[1]!.selectionStart).toBe(cursor);
   });
@@ -947,7 +961,7 @@ describe("Find or add", () => {
 
   it("says so when the note is full", () => {
     const editor = open(list(...Array.from({ length: 2000 }, () => "x")));
-    expect(editor.apply({ do: "add", text: "one more" })).toContain("full");
+    expect(editor.apply({ do: "add", text: "one more" })).toBe("full");
   });
 
   it("moves an item that was ticked there to the bottom", () => {
@@ -955,6 +969,29 @@ describe("Find or add", () => {
     editor.apply({ do: "tick", index: 0, text: "one", done: true });
     vi.advanceTimersByTime(1000);
     expect(texts(editor)).toEqual(["two", "one"]);
+  });
+
+  it("ticks both of two items with the same text, also when the first one has moved", () => {
+    const editor = open({ ...list("Milk", "Milk", "Eggs"), finishedLast: true });
+    editor.apply({ do: "tick", index: 0, text: "Milk", done: true });
+    vi.advanceTimersByTime(1000);
+    expect(texts(editor)).toEqual(["Milk", "Eggs", "Milk"]);
+    // A phone still has the list from before that.
+    editor.apply({ do: "tick", index: 1, text: "Milk", done: true });
+    expect(editor.read().items.filter((i) => i.done)).toHaveLength(2);
+  });
+
+  it("does not tick the twin of an item that is already ticked", () => {
+    const editor = open(list("*Milk", "Milk"));
+    expect(editor.apply({ do: "tick", index: 0, text: "Milk", done: true })).toBeNull();
+    expect(editor.read().items.map((i) => i.done)).toEqual([true, false]);
+  });
+
+  it("says that it is busy while a word is not confirmed yet", () => {
+    const editor = open();
+    boxes()[1]!.dispatchEvent(new Event("compositionstart", { bubbles: true }));
+    expect(editor.apply({ do: "tick", index: 1, text: "Call the bank", done: true })).toBe("busy");
+    boxes()[1]!.dispatchEvent(new Event("compositionend", { bubbles: true }));
   });
 
   it("shows where it is for a moment, with the keyboard in the item", () => {

@@ -360,6 +360,20 @@ input[type="checkbox"] {
   accent-color: var(--ink);
 }
 
+.picks {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picks span,
+.path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .copies {
   margin: 12px 0 0;
   padding: 0;

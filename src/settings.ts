@@ -1,6 +1,7 @@
 import { el } from "./dom";
 import { FindKeysSetting, type FindKeys } from "./find-keys";
 import type { Style } from "./model";
+import { PhoneSetting, type Phone, type PhoneActions } from "./phone";
 import { lookFields } from "./style-panel";
 
 export interface NewNotes extends Style {
@@ -23,9 +24,10 @@ export interface Settings {
   findKeys: FindKeys;
   copies: Copy[];
   deleted: number;
+  phone: Phone;
 }
 
-export interface SettingsActions {
+export interface SettingsActions extends PhoneActions {
   load(): Promise<Settings>;
   /** Gives what is really set. */
   setStartAtLogin(on: boolean): Promise<boolean>;
@@ -49,6 +51,7 @@ export class SettingsPage {
     change: () => void this.actions.setStartAtLogin(this.login.checked).then((on) => (this.login.checked = on)),
   });
   private readonly findKeys = new FindKeysSetting((keys) => this.actions.setFindKeys(keys));
+  private readonly phone: PhoneSetting;
   private readonly look = el("div", { class: "look" });
   private readonly copies = el("ul", { class: "copies" });
   private readonly deleted = el("p", {});
@@ -57,6 +60,7 @@ export class SettingsPage {
   private lookOf = "";
 
   constructor(private readonly root: HTMLElement, private readonly actions: SettingsActions) {
+    this.phone = new PhoneSetting(actions, () => this.lookAtPhone());
     root.replaceChildren(
       el("h1", {}, "Settings"),
       el("label", { class: "switch" }, this.login, "Start at login"),
@@ -71,6 +75,9 @@ export class SettingsPage {
         "How a note looks when you make it from the Stickybase icon's menu. A note that you make with the plus button copies the note you clicked it on.",
       ),
       this.look,
+
+      el("h2", {}, "Phone"),
+      this.phone.root,
 
       el("h2", {}, "Copies of your notes"),
       el(
@@ -99,6 +106,11 @@ export class SettingsPage {
     if (!this.isAsking()) this.show(settings);
   }
 
+  /** For when only that part has changed. The rest of the page stays as it is. */
+  async lookAtPhone(): Promise<void> {
+    this.phone.show((await this.actions.load()).phone);
+  }
+
   private isAsking(): boolean {
     return this.root.querySelector(".question") !== null;
   }
@@ -106,6 +118,7 @@ export class SettingsPage {
   private show(settings: Settings): void {
     this.login.checked = settings.startAtLogin;
     this.findKeys.show(settings.findKeys);
+    this.phone.show(settings.phone);
     this.showLook(settings.newNotes);
     this.copies.replaceChildren(
       ...(settings.copies.length

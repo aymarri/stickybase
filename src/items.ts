@@ -24,7 +24,7 @@ export interface Host {
 
 /** A tick by mistake is easy to take back while the item is still in the same place. */
 const MOVE_AFTER = 700;
-export const FULL = `This note is full. It holds ${MAX_ITEMS.toLocaleString("en")} items.`;
+const FULL = `This note is full. It holds ${MAX_ITEMS.toLocaleString("en")} items.`;
 const TOO_LONG = "That was too long for one item, so the end was left out.";
 
 /**
@@ -105,7 +105,8 @@ export class ItemList {
 
   /** Ticks or unticks an item from another window. False when it is no longer there. */
   tick(at: At, done: boolean): boolean {
-    const row = this.find(at);
+    // A ticked item moves away by itself here, and can end up where its twin was.
+    const row = this.find(at, (row) => !this.finishedLast || isDone(row) !== done);
     const tick = row && tickOf(row);
     if (!tick) return false;
     if (tick.checked !== done) {
@@ -124,10 +125,10 @@ export class ItemList {
   }
 
   /** The item that was at this place, or the nearest one with the same text. */
-  private find({ index, text }: At): HTMLElement | undefined {
-    const rows = this.rows().map((row, i) => ({ row, away: Math.abs(i - index) }));
+  private find({ index, text }: At, first: (row: HTMLElement) => boolean = () => true): HTMLElement | undefined {
+    const rows = this.rows().map((row, i) => ({ row, away: Math.abs(i - index), late: +!first(row) }));
     const same = rows.filter(({ row }) => textOf(row).value === text);
-    return same.sort((a, b) => a.away - b.away)[0]?.row;
+    return same.sort((a, b) => a.late - b.late || a.away - b.away)[0]?.row;
   }
 
   /** New items go before this row, which is not below the finished ones when those are last. */

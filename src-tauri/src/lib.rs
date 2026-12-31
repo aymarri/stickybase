@@ -4,6 +4,7 @@ mod desktop;
 mod find;
 mod info;
 mod notes;
+mod phone;
 mod placement;
 mod settings;
 mod shortcut;
@@ -67,6 +68,10 @@ pub fn run() {
             shortcut::set_find_keys,
             settings::use_copy,
             settings::forget_deleted,
+            phone::set_phone,
+            phone::set_note_on_phone,
+            phone::choose_phone_folder,
+            phone::remove_phone_copy,
             update::check_for_updates,
             update::install_update,
         ])
@@ -88,6 +93,8 @@ pub fn run() {
             // Before the notes, because the first one ever says which keys these are.
             shortcut::set_up(handle);
             windows::open_all(handle)?;
+            // After the notes, because it asks them.
+            phone::start(handle);
             Ok(())
         })
         .build(tauri::generate_context!())

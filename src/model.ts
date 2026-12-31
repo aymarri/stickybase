@@ -53,7 +53,10 @@ export interface At {
   text: string;
 }
 
-/** What "Find or add" can ask a note to do. The names match `Change` in src-tauri/src/find.rs. */
+/** Why a note did not do that. The names match `Problem` in src-tauri/src/find.rs. */
+export type Problem = "note-gone" | "item-gone" | "busy" | "full";
+
+/** What "Find or add" or a phone can ask a note to do. The names match `Change` in src-tauri/src/find.rs. */
 export type Change = ({ do: "tick"; done: boolean } & At) | { do: "add"; text: string };
 
 // The app cuts off anything over these limits, so a note must not show more than this.

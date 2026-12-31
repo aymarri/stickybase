@@ -11,6 +11,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    fmt,
     sync::{
         mpsc::{channel, Receiver, RecvTimeoutError, Sender},
         Condvar, Mutex, MutexGuard, PoisonError,
@@ -29,9 +30,6 @@ const PATIENCE: Duration = Duration::from_secs(5);
 const KEEP_READY: Duration = Duration::from_secs(5 * 60);
 /// Closing it for good takes a moment. A new one can't be made before that.
 const CLOSING: Duration = Duration::from_secs(2);
-const GONE: &str = "That note is no longer there.";
-const NO_ANSWER: &str = "The note did not answer, so nothing was changed. Try again.";
-const UNSURE: &str = "The note took too long to answer. Look at it before you try again.";
 
 /// What the page is told when its window opens again.
 #[derive(Serialize, Clone)]
@@ -166,7 +164,43 @@ pub struct At {
     text: String,
 }
 
-type Answer = Result<(), String>;
+impl At {
+    pub fn new(index: usize, text: String) -> Self {
+        Self { index, text }
+    }
+}
+
+/// Why a note did not make a change. A note sends one of the first four, whose names match
+/// `Problem` in src/model.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Problem {
+    NoteGone,
+    ItemGone,
+    Busy,
+    Full,
+    /// Nothing was changed.
+    #[serde(skip)]
+    NoAnswer,
+    /// The note has the change, and may still make it.
+    #[serde(skip)]
+    Unsure,
+}
+
+impl fmt::Display for Problem {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            Self::NoteGone => "That note is no longer there.",
+            Self::ItemGone => "That item has changed or is gone.",
+            Self::Busy => "Someone is changing that note right now. Try again.",
+            Self::Full => "This note is full. It holds 2,000 items.",
+            Self::NoAnswer => "The note did not answer, so nothing was changed. Try again.",
+            Self::Unsure => "The note took too long to answer. Look at it before you try again.",
+        })
+    }
+}
+
+type Answer = Result<(), Problem>;
 
 struct Edit {
     id: u64,
@@ -243,17 +277,21 @@ impl Edits {
             Ok(answer) => answer,
             Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
                 // The answer can arrive in between.
-                let error = if self.cancel(id) { NO_ANSWER } else { UNSURE };
-                answered.try_recv().unwrap_or(Err(error.into()))
+                let error = if self.cancel(id) {
+                    Problem::NoAnswer
+                } else {
+                    Problem::Unsure
+                };
+                answered.try_recv().unwrap_or(Err(error))
             }
         }
     }
 }
 
 /// Hands a change to a note and waits until it is part of the note.
-async fn ask(app: &AppHandle, note: u64, change: Change) -> Answer {
+pub async fn ask(app: &AppHandle, note: u64, change: Change) -> Answer {
     if app.state::<App>().note(note).is_none() {
-        return Err(GONE.into());
+        return Err(Problem::NoteGone);
     }
     let app = app.clone();
     let wait = move || {
@@ -264,7 +302,7 @@ async fn ask(app: &AppHandle, note: u64, change: Change) -> Answer {
     };
     tauri::async_runtime::spawn_blocking(wait)
         .await
-        .unwrap_or_else(|e| Err(e.to_string()))
+        .unwrap_or(Err(Problem::Unsure))
 }
 
 /// A note asks what it has to change.
@@ -275,7 +313,12 @@ pub fn take_edits(window: WebviewWindow, edits: State<'_, Edits>) -> Vec<Task> {
 
 /// A note has made a change and saved it, or says why it could not.
 #[tauri::command]
-pub fn edit_done(window: WebviewWindow, edits: State<'_, Edits>, id: u64, problem: Option<String>) {
+pub fn edit_done(
+    window: WebviewWindow,
+    edits: State<'_, Edits>,
+    id: u64,
+    problem: Option<Problem>,
+) {
     if let Some(note) = id_of(window.label()) {
         edits.answer(note, id, problem.map_or(Ok(()), Err));
     }
@@ -321,7 +364,9 @@ pub fn find_notes(app: State<'_, App>) -> Found {
 
 #[tauri::command]
 pub async fn find_tick(app: AppHandle, note: u64, item: At, done: bool) -> Result<(), String> {
-    ask(&app, note, Change::Tick { item, done }).await
+    ask(&app, note, Change::Tick { item, done })
+        .await
+        .map_err(|problem| problem.to_string())
 }
 
 /// Adds an item to a note, or to a new note. Gives the note that it is on.
@@ -336,7 +381,9 @@ pub async fn find_add(app: AppHandle, note: Option<u64>, text: String) -> Result
     }
     let note = match note {
         Some(note) => {
-            ask(&app, note, Change::Add { text }).await?;
+            ask(&app, note, Change::Add { text })
+                .await
+                .map_err(|problem| problem.to_string())?;
             note
         }
         None => windows::new_note_with(&app, text).map_err(|e| e.to_string())?,
@@ -355,7 +402,7 @@ pub async fn find_go(
 ) -> Result<(), String> {
     let target = app.get_webview_window(&label(note));
     let target = target.filter(|_| app.state::<App>().note(note).is_some());
-    let target = target.ok_or(GONE)?;
+    let target = target.ok_or_else(|| Problem::NoteGone.to_string())?;
     let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         windows::go_to(&handle, &target, &window);
@@ -397,7 +444,7 @@ mod tests {
     fn a_change_that_nobody_took_is_not_made_later() {
         let edits = Edits::default();
         let (id, answered) = edits.add(1, milk());
-        assert_eq!(edits.wait(id, &answered, SHORT), Err(NO_ANSWER.to_string()));
+        assert_eq!(edits.wait(id, &answered, SHORT), Err(Problem::NoAnswer));
         assert!(edits.take(1).is_empty());
     }
 
@@ -406,7 +453,7 @@ mod tests {
         let edits = Edits::default();
         let (id, answered) = edits.add(1, milk());
         edits.take(1);
-        assert_eq!(edits.wait(id, &answered, SHORT), Err(UNSURE.to_string()));
+        assert_eq!(edits.wait(id, &answered, SHORT), Err(Problem::Unsure));
     }
 
     #[test]
@@ -460,6 +507,17 @@ mod tests {
             tick,
             serde_json::json!({ "do": "tick", "index": 2, "text": "Milk", "done": true })
         );
+        for (name, problem) in [
+            ("note-gone", Problem::NoteGone),
+            ("item-gone", Problem::ItemGone),
+            ("busy", Problem::Busy),
+            ("full", Problem::Full),
+        ] {
+            assert_eq!(
+                serde_json::from_value::<Problem>(name.into()).unwrap(),
+                problem
+            );
+        }
         let add = serde_json::to_value(milk()).unwrap();
         assert_eq!(add, serde_json::json!({ "do": "add", "text": "Milk" }));
     }

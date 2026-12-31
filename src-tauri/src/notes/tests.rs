@@ -540,3 +540,36 @@ fn a_note_is_solid_unless_someone_chose_otherwise() {
     assert_eq!(solid(r#"{"solid":-5}"#), 0.0);
     assert_eq!(solid(r#"{"solid":900}"#), 100.0);
 }
+
+#[test]
+fn a_note_is_on_the_phone_only_when_someone_picks_it() {
+    let mut board = Board::default();
+    let a = add(&mut board, "a");
+    assert!(!a.on_phone && board.phone == Phone::default());
+    let unused = serde_json::to_value(&board).unwrap();
+    assert!(unused.get("phone").is_none() && unused["notes"][0].get("onPhone").is_none());
+
+    board.with_note(a.id, |note| note.on_phone = true);
+    // The plus button copies how a note looks, and not this.
+    assert!(!board.add(Some(a.id)).on_phone);
+    board.phone.folder = Some("G:\\My Drive".into());
+    let saved = serde_json::to_string(&board).unwrap();
+    let again = serde_json::from_str::<Board>(&saved).unwrap().cleaned();
+    assert_eq!(again.notes, board.notes);
+    assert_eq!(again.phone, board.phone);
+}
+
+#[test]
+fn going_back_to_a_copy_puts_no_note_back_on_the_phone() {
+    let mut board = Board::default();
+    let ids = ["a", "b", "c"].map(|text| add(&mut board, text).id);
+    board.with_note(ids[0], |note| note.on_phone = true);
+    board.with_note(ids[1], |note| note.on_phone = true);
+    let copy = board.clone();
+    board.with_note(ids[0], |note| note.on_phone = false);
+    board.with_note(ids[2], |note| note.on_phone = true);
+    board.delete(ids[2], NOW);
+    board.take_notes_from(copy);
+    let picked: Vec<bool> = board.notes.iter().map(|note| note.on_phone).collect();
+    assert_eq!(picked, [false, true, true]);
+}

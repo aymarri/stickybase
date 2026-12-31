@@ -6,8 +6,8 @@ import { today, watchDay } from "./dates";
 import { el, fit, icon } from "./dom";
 import { shown } from "./find-keys";
 import { History } from "./history";
-import { FULL, ItemList, sameItem } from "./items";
-import { MAX_TEXT, nameOf, type At, type Change, type Content, type NoteView, type Style } from "./model";
+import { ItemList, sameItem } from "./items";
+import { MAX_TEXT, nameOf, type At, type Change, type Content, type NoteView, type Problem, type Style } from "./model";
 import { plainText } from "./plain-text";
 import { stylePanel } from "./style-panel";
 
@@ -526,13 +526,13 @@ export class NoteEditor {
     await this.actions.save(this.read());
   }
 
-  /** Does what "Find or add" asks, as a step that can be undone here. Gives a problem or null. */
-  apply(change: Change): string | null {
-    if (this.blocked || this.isDeleted()) return "That note is no longer there.";
-    if (this.isBusy()) return "Someone is changing that note right now. Try again.";
+  /** Does what "Find or add" or a phone asks, as a step that can be undone here. Gives a problem or null. */
+  apply(change: Change): Problem | null {
+    if (this.blocked || this.isDeleted()) return "note-gone";
+    if (this.isBusy()) return "busy";
     this.before = this.cursor();
-    if (change.do === "add") return this.items.put(change.text) ? null : FULL;
-    return this.items.tick(change, change.done) ? null : "That item has changed or is gone.";
+    if (change.do === "add") return this.items.put(change.text) ? null : "full";
+    return this.items.tick(change, change.done) ? null : "item-gone";
   }
 
   /** Draws attention to this note, and to one item when there is one. */

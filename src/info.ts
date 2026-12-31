@@ -19,6 +19,10 @@ const settings = new SettingsPage(document.getElementById("settings")!, {
   useCopy: (name) => invoke("use_copy", { name }),
   forgetDeleted: () => invoke("forget_deleted"),
   fonts: () => invoke("list_fonts"),
+  setPhone: (on) => invoke("set_phone", { on }),
+  setNoteOnPhone: (note, on) => invoke("set_note_on_phone", { note, on }),
+  choosePhoneFolder: () => invoke("choose_phone_folder"),
+  removePhoneCopy: () => invoke("remove_phone_copy"),
 });
 
 function show(page: string): void {
@@ -73,6 +77,9 @@ document.addEventListener("click", async (e) => {
 void listen<string>("page", (e) => {
   if (e.payload === "update") show("update");
   else location.hash = e.payload;
+});
+void listen("phone", () => {
+  if (!document.getElementById("settings")!.hidden) void settings.lookAtPhone();
 });
 void listen<Status>("update", (e) => updates.show(e.payload));
 

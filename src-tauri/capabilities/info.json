@@ -20,6 +20,10 @@
     "allow-use-copy",
     "allow-forget-deleted",
     "allow-list-fonts",
+    "allow-set-phone",
+    "allow-set-note-on-phone",
+    "allow-choose-phone-folder",
+    "allow-remove-phone-copy",
     "allow-check-for-updates",
     "allow-install-update"
   ]

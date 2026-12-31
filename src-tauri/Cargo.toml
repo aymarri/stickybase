@@ -26,6 +26,8 @@ time = { version = "0.3", features = ["local-offset"] }
 # Uses the system's own encryption, so that company networks work and no second one is shipped.
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls", "system-proxy"] }
 tauri-plugin-global-shortcut = "2.4.1"
+# Asks for a folder, with the window that each system has for that. gtk3 is only for Linux.
+rfd = { version = "0.18.0", default-features = false, features = ["gtk3"] }
 
 [dev-dependencies]
 tauri = { version = "2.13.1", features = ["test"] }

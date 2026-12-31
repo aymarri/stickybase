@@ -185,6 +185,13 @@ pub struct Note {
         skip_serializing_if = "Option::is_none"
     )]
     pub label: Option<Label>,
+    /// Someone picked it to be on their phone. Only then does it leave this computer.
+    #[serde(default, rename = "onPhone", skip_serializing_if = "is_false")]
+    pub on_phone: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 /// One bad label must not make the whole file unreadable. The note then opens at full size.
@@ -296,6 +303,17 @@ pub struct Deleted {
     pub deleted_at: i64,
 }
 
+/// Where the copy for a phone goes.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Phone {
+    pub on: bool,
+    /// Stays when it is turned off.
+    pub folder: Option<String>,
+    /// There can be a copy in the folder. Kept here, so that nothing has to look there.
+    pub copied: bool,
+}
+
 /// Everything in the notes file. Versions of Stickybase ignore fields they do not know,
 /// so a new field with a default does not need a new `FORMAT_VERSION`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -315,6 +333,8 @@ pub struct Board {
     /// The note that "Find or add" last added something to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub add_to: Option<u64>,
+    #[serde(default, skip_serializing_if = "Phone::is_unused")]
+    pub phone: Phone,
     /// False until start at login has been set up once, so that turning it off sticks.
     #[serde(default)]
     pub startup_configured: bool,
@@ -336,6 +356,7 @@ impl Default for Board {
             new_notes: NewNotes::default(),
             find_keys: default_find_keys(),
             add_to: None,
+            phone: Phone::default(),
             startup_configured: false,
             last_id: 0,
         }
@@ -385,6 +406,7 @@ impl Board {
             },
             frame: Frame::default(),
             label: None,
+            on_phone: false,
         };
         self.notes.push(note.clone());
         note
@@ -456,7 +478,19 @@ impl Board {
 
     /// Takes the notes from an older copy. Settings and deleted notes stay as they are now.
     pub fn take_notes_from(&mut self, copy: Board) {
-        self.notes = copy.notes;
+        let on_phone = |id| {
+            let deleted = self.deleted.iter().map(|d| &d.note);
+            self.notes
+                .iter()
+                .chain(deleted)
+                .any(|n| n.id == id && n.on_phone)
+        };
+        // What was picked then may since have been taken off the phone.
+        let mut notes = copy.notes;
+        for note in &mut notes {
+            note.on_phone = on_phone(note.id);
+        }
+        self.notes = notes;
         self.deleted
             .retain(|d| self.notes.iter().all(|n| n.id != d.note.id));
         self.last_id = self.last_id.max(copy.last_id);
@@ -476,6 +510,12 @@ impl Board {
         self.new_notes = self.new_notes.cleaned();
         self.last_id = seen.into_iter().max().unwrap_or(0);
         self
+    }
+}
+
+impl Phone {
+    fn is_unused(&self) -> bool {
+        *self == Self::default()
     }
 }
 
