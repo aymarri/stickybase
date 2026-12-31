@@ -154,7 +154,28 @@ pub enum Change {
     },
     Add {
         text: String,
+        /// Its own number, when a phone asked for it. A note does the same one only once.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
     },
+    Delete {
+        #[serde(flatten)]
+        item: At,
+        /// Whether it was ticked, to choose between two items with the same text.
+        done: bool,
+        id: String,
+    },
+}
+
+impl Change {
+    /// The number of something that must not happen twice.
+    pub fn id(&self) -> Option<&str> {
+        match self {
+            Self::Tick { .. } => None,
+            Self::Add { id, .. } => id.as_deref(),
+            Self::Delete { id, .. } => Some(id),
+        }
+    }
 }
 
 /// An item, as "Find or add" saw it. It may have moved since, so the text comes along.
@@ -165,8 +186,13 @@ pub struct At {
 }
 
 impl At {
+    #[cfg(test)]
     pub fn new(index: usize, text: String) -> Self {
         Self { index, text }
+    }
+
+    pub fn index(&self) -> usize {
+        self.index
     }
 }
 
@@ -381,7 +407,7 @@ pub async fn find_add(app: AppHandle, note: Option<u64>, text: String) -> Result
     }
     let note = match note {
         Some(note) => {
-            ask(&app, note, Change::Add { text })
+            ask(&app, note, Change::Add { text, id: None })
                 .await
                 .map_err(|problem| problem.to_string())?;
             note
@@ -421,6 +447,7 @@ mod tests {
     fn milk() -> Change {
         Change::Add {
             text: "Milk".into(),
+            id: None,
         }
     }
 
@@ -520,5 +547,14 @@ mod tests {
         }
         let add = serde_json::to_value(milk()).unwrap();
         assert_eq!(add, serde_json::json!({ "do": "add", "text": "Milk" }));
+        let delete = Change::Delete {
+            item: At::new(2, "Milk".into()),
+            done: false,
+            id: "5-1".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(delete).unwrap(),
+            serde_json::json!({ "do": "delete", "index": 2, "text": "Milk", "done": false, "id": "5-1" })
+        );
     }
 }

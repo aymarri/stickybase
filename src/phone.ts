@@ -69,7 +69,7 @@ export class PhoneSetting {
       el(
         "p",
         {},
-        "Puts a copy of the notes you pick in a folder, and picks up ticks from your phone there. If the folder is in Google Drive, Google gets that copy, and can keep older versions of it for a while.",
+        "Puts a copy of the notes you pick in a folder, and picks up what you tick, add or delete on your phone there. If the folder is in Google Drive, Google gets that copy, and can keep older versions of it for a while.",
       ),
       el("label", { class: "switch" }, this.on, "Show notes on my phone"),
       this.problem,

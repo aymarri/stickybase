@@ -132,7 +132,7 @@ Labels stay behind your apps like other notes, and are still labels after a rest
 
 <img src="images/phone.jpg" alt="The iPhone widget in its large size, twice: once with items and Done buttons, once with the rows for mixing a colour. Below them is the Lock Screen widget." width="600">
 
-A widget on your iPhone can show the notes you pick, and you can tick items there. It is a widget in the Claude app, and it gets your notes through Google Drive. You need an iPhone with iOS 26.4 or later, a paid Claude plan, and a Google account.
+A widget on your iPhone can show the notes you pick. You can tick, add and delete items there. It is a widget in the Claude app, and it gets your notes through Google Drive. You need an iPhone with iOS 26.4 or later, a paid Claude plan, and a Google account.
 
 ### Setting it up
 
@@ -168,7 +168,9 @@ So far only the maker of Stickybase has set up the widget, so step 7 may go a li
 | To do this | Do this |
 |---|---|
 | Tick an item | Tap **Done** next to it. If the button then says **Tap again**, tap it once more. |
-| See more items | Tap the arrows at the top |
+| Add an item | Tap **+**, type it with the keys on the widget and tap **Add**. The keyboard stays open for the next one. Tap the cross to close it. |
+| Delete an item | Tap the bin. Each button then says **Delete**. Tap one, and tap it again when it says **Sure?** Tap the cross when you are done. |
+| See more items | Tap the arrows above the items |
 | Go to your next note | Tap the title |
 | Always show the same note | Hold the widget, tap **Edit Widget** and type the note's title under **Title** |
 | Get the newest version now | Tap the round arrow |
@@ -176,6 +178,18 @@ So far only the maker of Stickybase has set up the widget, so step 7 may go a li
 | Mix your own colour | In the large size, tap the palette and then **Custom** |
 
 A colour you choose there is only for that note on your phone. **Same as laptop** goes back to the note's own colour. The small size has no room for the palette and the round arrow.
+
+### Adding and deleting
+
+The **+** and the bin are only in the large and extra large sizes. They also need Stickybase 1.4.5 or later on your computer. If you just updated, tap the round arrow once the new copy has reached Google Drive.
+
+**The keyboard** is part of the widget, because an iPhone doesn't open its own keyboard there. It has the letters in ABC order, and **123** for numbers and marks. Each tap takes a moment, so it works best for short items like "milk". An item can have up to 60 characters. The first letter becomes a capital by itself.
+
+**A new item** goes to the bottom of the list, above the finished ones if that note moves those down. On the phone it says **Sent** until your computer has it.
+
+**A deleted item** can be brought back on the computer for 10 seconds with **Undo**, or later with <kbd>Ctrl</kbd> + <kbd>Z</kbd> as long as Stickybase stays open. If you changed its text on the computer in the meantime, it isn't deleted and comes back on the phone.
+
+You can keep typing in the note on the computer while a change comes in. If the note is full, a new item waits until there is room.
 
 ### On the Lock Screen
 
@@ -187,13 +201,13 @@ Anyone who picks up your phone can read what is on the Lock Screen. You can turn
 
 ### How long it takes
 
-A tick on the phone usually reaches your computer within a minute or so, if Stickybase and Google Drive are running there. If they aren't, the tick waits in the folder.
+A change on the phone usually reaches your computer within a minute or so, if Stickybase and Google Drive are running there. If they aren't, it waits in the folder.
 
 From the computer to the phone, the widget looks by itself every 15 to 60 minutes. iOS decides when, to save battery. The round arrow is quicker, once Google Drive has the new copy. Open the Claude app at least once a week, because after seven days without it the widget gets nothing new.
 
 ### What is in the folder
 
-`stickybase-notes.txt` is the copy of the notes you picked, and each tick from the phone is a small file that Stickybase removes when it has done it. Don't rename them. If your notes are too long for one copy, Settings says how many items did not fit.
+`stickybase-notes.txt` is the copy of the notes you picked, and everything you tick, add or delete on the phone is a small file that Stickybase removes when it has done it. Don't rename them. If your notes are too long for one copy, Settings says how many items did not fit.
 
 If the folder is in Google Drive, Google gets the copy and can keep older versions of it for a while.
 

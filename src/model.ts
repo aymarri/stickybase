@@ -57,7 +57,10 @@ export interface At {
 export type Problem = "note-gone" | "item-gone" | "busy" | "full";
 
 /** What "Find or add" or a phone can ask a note to do. The names match `Change` in src-tauri/src/find.rs. */
-export type Change = ({ do: "tick"; done: boolean } & At) | { do: "add"; text: string };
+export type Change =
+  | ({ do: "tick"; done: boolean } & At)
+  | { do: "add"; text: string; id?: string }
+  | ({ do: "delete"; done: boolean; id: string } & At);
 
 // The app cuts off anything over these limits, so a note must not show more than this.
 export const MAX_ITEMS = 2000;

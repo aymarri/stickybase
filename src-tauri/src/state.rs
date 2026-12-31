@@ -241,6 +241,10 @@ impl Inner {
         self.tip_for.take_if(|note| *note == id).is_some()
     }
 
+    pub fn is_saved(&self) -> bool {
+        !self.unsaved
+    }
+
     fn save(&mut self) -> std::io::Result<()> {
         if self.unsaved && !self.blocked {
             self.storage.save(&self.board, &clock::now().day)?;

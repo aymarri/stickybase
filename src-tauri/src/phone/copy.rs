@@ -5,17 +5,20 @@
 //! ```json
 //! {"version":1,"copied":1798725909,"notes":[{"id":3,"title":"Shop","subheading":"",
 //!  "colour":"#ffe27a","items":[{"index":0,"kind":"tick","text":"Milk","done":false,
-//!  "due":"2027-01-09"}],"leftOut":2}]}
+//!  "due":"2027-01-09"}],"leftOut":2}],"settled":["1798725909123-4821"]}
 //! ```
 //!
 //! `copied` is in seconds since 1970. `index` is the item's place on the note, which goes back in
-//! a tick. `leftOut` is there only when not everything fitted.
+//! a tick. `leftOut` is there only when not everything fitted, and `full` only when nothing can be
+//! added. `settled` has the numbers of what a phone asked for last and what is settled, so that it
+//! knows which of its own changes are in here. A copy without it comes from a version before
+//! 1.4.5, which can't add or delete.
 //!
 //! The connector reads a text file as if it were Markdown. It puts a `\` before marks like `*`,
 //! and nobody promises what it does with a link. So in the texts every mark is a code, such as
 //! `\u002a`. That is still ordinary JSON.
 
-use crate::notes::{Item, ItemKind, Note};
+use crate::notes::{Item, ItemKind, Note, MAX_ITEMS};
 use serde::Serialize;
 use serde_json::{
     ser::{CharEscape, Formatter, Serializer},
@@ -32,6 +35,8 @@ const NAME: &str = "stickybase-notes.txt";
 const MAX_SIZE: usize = 100_000;
 /// Nobody reads more than this of a title on a phone.
 const MAX_TITLE: usize = 200;
+/// How many settled numbers a phone gets to see. It asks for new notes long before there are more.
+const MAX_SETTLED: usize = 100;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,6 +48,8 @@ struct PhoneNote<'a> {
     items: Vec<PhoneItem<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     left_out: Option<usize>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    full: bool,
 }
 
 #[derive(Serialize)]
@@ -60,13 +67,19 @@ struct PhoneItem<'a> {
 pub struct Content {
     /// A list in JSON.
     notes: String,
+    /// Another list in JSON.
+    settled: String,
     /// How many items did not fit.
     pub left_out: usize,
 }
 
 impl Content {
-    pub fn of(notes: &[Note]) -> Self {
-        Self::within(notes, MAX_SIZE)
+    pub fn of(notes: &[Note], settled: &[String]) -> Self {
+        let newest = settled.len().saturating_sub(MAX_SETTLED);
+        Self {
+            settled: json(&settled[newest..]),
+            ..Self::within(notes, MAX_SIZE)
+        }
     }
 
     /// Finished items go first when there is too much. After that, whatever comes last.
@@ -93,6 +106,7 @@ impl Content {
         Self {
             left_out: notes.iter().filter_map(|note| note.left_out).sum(),
             notes: json(&notes),
+            settled: "[]".into(),
         }
     }
 }
@@ -115,6 +129,7 @@ impl<'a> PhoneNote<'a> {
                 .map(|(index, item)| PhoneItem::new(index, item))
                 .collect(),
             left_out: None,
+            full: content.items.len() >= MAX_ITEMS,
         }
     }
 
@@ -185,7 +200,7 @@ impl Formatter for Coded {
     }
 }
 
-fn json(value: &impl Serialize) -> String {
+fn json(value: &(impl Serialize + ?Sized)) -> String {
     let mut bytes = Vec::new();
     value
         .serialize(&mut Serializer::with_formatter(&mut bytes, Coded))
@@ -210,8 +225,8 @@ pub fn path(folder: &Path) -> PathBuf {
 /// Google Drive, which shows a new file as empty for up to a minute. A phone that gets half a
 /// file can't read it as JSON, and keeps what it had.
 pub fn write(folder: &Path, content: &Content, seconds: i64) -> io::Result<()> {
-    let notes = &content.notes;
-    let text = format!(r#"{{"version":1,"copied":{seconds},"notes":{notes}}}"#);
+    let Content { notes, settled, .. } = content;
+    let text = format!(r#"{{"version":1,"copied":{seconds},"notes":{notes},"settled":{settled}}}"#);
     let mut file = fs::File::create(path(folder))?;
     file.write_all(text.as_bytes())?;
     file.sync_all()
@@ -221,7 +236,9 @@ pub fn write(folder: &Path, content: &Content, seconds: i64) -> io::Result<()> {
 pub fn made_at(folder: &Path, content: &Content) -> Option<i64> {
     let copy: Value = serde_json::from_slice(&fs::read(path(folder)).ok()?).ok()?;
     let notes: Value = serde_json::from_str(&content.notes).ok()?;
-    (copy["notes"] == notes).then(|| copy["copied"].as_i64())?
+    let settled: Value = serde_json::from_str(&content.settled).ok()?;
+    let is_same = copy["notes"] == notes && copy["settled"] == settled;
+    is_same.then(|| copy["copied"].as_i64())?
 }
 
 /// Fine when it is already gone, but not when the whole folder is.
@@ -277,7 +294,7 @@ mod tests {
             ];
         });
         assert_eq!(
-            value(&Content::of(&[note])),
+            value(&Content::of(&[note], &[])),
             json!([{
                 "id": 1, "title": "Shop", "subheading": "", "colour": "#ffe27a",
                 "items": [
@@ -287,7 +304,7 @@ mod tests {
                 ],
             }])
         );
-        assert_eq!(value(&Content::of(&[])), json!([]));
+        assert_eq!(value(&Content::of(&[], &[])), json!([]));
     }
 
     #[test]
@@ -295,7 +312,7 @@ mod tests {
         let text =
             " *a*  b_c \\ \"d\" <e>&amp; https://x.org/#1 [f](g)\t~~h~~ caf\u{e9} \u{2615}\n";
         let note = note(|content| content.items = vec![item(text, false)]);
-        let content = Content::of(&[note]);
+        let content = Content::of(&[note], &[]);
         assert_eq!(value(&content)[0]["items"][0]["text"], text);
         assert!(content.notes.contains("caf\u{e9} \u{2615}\\u000a"));
         // Outside the codes, only the marks of JSON itself are left.
@@ -311,7 +328,7 @@ mod tests {
             content.items = (0..40).map(|i| item(&long, i % 2 == 0)).collect();
         });
         let notes = [note.clone(), note];
-        let all = Content::of(&notes);
+        let all = Content::of(&notes, &[]);
         assert_eq!(all.left_out, 0);
         let half = Content::within(&notes, all.notes.len() - 1);
         assert_eq!(half.left_out, 40);
@@ -331,8 +348,8 @@ mod tests {
     fn it_is_written_over_and_knows_when_it_says_the_same() {
         let dir = tempfile::tempdir().unwrap();
         let (one, none) = (
-            Content::of(&[note(|c| c.title = "One".into())]),
-            Content::of(&[]),
+            Content::of(&[note(|c| c.title = "One".into())], &[]),
+            Content::of(&[], &[]),
         );
         assert_eq!(made_at(dir.path(), &one), None);
         write(dir.path(), &one, 5).unwrap();
@@ -347,5 +364,29 @@ mod tests {
         let gone = dir.path().join("gone");
         assert!(remove(&gone).is_err() && write(&gone, &one, 7).is_err());
         assert!(!gone.exists());
+    }
+
+    #[test]
+    fn it_says_what_is_settled_and_which_note_is_full() {
+        let dir = tempfile::tempdir().unwrap();
+        let ids: Vec<String> = (0..150).map(|i| format!("5-{i}")).collect();
+        let full = note(|c| c.items = vec![item("", false); MAX_ITEMS]);
+        let now = Content::of(&[full, note(|_| ())], &ids);
+        write(dir.path(), &now, 5).unwrap();
+        let copy: Value = serde_json::from_slice(&fs::read(path(dir.path())).unwrap()).unwrap();
+        assert_eq!(copy["settled"].as_array().unwrap().len(), MAX_SETTLED);
+        assert_eq!(copy["settled"][99], "5-149");
+        assert_eq!(copy["notes"][0]["full"], true);
+        assert!(copy["notes"][1].get("full").is_none());
+        assert_eq!(made_at(dir.path(), &now), Some(5));
+
+        // Something can be settled without changing a note, and a phone has to hear that.
+        let (one, other) = (Content::of(&[], &ids[..1]), Content::of(&[], &[]));
+        assert_ne!(one, other);
+        write(dir.path(), &one, 6).unwrap();
+        assert_eq!(made_at(dir.path(), &other), None);
+        // Version 1.4.0 wrote nothing about it.
+        fs::write(path(dir.path()), r#"{"version":1,"copied":7,"notes":[]}"#).unwrap();
+        assert_eq!(made_at(dir.path(), &other), None);
     }
 }

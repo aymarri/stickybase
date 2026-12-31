@@ -152,9 +152,10 @@ On a Mac the keys are <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd>. You can
 
 <img src="docs/images/phone.jpg" alt="The iPhone widget in its large size, twice. A yellow note called Saturday has a Done button beside each open item. A blue note called Lisbon has rows of circles open for colour, strength and brightness. Below them is the Lock Screen widget, with the title, 3 left and two items." width="720">
 
-You can see the notes you pick in a widget on your iPhone and tick things off there. A tick on the phone also ticks the item on your computer, and what you change on the computer shows up on the phone.
+You can see the notes you pick in a widget on your iPhone. Tick things off there, add new items or delete old ones, and the note on your computer changes too. What you change on the computer shows up on the phone.
 
 - **Home Screen:** the items of one note, each with a **Done** button. Tap the title to go to your next note.
+- **Adding and deleting:** in the two biggest sizes, **+** opens a small keyboard, and the bin turns each **Done** button into **Delete**.
 - **Lock Screen:** the title, how many items are left, and the next one or two.
 - **Colours:** tap the palette to give a note another colour on your phone. The note on your computer keeps its own.
 
@@ -164,11 +165,11 @@ Stickybase puts a copy of those notes in a folder on your computer, Google Drive
 |---|---|
 | An iPhone with iOS 26.4 or later | Older versions can't show these widgets |
 | A paid Claude plan | Claude's widgets need one |
-| [Google Drive for desktop](https://support.google.com/drive/answer/10838124) on your computer | It carries the copy to your phone, and the ticks back |
+| [Google Drive for desktop](https://support.google.com/drive/answer/10838124) on your computer | It carries the copy to your phone, and brings your changes back |
 
-A tick usually arrives within a minute or so. The other way, the widget looks for changes by itself every 15 to 60 minutes, because iOS decides when. The round arrow on the widget looks straight away.
+A change on the phone usually reaches the computer within a minute or so. The other way, the widget looks for changes by itself every 15 to 60 minutes, because iOS decides when. The round arrow on the widget looks straight away.
 
-You can't write or delete items on the phone yet. The [user guide](docs/USER-GUIDE.md#notes-on-your-iphone) has the steps to set it up, which take about ten minutes.
+You can't change the text of an item or make a new note on the phone. The [user guide](docs/USER-GUIDE.md#notes-on-your-iphone) has the steps to set it up, which take about ten minutes.
 
 ### The icon and Settings
 
@@ -205,7 +206,7 @@ Text that you delete stays on your computer for a while, in deleted notes and in
 | Windows 11 | Used on a real laptop, including a restart. Every change is also tested on a Windows 11 machine at GitHub, with real clicks and key presses. |
 | macOS | Builds, but nobody has run it on a real Mac |
 | Display scaling | At 150%, a note grows with everything else, stays on the screen and keeps its size after a restart |
-| iPhone widget | Used on one real iPhone with a Windows 11 laptop. Ticks went both ways. |
+| iPhone widget | Used on one real iPhone with a Windows 11 laptop. Ticks went both ways. Adding and deleting have only been tested without a phone so far. |
 | Several screens | Not tried with real monitors yet. At GitHub, a note moves into view when its part of the screen disappears, and goes back to its place when that part returns. |
 | Memory | Stickybase itself used 3 to 4.5 MB with one note and 5 MB with three on Windows 11. It draws notes with WebView2, a part of Windows that Task Manager lists separately. Together they used about 60 MB with one note and 100 MB with three, a minute after starting. That differed a lot between test machines: 40 to 84 MB and 72 to 122 MB. Find or add needs about 25 MB more, and gives it back when you haven't opened it for 5 minutes. |
 | Processor | Almost nothing when you are not using it |

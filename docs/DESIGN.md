@@ -1,6 +1,6 @@
 # Stickybase: design and build plan
 
-Date: 31 December 2026. This describes version 1.4.0. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
+Date: 31 December 2026. This describes version 1.4.5. Windows 10 and Windows 11 have been tried on real computers. macOS is beta because nobody has tried it on a real Mac yet.
 
 ## Purpose
 
@@ -25,7 +25,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 | Links | An item with a web address has a button that opens it in the browser. |
 | Moving and resizing | Drag the top of the note to move it, or an edge or corner to resize it. A lock prevents accidental changes to position and size. Ticking still works when locked. |
 | Labels | A note can shrink to a small label that shows its name, how many items are left and whether one is late. A click opens it and dragging moves it. **Line up labels** puts all of them in a column. |
-| Phone | A copy of the notes someone picks goes in a folder they choose, and ticks that arrive in that folder are done on the notes. With Google Drive in between, a widget in the Claude app on an iPhone shows those notes. Off unless someone turns it on. |
+| Phone | A copy of the notes someone picks goes in a folder they choose, and what arrives in that folder is done on the notes: an item ticked, added or deleted. With Google Drive in between, a widget in the Claude app on an iPhone shows those notes. Off unless someone turns it on. |
 | Opacity | A slider from 100% down to 0% fades the background of a note, so that the wallpaper shows through. The text never fades. Notes start at 100%, which is fully solid. |
 | Colour | Presets plus a custom colour picker. Text switches between dark and light so it stays readable. |
 | Fonts | A few bundled fonts, any font installed on the computer, and adjustable text size, shown as a percentage of the normal size. |
@@ -41,7 +41,7 @@ Stickybase has failed, even if everything else works, if a note covers an app, d
 
 ### Not planned for now
 
-Pop-up reminders, a time of day, recurring tasks, sync between computers, writing or deleting items on a phone, an Android widget, accounts, images, Markdown and Linux. The app also never checks for updates by itself.
+Pop-up reminders, a time of day, recurring tasks, sync between computers, changing the text of an item or making a note on a phone, an Android widget, accounts, images, Markdown and Linux. The app also never checks for updates by itself.
 
 ### First run
 
@@ -80,7 +80,7 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 | `src-tauri/src/windows` | Opening, showing and hiding note windows |
 | `src-tauri/src/settings` | What the Settings page can do |
 | `src-tauri/src/find` | Find or add, and handing its changes to the notes |
-| `src-tauri/src/phone` | The copy for a phone, and the ticks that come back |
+| `src-tauri/src/phone` | The copy for a phone, and what the phone asks for |
 | `stickybase-widget` | The iPhone widget. It runs inside the Claude app and is not part of Stickybase itself. |
 | `src-tauri/src/shortcut` | The keys that open it from any app |
 | `src-tauri/src/info` | Opening Help and About, and the few web pages and files they link to |
@@ -188,8 +188,12 @@ Stickybase stays offline. It writes one file, `stickybase-notes.txt`, in a folde
 
 - **The copy** has only the picked notes. It is written again a few seconds after the last change, and only when something in it is different. It has at most 100,000 bytes. When there is more, finished items are left out first, and Settings says how many items did not fit.
 - **Marks are written as codes.** Google Drive hands a text file to Claude as Markdown and puts a backslash before some marks. In the copy every mark in a text is a code such as `\u0023`, which Drive leaves alone.
-- **A tick** is a new small file in the same folder, with the note, the place and the text of the item. Stickybase looks for these every 3 seconds, ticks the item in the note's own window, so that undo works, and removes the file. Anyone who can write in the folder can make such a file, so nothing in it is trusted: it can only tick an item that is there, on a note that was picked.
-- **The widget** shows a ticked item as done until a newer copy says so too. A colour that someone picks in it stays in the widget and is never written to the folder.
+- **A tick, a new item and a deleted item** are each a new small file in the same folder. Stickybase looks for these every 3 seconds, makes the change in the note's own window, so that undo works, and removes the file. Anyone who can write in the folder can make such a file, so nothing in it is trusted: it can only change a note that was picked, and a new item is one line of at most 1,000 characters.
+- **Nothing is added or deleted twice.** A tick can safely be done again, but a second "milk" would be wrong, and Google Drive can deliver a file twice. So every new or deleted item has its own number. Stickybase saves that number together with the note, in one write, and skips a file whose number it knows. The file goes only after that write, so a power cut can't lose the item either. It keeps the last 500 numbers, also after a restart.
+- **When it can't be done.** While someone drags an item in the note, or is halfway through a character that takes several keys, the file waits. It also waits when a new item finds the note full. An item to delete must still have the same text. If it was changed on the computer, it stays.
+- **The widget** shows a change at once and keeps showing it until a newer copy settles it. For a tick that is the tick itself. For a new or deleted item it is the number, which is why the copy lists the last 100. The buttons for adding and deleting are only there when the copy has that list, so an older Stickybase never gets files it doesn't know.
+- **The keyboard** in the widget is made of buttons, because iOS doesn't open its own keyboard in a widget.
+- **A colour** that someone picks in the widget stays there and is never written to the folder.
 
 iOS decides when a widget may look for changes. The widget asks for every 15 minutes, and up to an hour is normal.
 
@@ -411,7 +415,7 @@ Measured on 26 to 30 December 2026 on GitHub's Windows 11 (build 26200) and Wind
 | White flashes while a note opens, solid or see-through | None, on both machines |
 | Memory of a see-through note, reserved | 4 to 11 MB more than the same note when solid |
 | The tip on the very first note | There at the first start, gone after its cross or a restart |
-| Notes on an iPhone, with Google Drive and the widget | On one real iPhone with the owner's laptop, notes arrived and ticks went both ways. A change took about a minute to reach the phone with the round arrow |
+| Notes on an iPhone, with Google Drive and the widget | On one real iPhone with the owner's laptop, notes arrived and ticks went both ways. A change took about a minute to reach the phone with the round arrow. Adding and deleting have not been tried on a real iPhone yet |
 | Several monitors, screen readers | Not tested |
 
 The macOS build is labelled as beta until someone has run the desktop checks on a real Mac.

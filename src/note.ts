@@ -13,7 +13,8 @@ import { stylePanel } from "./style-panel";
 
 /** What a note asks the app to do. */
 export interface Actions {
-  save(content: Content): Promise<void>;
+  /** `settled` has the numbers of what a phone asked for and what is now in it. */
+  save(content: Content, settled: string[]): Promise<void>;
   newNote(): void;
   delete(): Promise<boolean>;
   undoDelete(): Promise<boolean>;
@@ -114,6 +115,10 @@ export class NoteEditor {
   /** The choice of a date that is open, and the item it is for. */
   private dates?: { choice: HTMLElement; row: HTMLElement; cursor: [number, number] };
   private saveTimer?: number;
+  /** The numbers of what a phone asked for and this note did, so that nothing happens twice. */
+  private readonly asked = new Set<string>();
+  /** Those that go along with the next save. */
+  private settled: string[] = [];
   private closeTimer?: number;
   private foundTimer?: number;
   private copiedTimer?: number;
@@ -523,15 +528,31 @@ export class NoteEditor {
     if (this.saveTimer === undefined) return;
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
-    await this.actions.save(this.read());
+    await this.send();
+  }
+
+  private send(): Promise<void> {
+    return this.actions.save(this.read(), this.settled.splice(0));
   }
 
   /** Does what "Find or add" or a phone asks, as a step that can be undone here. Gives a problem or null. */
   apply(change: Change): Problem | null {
     if (this.blocked || this.isDeleted()) return "note-gone";
+    const id = change.do === "tick" ? undefined : change.id;
+    if (id && this.asked.has(id)) return null;
     if (this.isBusy()) return "busy";
     this.before = this.cursor();
+    const problem = this.make(change);
+    if (id && !problem) {
+      this.asked.add(id);
+      this.settled.push(id);
+    }
+    return problem;
+  }
+
+  private make(change: Change): Problem | null {
     if (change.do === "add") return this.items.put(change.text) ? null : "full";
+    if (change.do === "delete") return this.items.drop(change, change.done) ? null : "item-gone";
     return this.items.tick(change, change.done) ? null : "item-gone";
   }
 
@@ -840,7 +861,7 @@ export class NoteEditor {
     // The newest typing must be in the note that can be brought back.
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
-    await this.actions.save(this.read());
+    await this.send();
     if (!(await this.actions.delete())) return;
     if (this.panel) this.togglePanel();
     if (this.isBlank()) return this.actions.close();

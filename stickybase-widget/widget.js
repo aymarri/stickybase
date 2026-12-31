@@ -1,6 +1,6 @@
 // Stickybase: 1 note from the copy that Stickybase keeps in Google Drive, with Done on each open item.
-// A tap on Done makes 1 new tick file, which Stickybase picks up. Nothing else in Drive changes.
-const COPY = "stickybase-notes.txt", TICK = "stickybase-tick-", KEEP = 39, ROOM = 40000, HOUR = 3600000, OLD = 3 * HOUR, WAIT = 600000, OPEN = 180000;
+// Done, Add and Delete each make 1 new small file, which Stickybase picks up. Nothing else in Drive changes.
+const COPY = "stickybase-notes.txt", TICK = "stickybase-tick-", ADD = "stickybase-add-", DELETE = "stickybase-delete-", KEEP = 39, ROOM = 40000, HOUR = 3600000, OLD = 3 * HOUR, WAIT = 600000, OPEN = 180000, LONGEST = 60;
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" }, LEFT = { maxWidth: "infinity", frameAlign: "leading" }, P = { privacy: true };
 const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widget.settings).map(([key, s]) => [key, s.default]));
 const count = (n, one, many = one + "s") => n + " " + (+n === 1 ? one : many);
@@ -68,7 +68,7 @@ const notesOf = d => {
   const all = d.notes.filter(n => n && Number.isInteger(n.id)).slice(0, 60).map(n => {
     const items = (Array.isArray(n.items) ? n.items : []).filter(x => x && Number.isInteger(x.index) && str(x.text))
       .map(x => ({ index: x.index, kind: x.kind === "text" ? "text" : "tick", text: x.text, done: x.done === true, due: str(x.due) }));
-    return { id: n.id, title: str(n.title), sub: str(n.subheading), colour: str(n.colour), items, more: Number(n.leftOut) || 0 };
+    return { id: n.id, title: str(n.title), sub: str(n.subheading), colour: str(n.colour), items, more: Number(n.leftOut) || 0, full: n.full === true };
   });
   // Open items first. What does not fit is counted.
   for (const n of all) n.items = [...n.items.filter(x => !x.done), ...n.items.filter(x => x.done)];
@@ -92,6 +92,25 @@ const tickedOf = (s, note) => {
   }
   return hit;
 };
+// ADDED AND DELETED here: shown at once, until a copy says that this very one is settled. Each has a number of its own, so that Stickybase does it once.
+const asksOf = (s, note, kind) => (s.asks ?? []).filter(k => k.note === note.id && k.kind === kind);
+const numberOf = ctx => ctx.now + "-" + Math.floor(Math.random() * 1000000);
+const shownOf = (s, note) => {
+  const gone = new Set();
+  for (const k of asksOf(s, note, "delete")) {
+    const twins = note.items.filter(x => x.text === k.text && !gone.has(x)), at = twins.find(x => x.index === k.index), like = twins.filter(x => x.done === k.done);
+    // In a newer copy a ticked item can have another place, and its twin the old one.
+    const x = k.copied === s.copied ? at : like.find(x => x.index === k.index) ?? like[0] ?? at ?? twins[0];
+    if (x) gone.add(x);
+  }
+  const left = note.items.filter(x => !gone.has(x)), fresh = asksOf(s, note, "add").map(k => ({ index: "new" + k.id, kind: "tick", text: k.text, done: false, due: "", fresh: true }));
+  return { ...note, items: [...left.filter(x => !x.done), ...fresh, ...left.filter(x => x.done)] };
+};
+// THE KEYBOARD. iOS opens none in a widget, so each key is a button.
+const LETTERS = ["ABCDEFG", "HIJKLMN", "OPQRSTU", "VWXYZ"], MARKS = ["1234567", "890.,-'", "!?&+/()", ":%\u20ac\u00a3#"];
+const neat = v => { const w = v.replace(/\s+/g, " ").trim(); return w.charAt(0).toUpperCase() + w.slice(1); };
+const write = (ctx, change) => { const s = ctx.state; s.draft = change(s.draft ?? "").slice(0, LONGEST); if (s.typing) s.typing = { ...s.typing, sent: false, until: ctx.now + OPEN }; };
+
 const nameOf = n => n.title || n.sub || "Note";
 // Edit Widget can name a note: by its title, its subheading, its first item, or its number in the list.
 const noteOf = ctx => {
@@ -99,7 +118,26 @@ const noteOf = ctx => {
   if (!q) return notes.find(n => n.id === pick) ?? notes[0];
   return notes.find(n => low(n.title) === q) ?? notes.find(n => low(n.sub) === q) ?? notes.find(n => low(n.title).startsWith(q)) ?? notes.find(n => low(n.items[0]?.text).startsWith(q)) ?? (/^\d+$/.test(q) ? notes[q - 1] : undefined);
 };
-const pickingOf = ctx => { const p = ctx.state.picking; return !!p && p.family === ctx.family && p.until > ctx.now && p.note === noteOf(ctx)?.id; };
+// The palette, the keyboard and deleting: 1 of them at a time, open in this size alone, and each closes by itself.
+const isOpen = (ctx, mode) => { const p = ctx.state[mode]; return !!p && p.family === ctx.family && p.until > ctx.now && p.note === noteOf(ctx)?.id; };
+const turn = (ctx, mode, more) => {
+  const s = ctx.state, note = noteOf(ctx), open = note && !isOpen(ctx, mode);
+  // Deleting leaves the palette open, so that its button stays under the finger.
+  if (mode !== "wiping") s.picking = s.typing = null;
+  s.wiping = s.armed = null;
+  if (open) s[mode] = { note: note.id, family: ctx.family, until: ctx.now + OPEN, ...more };
+};
+// Makes 1 new file beside the copy. False when iOS wants a second tap, which must send the very same.
+const leave = async (ctx, armed, title, body) => {
+  const s = ctx.state;
+  if (!s.folder) throw new Error("The folder of the copy is not known");
+  try {
+    await connector.call("create_file", { title: title + ".txt", parentId: s.folder, contentMimeType: "text/plain", disableConversionToGoogleType: true, textContent: JSON.stringify(body) });
+  } catch (e) { if (!e.confirm) throw e; s.armed = { ...armed, until: ctx.now + 20000 }; return false; }
+  s.armed = null;
+  return true;
+};
+const armedFor = (ctx, act, note, index) => { const a = ctx.state.armed; return a && (a.act ?? "done") === act && a.note === note && a.index === index && a.until > ctx.now ? a : null; };
 // About how wide a text is at font 15, a little too wide rather than too narrow.
 const wide15 = v => [...v].reduce((w, k) => w + 15 * (/[ iljtfrI.,:;'!|()-]/.test(k) ? 0.35 : /[mwMW@%]/.test(k) ? 0.95 : /[A-Z0-9]/.test(k) ? 0.7 : k.codePointAt(0) > 0x2e7f ? 1.3 : 0.58), 0);
 const keepColour = (ctx, note, colour) => {
@@ -108,40 +146,72 @@ const keepColour = (ctx, note, colour) => {
   s.colours = Object.fromEntries(Object.entries(colours).slice(-100)); if (s.picking) s.picking = { ...s.picking, until: ctx.now + OPEN };
 };
 const lookOf = ctx => {
-  const s = ctx.state, note = noteOf(ctx), hit = note ? tickedOf(s, note) : new Set(), ticks = note ? note.items.filter(isTick) : [];
+  const s = ctx.state, raw = noteOf(ctx), note = raw && shownOf(s, raw), hit = raw ? tickedOf(s, { ...raw, items: note.items.filter(x => !x.fresh) }) : new Set(), ticks = note ? note.items.filter(isTick) : [];
   return { note, hit, total: ticks.length, open: ticks.filter(x => !hit.has(x)) };
 };
 
 widget = {
   layout: 2,
   settings: { title: { title: "Title", type: "text", default: "" } },
-  initialState: { notes: [], pick: 0, ticks: [], folder: "", copied: 0, missing: false, at: 0, armed: null, colours: {}, picking: null },
+  initialState: { notes: [], pick: 0, ticks: [], folder: "", copied: 0, missing: false, at: 0, armed: null, colours: {}, picking: null, asks: [], can: false, typing: null, draft: "", wiping: null },
   refreshMinutes: 15,
-  leftOut: { small: ["refresh", "palette", "paint", "custom", "blend"], medium: ["custom", "blend"] },
+  leftOut: { small: ["refresh", "palette", "paint", "custom", "blend", "keyboard", "type", "space", "erase", "marks", "add", "deleting", "remove"], medium: ["custom", "blend", "keyboard", "type", "space", "erase", "marks", "add", "deleting", "remove"] },
   async load(ctx) {
     const s = ctx.state;
     const { data: found } = await connector.call("search_files", { query: "title = '" + COPY + "' and owner = 'me'", orderBy: "modifiedTime desc", pageSize: 5, excludeContentSnippets: true });
     if (!found || typeof found !== "object" || (found.files !== undefined && !Array.isArray(found.files))) throw new Error("search_files gave another shape");
     const file = (found.files ?? []).find(x => x && x.id && x.title === COPY && !x.trashed);
-    if (!file) { s.missing = true; s.notes = []; s.ticks = []; s.at = ctx.now; return; }
+    if (!file) { s.missing = true; s.notes = []; s.ticks = []; s.asks = []; s.at = ctx.now; return; }
     const { data: read } = await connector.call("read_file_content", { fileId: file.id });
     // Drive gives an empty text for a file that is seconds old. The last notes then stay.
     if (typeof read?.fileContent !== "string" || !read.fileContent.trim()) throw new Error("Drive has not read the copy yet");
     const copy = readCopy(read.fileContent), notes = notesOf(copy), copied = Number(copy.copied) || 0;
     s.ticks = s.ticks.filter(stillWaits(notes, copied));
+    // Only a Stickybase that can add and delete says what is settled. After a day without an answer, the copy is right.
+    const settled = new Set(Array.isArray(copy.settled) ? copy.settled : []);
+    s.can = Array.isArray(copy.settled);
+    s.asks = (s.asks ?? []).filter(k => !settled.has(k.id) && copied * 1000 <= k.at + DAY && notes.some(n => n.id === k.note));
     for (const n of notes) { const hit = tickedOf(s, n); n.items = [...n.items.filter(x => !hit.has(x)), ...n.items.filter(x => hit.has(x))]; }
     s.notes = notes; s.copied = copied; s.folder = file.parentId ?? ""; s.missing = false; s.at = ctx.now;
   },
   timeline(ctx) {
     const s = ctx.state, midnight = new Date(ctx.now).setHours(24, 0, 1);
-    return [s.armed?.until, s.picking?.until, midnight].filter(x => x > ctx.now).sort((a, b) => a - b)
-      .map(at => ({ at, state: { armed: s.armed?.until > at ? s.armed : null, picking: s.picking?.until > at ? s.picking : null } }));
+    const later = (x, at) => (x?.until > at ? x : null);
+    return [s.armed?.until, s.picking?.until, s.typing?.until, s.wiping?.until, midnight].filter(x => x > ctx.now).sort((a, b) => a - b)
+      .map(at => ({ at, state: { armed: later(s.armed, at), picking: later(s.picking, at), typing: later(s.typing, at), wiping: later(s.wiping, at) } }));
   },
   actions: {
     async refresh(ctx) { await widget.load(ctx); },
     next(ctx) { const { notes } = ctx.state, i = notes.indexOf(noteOf(ctx)); if (notes.length) ctx.state.pick = notes[(i + 1) % notes.length].id; },
-    // The palette is open in this size alone, and closes by itself.
-    palette(ctx) { const s = ctx.state, note = noteOf(ctx); s.picking = !note || pickingOf(ctx) ? null : { note: note.id, family: ctx.family, until: ctx.now + OPEN, mix: isMix(s.colours?.[note.id]) }; },
+    palette(ctx) { turn(ctx, "picking", { mix: isMix(ctx.state.colours?.[noteOf(ctx)?.id]) }); },
+    keyboard(ctx) { turn(ctx, "typing"); },
+    deleting(ctx) { turn(ctx, "wiping"); },
+    type(ctx, a) { write(ctx, v => v + a.key); },
+    space(ctx) { write(ctx, v => (v && !v.endsWith(" ") ? v + " " : v)); },
+    erase(ctx) { write(ctx, v => v.slice(0, -1)); },
+    marks(ctx) { const s = ctx.state; if (s.typing) s.typing = { ...s.typing, marks: !s.typing.marks, until: ctx.now + OPEN }; },
+    async add(ctx, a) {
+      const s = ctx.state, note = s.notes.find(n => n.id === a.note), text = neat(s.draft ?? "");
+      if (!text || !note || note.full || !s.can) return;
+      const before = armedFor(ctx, "add", note.id, text), id = before?.id ?? numberOf(ctx);
+      if (!await leave(ctx, { act: "add", note: note.id, index: text, id }, ADD + note.id + "-" + id, { id, note: note.id, text })) return;
+      s.asks = [...(s.asks ?? []), { kind: "add", id, note: note.id, text, at: ctx.now }].slice(-40); s.draft = "";
+      if (s.typing) s.typing = { ...s.typing, sent: true, until: ctx.now + OPEN };
+    },
+    // The first tap only asks. The second one deletes.
+    async remove(ctx, a) {
+      const s = ctx.state, note = s.notes.find(n => n.id === a.note), shown = note && shownOf(s, note), x = shown?.items.find(x => x.index === a.index && x.text === a.text);
+      if (!x || x.fresh || !s.can) return;
+      if (s.wiping) s.wiping = { ...s.wiping, until: ctx.now + OPEN };
+      const before = armedFor(ctx, "delete", note.id, x.index);
+      if (!before) { s.armed = { act: "delete", note: note.id, index: x.index, sure: true, until: ctx.now + 10000 }; return; }
+      const id = before.id ?? numberOf(ctx), done = tickedOf(s, { ...note, items: shown.items.filter(y => !y.fresh) }).has(x);
+      if (!await leave(ctx, { act: "delete", note: note.id, index: x.index, id }, DELETE + note.id + "-" + id, { id, note: note.id, index: x.index, text: x.text, done })) return;
+      s.asks = [...(s.asks ?? []), { kind: "delete", id, note: note.id, index: x.index, text: x.text, done, copied: s.copied, at: ctx.now }].slice(-40);
+      // Its tick goes too, or a twin would look ticked.
+      const mine = k => k.note === note.id && k.text === x.text, tick = x.done ? null : s.ticks.find(k => mine(k) && k.index === x.index) ?? (done ? s.ticks.find(mine) : null);
+      if (tick) s.ticks = s.ticks.filter(k => k !== tick);
+    },
     // From the ready colors to the rows for mixing, and back.
     custom(ctx) { const s = ctx.state; if (s.picking) s.picking = { ...s.picking, mix: !s.picking.mix, until: ctx.now + OPEN }; },
     blend(ctx, a) { if (isMix(a.colour)) keepColour(ctx, a.note, a.colour); },
@@ -149,39 +219,40 @@ widget = {
     async done(ctx, a) {
       const s = ctx.state, note = s.notes.find(n => n.id === a.note), x = note?.items.find(x => x.index === a.index && x.text === a.text);
       if (!x || !isTick(x) || tickedOf(s, note).has(x)) return;
-      if (!s.folder) throw new Error("The folder of the copy is not known");
       // The second tap must send the very same input, so the time of the first tap is kept.
-      const again = s.armed?.note === note.id && s.armed.index === x.index && s.armed.until > ctx.now, at = again ? s.armed.at : ctx.now;
-      try {
-        await connector.call("create_file", { title: TICK + note.id + "-" + x.index + "-" + at + ".txt", parentId: s.folder, contentMimeType: "text/plain", disableConversionToGoogleType: true, textContent: JSON.stringify({ note: note.id, index: x.index, text: x.text }) });
-      } catch (e) { if (!e.confirm) throw e; s.armed = { note: note.id, index: x.index, at, until: ctx.now + 20000 }; return; }
+      const at = armedFor(ctx, "done", note.id, x.index)?.at ?? ctx.now;
+      if (!await leave(ctx, { act: "done", note: note.id, index: x.index, at }, TICK + note.id + "-" + x.index + "-" + at, { note: note.id, index: x.index, text: x.text })) return;
       const tick = { note: note.id, index: x.index, text: x.text, at };
       tick.had = note.items.filter(y => y.done && y.text === x.text).length + s.ticks.filter(k => same(k, tick)).length;
-      s.ticks = [...s.ticks, tick].slice(-60); s.armed = null;
+      s.ticks = [...s.ticks, tick].slice(-60);
     },
   },
   render(ctx) {
     const f = ctx.family, s = ctx.state, small = f === "small", medium = f === "medium", wide = f === "extraWide", xl = f === "extraLarge", big = !small && !medium;
-    const { note, hit, open, total } = lookOf(ctx), own = s.colours?.[note?.id], c = colorsOf(note?.colour, own), picking = pickingOf(ctx), mixing = picking && !!s.picking.mix && f !== "medium", today = dayOf(ctx.now, ctx.timeZone), fixed = !!str(settingsOf(ctx).title);
+    const { note, hit, open, total } = lookOf(ctx), own = s.colours?.[note?.id], c = colorsOf(note?.colour, own), picking = isOpen(ctx, "picking"), typing = big && isOpen(ctx, "typing"), wiping = big && isOpen(ctx, "wiping"), mixing = picking && !!s.picking.mix && f !== "medium", today = dayOf(ctx.now, ctx.timeZone), fixed = !!str(settingsOf(ctx).title);
     const root = { containerBackground: { linear: [c.ground, c.ground] }, tint: c.ink, color: c.ink, design: "rounded", padding: 4, ...FULL };
     const t = (v, font, weight, o = {}) => Text(String(v), { font, weight, color: c.ink, lineLimit: 1, ...o }), quiet = (v, font = 15, o = {}) => t(v, font, "regular", { color: c.gray, ...o });
     const round = (icon, label, action, o) => Button({ action }, Icon(icon, { label, font: 17, color: c.gray, width: 32, height: 32, ...o }));
     // With more than 1 note, its name goes on to the next one.
-    const name = (v, font, o) => { const more = !fixed && s.notes.length > 1, words = t(more && !small ? v + " ›" : v, font, "bold", { ...P, accentable: true, minScale: small ? 1 : 0.8, height: 32, ...LEFT, ...o }), slot = small ? { width: 68 } : medium ? { width: 108 } : LEFT;
+    const name = (v, font, o, whole) => { const more = !fixed && s.notes.length > 1, words = t(more && !small ? v + " ›" : v, font, "bold", { ...P, accentable: true, minScale: small ? 1 : 0.8, height: 32, ...LEFT, ...o }), slot = whole ? LEFT : small ? { width: 68 } : medium ? { width: 108 } : LEFT;
       return more ? HStack({ spacing: 0, ...LEFT }, Button({ action: "next", ...slot }, words), Spacer({ minLength: 0 })) : words; };
-    if (!note || !note.items.length) {
+    const plus = o => (big && s.can && note ? round("plus", "Add", "keyboard", o) : null);
+    if (!note || (!note.items.length && !typing)) {
       const [head, line, icon] = note ? [note.more ? "Too long" : "Empty note", nameOf(note), "note"] : s.missing ? ["No notes yet", "Google Drive", "note"] : s.notes.length ? ["Not found", str(settingsOf(ctx).title), "note"]
         : ctx.loadError ? ["No notes now", "Not loaded", "cloud-slash"] : !s.at ? ["Opening", "Your note", "note"] : ["None picked", "Phone notes", "note"];
       return VStack({ ...root, align: "leading", spacing: 4 },
-        HStack({ align: "top", spacing: 8, maxWidth: "infinity" }, Icon(icon, { font: 28, style: "duotone", color: c.ink, fill: c.key }), Spacer(), small ? null : round("arrow-clockwise", "Refresh", "refresh", { frameAlign: "topTrailing" })),
-        Spacer(), quiet(line, 15, note || s.notes.length ? P : {}), s.notes.length > 1 && note ? name(head, small ? 17 : 28) : t(head, small ? 17 : 28, "bold", { accentable: true }));
+        HStack({ align: "top", spacing: 8, maxWidth: "infinity" }, Icon(icon, { font: 28, style: "duotone", color: c.ink, fill: c.key }), Spacer(), plus(), small ? null : round("arrow-clockwise", "Refresh", "refresh", { frameAlign: "topTrailing" })),
+        Spacer(), quiet(line, 15, note || s.notes.length ? P : {}), s.notes.length > 1 && note ? name(head, small ? 17 : 28, {}, true) : t(head, small ? 17 : 28, "bold", { accentable: true }));
     }
     const size = small ? 15 : 13;
     const when = x => { const n = dayOf(x.due, ctx.timeZone) - today; return isNaN(n) ? null : { late: n < 0, words: n < 0 ? count(-n, "day") + " late" : !n ? "Today" : n === 1 ? "Tomorrow" : sayDay(today + n, ctx.locale) }; };
     const key = (x, o) => {
-      const on = s.armed?.note === note.id && s.armed.index === x.index && s.armed.until > ctx.now;
+      const on = !!armedFor(ctx, "done", note.id, x.index);
       return Button({ action: "done", args: { note: note.id, index: x.index, text: x.text } }, t(on ? "Tap again" : "Done", size, "semibold", { color: on ? c.ground : c.ink, background: on ? c.ink : c.key, clip: "capsule", width: 88, height: 32, ...o }));
     };
+    const bin = x => { const on = armedFor(ctx, "delete", note.id, x.index);
+      return Button({ action: "remove", args: { note: note.id, index: x.index, text: x.text } }, t(on ? (on.sure ? "Sure?" : "Tap again") : "Delete", size, "semibold", { color: on ? c.ground : c.ink, background: on ? c.red : c.key, clip: "capsule", width: 88, height: 32 })); };
+    const sent = o => quiet("Sent", size, { width: 88, height: 32, ...o });
     const ticked = o => HStack({ spacing: 6, width: 88, height: 32, ...o }, Icon("check", { font: 17, weight: "semibold", color: c.gray }), quiet("Done", size));
     const words = (x, lines) => { const gone = hit.has(x), due = !gone && when(x);
       return VStack({ align: "leading", spacing: medium ? 0 : 4, ...LEFT }, t(str(x.text), size, gone || !isTick(x) ? "regular" : "semibold", { ...P, color: gone ? c.muted : c.ink, lineLimit: due || small ? lines : 3, textAlign: "leading", ...LEFT }),
@@ -191,8 +262,8 @@ widget = {
     const room = ctx.height - 68 - (xl ? (mixing ? 250 : picking ? 144 : 174) : f === "large" ? (mixing ? 226 : picking ? 116 : 32) : wide ? 6 : 0), n = small ? 1 : medium ? 2 : f === "large" ? (mixing ? 1 : picking ? 3 : 4) : xl && mixing ? 4 : 5, h = Math.floor(room / n) - (small ? 0 : 1);
     const ruled = (id, part) => VStack({ spacing: 0, maxWidth: "infinity" }, part, Rectangle({ fill: c.line, height: 1, maxWidth: "infinity" }));
     const row = x => small
-      ? VStack({ align: "leading", spacing: 0, height: h, ...LEFT }, words(x, isTick(x) ? 2 : 4), Spacer({ minLength: 0 }), !isTick(x) ? null : hit.has(x) ? ticked({ width: undefined, ...LEFT }) : key(x, { width: undefined, maxWidth: "infinity" }))
-      : ruled(x.index, HStack({ spacing: 8, height: h, ...LEFT }, words(x, 2), !isTick(x) ? null : hit.has(x) ? ticked() : key(x)));
+      ? VStack({ align: "leading", spacing: 0, height: h, ...LEFT }, words(x, isTick(x) ? 2 : 4), Spacer({ minLength: 0 }), !isTick(x) ? null : x.fresh ? sent({ width: undefined, ...LEFT }) : hit.has(x) ? ticked({ width: undefined, ...LEFT }) : key(x, { width: undefined, maxWidth: "infinity" }))
+      : ruled(x.index, HStack({ spacing: 8, height: h, ...LEFT }, words(x, 2), x.fresh ? sent() : wiping ? bin(x) : !isTick(x) ? null : hit.has(x) ? ticked() : key(x)));
     const last = [note.more && note.more + " more on the laptop", old && "Copied " + span + " ago"].filter(Boolean);
     const foot = last.length ? VStack({ align: "leading", spacing: 2, height: h, ...LEFT }, last.map(v => quiet(v, 13, { ...LEFT, lineLimit: small ? 2 : 1, textAlign: "leading" }))) : null;
     const refresh = o => round("arrow-clockwise", "Refresh", "refresh", o);
@@ -212,11 +283,28 @@ widget = {
       big ? Button({ action: "custom", label: isMix(own) ? "Custom, chosen" : "Custom" }, pill("Custom", isMix(own), { width: 88 })) : null, big ? Spacer({ minLength: 0 }) : null, round("x", "Close", "palette", { frameAlign: "trailing" }));
     const sub = note.title && note.sub, state = f === "large" ? sub || left : "On this note";
     const list = List({ id: "note" + note.id, spacing: 0 }, Header({ height: 32, padding: { trailing: medium ? 72 : wide ? 36 : 0 } },
-      big ? quiet(state, 15, { ...P, contentTransition: "numericText", ...LEFT }) : name(nameOf(note), small ? 13 : 17)), note.items.map(row), foot && !small ? ruled("more", foot) : foot);
+      big ? quiet(wiping ? "Delete items" : state, 15, { ...P, contentTransition: "numericText", ...LEFT }) : name(nameOf(note), small ? 13 : 17), big && s.can ? round(wiping ? "x" : "trash", wiping ? "Stop deleting" : "Delete items", "deleting") : null), note.items.map(row), foot && !small ? ruled("more", foot) : foot);
     if (small) return VStack({ ...root, padding: { leading: 4, trailing: 4, bottom: 4 } }, list);
     if (medium && picking) return VStack({ ...root, spacing: 0, padding: { leading: 4, trailing: 4, bottom: 4 } }, chooser, Spacer({ minLength: 8 }), colours);
     if (medium) return ZStack({ ...root, align: "topTrailing", padding: { leading: 4, trailing: 4, bottom: 4 } }, list, HStack({ spacing: 4, height: 32 }, refresh(), palette({ frameAlign: "trailing" })));
-    const top = picking ? chooser : HStack({ spacing: 8, maxWidth: "infinity" }, name(nameOf(note), 20), wide ? null : refresh(), palette({ frameAlign: "trailing" }));
+    if (typing) {
+      const w = wide ? (ctx.width - 72) / 2 : ctx.width - 40, one = Math.floor((w - 48) / 7 * 10) / 10, many = n => n * one + (n - 1) * 8;
+      const face = (n, o) => ({ width: many(n), height: 36, background: c.key, cornerRadius: 10, ...o }), line = kids => HStack({ spacing: 8, ...LEFT }, kids), marks = !!s.typing?.marks, sheet4 = marks ? MARKS : LETTERS;
+      const letter = k => Button({ action: "type", args: { key: marks ? k : k.toLowerCase() } }, t(k, 20, "semibold", face(1))), again = armedFor(ctx, "add", note.id, neat(s.draft ?? ""));
+      const keys = VStack({ align: "leading", spacing: 8 }, sheet4.slice(0, 3).map(r => line([...r].map(letter))),
+        line([...[...sheet4[3]].map(letter), Button({ action: "erase" }, Icon("backspace", { label: "Erase", font: 17, weight: "semibold", color: c.ink, ...face(2) }))]),
+        line([Button({ action: "marks" }, t(marks ? "ABC" : "123", 17, "semibold", face(2))), Button({ action: "space" }, t("space", 17, "semibold", face(2))),
+          Button({ action: "add", args: { note: note.id }, hidden: note.full }, t(again ? "Tap again" : "Add", 17, "bold", face(3, { color: c.ground, background: c.ink })))]));
+      const draft = (s.draft ?? "").charAt(0).toUpperCase() + (s.draft ?? "").slice(1), long = draft.length > 22, bar = Rectangle({ fill: c.ink, width: 2, height: 24 });
+      const field = VStack({ spacing: 4, height: 42, ...LEFT },
+        HStack({ spacing: 2, height: 36, ...LEFT }, draft ? t(draft, long ? 15 : 20, "bold", { ...P, accentable: true, textAlign: "leading", lineLimit: long ? 2 : 1, minScale: 0.8 }) : null, long ? null : bar, draft ? null : quiet(note.full ? "This note is full" : s.typing?.sent ? "Added" : "New item", 20)), Rectangle({ fill: c.ink, height: 2, maxWidth: "infinity" }));
+      const head = HStack({ spacing: 8, height: 32, maxWidth: "infinity" }, t(nameOf(note), 20, "bold", { ...P, minScale: 0.8, ...LEFT }), quiet(left, 15, { ...P, fixedSize: true }), round("x", "Close", "keyboard"), palette({ frameAlign: "trailing" }));
+      // The last open items stay in sight, with the new ones at the end.
+      const last5 = [...note.items.filter(x => !hit.has(x))].slice(-5), rows = xl ? VStack({ spacing: 0, maxWidth: "infinity" }, Array.from({ length: 5 }, (_, i) => last5[i]).map(x => ruled("", HStack({ spacing: 8, height: 35, ...LEFT }, t(x ? str(x.text) : " ", x && wide15(x.text) > (x.fresh ? 250 : 290) ? 13 : 15, "semibold", { ...P, lineLimit: 2, lineGap: 0, textAlign: "leading", ...LEFT }), x?.fresh ? quiet("Sent", 13) : null)))) : null;
+      const pad = Spacer({ minLength: 0 });
+      return wide ? HStack({ ...root, spacing: 32 }, VStack({ ...FULL, align: "leading", spacing: 0 }, head, pad, field, pad, keys), VStack(FULL, list)) : VStack({ ...root, align: "leading", spacing: 0, ...(xl ? {} : { padding: { leading: 4, trailing: 4, bottom: 4 } }) }, head, rows, pad, field, pad, keys);
+    }
+    const top = picking ? chooser : HStack({ spacing: 8, maxWidth: "infinity" }, name(nameOf(note), 20), wide ? null : refresh(), plus(), palette({ frameAlign: "trailing" }));
     if (f === "large") return VStack({ ...root, spacing: 0, align: "leading", padding: { leading: 4, trailing: 4, bottom: 4 } }, top, picking ? VStack({ height: mixing ? 194 : 84, maxWidth: "infinity", frameAlign: "bottom" }, colours) : null, list);
     const hero = VStack({ align: "leading", spacing: 8, ...LEFT }, quiet(sub || "Still open", 15, { ...P, minScale: 0.87 }), t(!total ? "No tasks" : open.length ? count(open.length, "task") + " left" : "All done", 34, "bold", { ...P, contentTransition: "numericText" }),
       Progress({ value: total - open.length, total: Math.max(total, 1), tint: c.ink, ...P }), quiet(total - open.length + " of " + total + " done", 15, P));

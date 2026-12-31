@@ -573,3 +573,20 @@ fn going_back_to_a_copy_puts_no_note_back_on_the_phone() {
     let picked: Vec<bool> = board.notes.iter().map(|note| note.on_phone).collect();
     assert_eq!(picked, [false, true, true]);
 }
+
+#[test]
+fn only_the_newest_settled_numbers_are_kept() {
+    let mut board = Board::default();
+    assert!(serde_json::to_value(&board)
+        .unwrap()
+        .get("settled")
+        .is_none());
+    board.settle(["a".into(), "b".into(), "a".into()]);
+    assert_eq!(board.settled, ["a", "b"]);
+    board.settle((0..MAX_SETTLED).map(|i| i.to_string()));
+    assert_eq!(board.settled.len(), MAX_SETTLED);
+    assert_eq!(board.settled[0], "0");
+    // Going back to an older copy of the notes must not make a phone's file count again.
+    board.take_notes_from(Board::default());
+    assert_eq!(board.settled.len(), MAX_SETTLED);
+}

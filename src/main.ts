@@ -9,7 +9,7 @@ const root = document.getElementById("note")!;
 
 function open(view: NoteView): NoteEditor {
   return new NoteEditor(root, view, {
-    save: (content) => invoke("save_note", { content, generation: view.generation }),
+    save: (content, settled) => invoke("save_note", { content, generation: view.generation, settled }),
     newNote: () => void invoke("new_note"),
     delete: () => invoke("delete_note"),
     undoDelete: () => invoke("undo_delete"),

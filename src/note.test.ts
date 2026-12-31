@@ -994,6 +994,80 @@ describe("Find or add", () => {
     boxes()[1]!.dispatchEvent(new Event("compositionend", { bubbles: true }));
   });
 
+  const drop = (index: number, text: string, more: { done?: boolean; id?: string } = {}) =>
+    ({ do: "delete", index, text, done: false, id: "7-1", ...more }) as const;
+
+  it("deletes an item for a phone, and that can be undone in both ways", async () => {
+    const editor = open();
+    expect(editor.apply(drop(0, "Call the bank"))).toBeNull();
+    expect(texts(editor)).toEqual(["Buy milk", "Ask about fees"]);
+    root.querySelector<HTMLButtonElement>('[data-kind="undo"] button')!.click();
+    expect(editor.read()).toEqual(content());
+
+    editor.apply(drop(1, "Call the bank", { id: "7-2" }));
+    settle();
+    key(editor, "z");
+    expect(editor.read()).toEqual(content());
+  });
+
+  it("deletes nothing when the text has changed", () => {
+    const editor = open();
+    expect(editor.apply(drop(1, "Call the bank!"))).toBe("item-gone");
+    expect(editor.read()).toEqual(content());
+    expect(root.querySelector('[data-kind="undo"]')).toBeNull();
+  });
+
+  it("deletes the right one of two items with the same text", () => {
+    const editor = open(list("*Milk", "Eggs", "Milk"));
+    // By its tick first, because a ticked item can have moved.
+    editor.apply(drop(2, "Milk", { done: true }));
+    expect(editor.read().items.map((i) => [i.text, i.done])).toEqual([["Eggs", false], ["Milk", false]]);
+    const twins = open(list("Milk", "Eggs", "Milk", "Tea"));
+    twins.apply(drop(2, "Milk"));
+    expect(texts(twins)).toEqual(["Milk", "Eggs", "Tea"]);
+  });
+
+  it("does what has the same number only once, and tells that number with the save", async () => {
+    const editor = open(list("Milk", "Milk"));
+    const add = { do: "add", text: "Eggs", id: "7-1" } as const;
+    expect(editor.apply(add)).toBeNull();
+    expect(editor.apply(add)).toBeNull();
+    expect(editor.apply(drop(0, "Milk", { id: "7-2" }))).toBeNull();
+    expect(editor.apply(drop(0, "Milk", { id: "7-2" }))).toBeNull();
+    expect(texts(editor)).toEqual(["Milk", "Eggs"]);
+    await editor.flush();
+    expect(actions.save.mock.lastCall![1]).toEqual(["7-1", "7-2"]);
+    editor.apply({ ...add, id: "7-3" });
+    await editor.flush();
+    expect(actions.save.mock.lastCall![1]).toEqual(["7-3"]);
+    expect(texts(editor)).toEqual(["Milk", "Eggs", "Eggs"]);
+  });
+
+  it("does it later when it was busy or full, and does not count that as done", () => {
+    const editor = open(list(...Array.from({ length: 2000 }, () => "x")));
+    const add = { do: "add", text: "Milk", id: "7-1" } as const;
+    expect(editor.apply(add)).toBe("full");
+    boxes()[1]!.dispatchEvent(new Event("compositionstart", { bubbles: true }));
+    expect(editor.apply(drop(5, "x", { id: "7-2" }))).toBe("busy");
+    boxes()[1]!.dispatchEvent(new Event("compositionend", { bubbles: true }));
+    expect(editor.apply(drop(5, "x", { id: "7-2" }))).toBeNull();
+    expect(editor.apply(add)).toBeNull();
+    expect(texts(editor).at(-1)).toBe("Milk");
+  });
+
+  it("leaves the keyboard where it is when a phone deletes something else", () => {
+    const editor = open(list("one", "two", "three"));
+    type(boxes()[2]!, "!");
+    const box = boxes()[2]!;
+    const cursor = box.selectionStart;
+    editor.apply(drop(0, "one"));
+    expect(document.activeElement).toBe(box);
+    expect(box.selectionStart).toBe(cursor);
+    // The one with the keyboard goes: then it moves on, as with the cross.
+    editor.apply(drop(1, box.value, { id: "7-2" }));
+    expect(document.activeElement).toBe(boxes()[0]);
+  });
+
   it("shows where it is for a moment, with the keyboard in the item", () => {
     const editor = open();
     editor.point({ index: 1, text: "Call the bank" });

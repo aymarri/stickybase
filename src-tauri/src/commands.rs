@@ -55,8 +55,16 @@ pub fn load_note(window: WebviewWindow, app: State<'_, App>) -> Option<NoteView>
     })
 }
 
+/// `settled` has the numbers of what a phone asked for and what is now part of the note. They are
+/// saved together with it, so that a restart can't come in between and do it again.
 #[tauri::command]
-pub fn save_note(window: WebviewWindow, app: State<'_, App>, content: Content, generation: u64) {
+pub fn save_note(
+    window: WebviewWindow,
+    app: State<'_, App>,
+    content: Content,
+    generation: u64,
+    settled: Vec<String>,
+) {
     let Some(id) = id_of(window.label()) else {
         return;
     };
@@ -65,7 +73,11 @@ pub fn save_note(window: WebviewWindow, app: State<'_, App>, content: Content, g
     }
     let was_locked = app.note(id).map(|n| n.content.locked);
     let locked = content.locked;
-    if app.change(|board| board.set_content(id, content)) && was_locked != Some(locked) {
+    let saved = app.change(|board| {
+        board.settle(settled);
+        board.set_content(id, content)
+    });
+    if saved && was_locked != Some(locked) {
         let _ = desktop::set_locked(&window, locked);
     }
 }

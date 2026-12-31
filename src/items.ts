@@ -116,6 +116,14 @@ export class ItemList {
     return true;
   }
 
+  /** Deletes an item from another window, which can be undone here. False when it is not there. */
+  drop(at: At, done: boolean): boolean {
+    const row = this.find(at, (row) => isDone(row) === done);
+    if (!row) return false;
+    this.takeOut([row], "Item deleted from your phone", row.contains(document.activeElement));
+    return true;
+  }
+
   /** Puts the keyboard in an item, and that in the middle of the note. */
   point(at: At): void {
     const row = this.find(at);
@@ -340,18 +348,21 @@ export class ItemList {
     this.takeOut([row], textOf(row).value ? "Item deleted" : "");
   }
 
-  /** Removes rows, and offers to put them back when there is a message. */
-  private takeOut(rows: HTMLElement[], message: string): void {
+  /**
+   * Removes rows, and offers to put them back when there is a message. `here` is false when
+   * nobody did that on this note, so the keyboard has to stay where it is.
+   */
+  private takeOut(rows: HTMLElement[], message: string, here = true): void {
     const all = this.rows();
     const taken = rows.map((row) => ({ index: all.indexOf(row), item: itemOf(row) }));
     const gone = new Set(rows);
     const first = all.indexOf(rows[0]!);
     const next =
       all.slice(0, first).findLast((row) => !gone.has(row)) ?? all.slice(first).find((row) => !gone.has(row));
-    if (rows.length === 1) this.host.willRemove(textOf(rows[0]!));
+    if (rows.length === 1 && here) this.host.willRemove(textOf(rows[0]!));
     rows.forEach((row) => row.remove());
     this.host.changed();
-    if (next && rows.length === 1) focus(next);
+    if (next && rows.length === 1 && here) focus(next);
     if (!message) return;
     this.host.removed(message, () => {
       for (const { index, item } of taken) {

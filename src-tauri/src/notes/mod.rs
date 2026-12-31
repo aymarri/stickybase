@@ -15,8 +15,10 @@ const MAX_DELETED: usize = 10;
 /// Deleted notes are forgotten after 30 days.
 const KEEP_DELETED: i64 = 30 * 24 * 60 * 60;
 // Both limits are also in src/model.ts, so that a note never shows more than is saved.
-const MAX_ITEMS: usize = 2000;
+pub const MAX_ITEMS: usize = 2000;
 const MAX_TEXT: usize = 20_000;
+/// How many settled things from a phone to remember.
+const MAX_SETTLED: usize = 500;
 const DEFAULT_BACKGROUND: &str = "#ffe27a";
 const DEFAULT_FONT: &str = "Nunito";
 /// Command instead of Ctrl on a Mac.
@@ -335,6 +337,10 @@ pub struct Board {
     pub add_to: Option<u64>,
     #[serde(default, skip_serializing_if = "Phone::is_unused")]
     pub phone: Phone,
+    /// The numbers of what a phone asked for and what is settled, newest last. Its file can still
+    /// be there or come back, and must not count again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settled: Vec<String>,
     /// False until start at login has been set up once, so that turning it off sticks.
     #[serde(default)]
     pub startup_configured: bool,
@@ -357,6 +363,7 @@ impl Default for Board {
             find_keys: default_find_keys(),
             add_to: None,
             phone: Phone::default(),
+            settled: Vec::new(),
             startup_configured: false,
             last_id: 0,
         }
@@ -427,6 +434,17 @@ impl Board {
         };
         note.content = content.cleaned();
         true
+    }
+
+    /// Remembers that these are done, or can never be done.
+    pub fn settle(&mut self, ids: impl IntoIterator<Item = String>) {
+        for id in ids {
+            if !self.settled.contains(&id) {
+                self.settled.push(id);
+            }
+        }
+        let extra = self.settled.len().saturating_sub(MAX_SETTLED);
+        self.settled.drain(..extra);
     }
 
     /// Takes over where a note's window is. Returns true when that changed.
