@@ -10,10 +10,17 @@
 //!
 //! `copied` is in seconds since 1970. `index` is the item's place on the note, which goes back in
 //! a tick. `leftOut` is there only when not everything fitted.
+//!
+//! The connector reads a text file as if it were Markdown. It puts a `\` before marks like `*`,
+//! and nobody promises what it does with a link. So in the texts every mark is a code, such as
+//! `\u002a`. That is still ordinary JSON.
 
 use crate::notes::{Item, ItemKind, Note};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{
+    ser::{CharEscape, Formatter, Serializer},
+    Value,
+};
 use std::{
     fs, io,
     io::Write,
@@ -21,7 +28,7 @@ use std::{
 };
 
 const NAME: &str = "stickybase-notes.txt";
-/// A widget gets at most 256 KB at a time, and the marks in JSON can double on the way there.
+/// A widget gets at most 256 KB at a time, and the text grows a little on the way there.
 const MAX_SIZE: usize = 100_000;
 /// Nobody reads more than this of a title on a phone.
 const MAX_TITLE: usize = 200;
@@ -131,8 +138,59 @@ impl<'a> PhoneItem<'a> {
     }
 }
 
+/// Writes JSON with a code for every mark in a text, and for all but the first of some spaces.
+struct Coded;
+
+impl Coded {
+    fn code<W: ?Sized + Write>(writer: &mut W, letter: char) -> io::Result<()> {
+        write!(writer, "\\u{:04x}", letter as u32)
+    }
+}
+
+impl Formatter for Coded {
+    fn write_string_fragment<W: ?Sized + Write>(
+        &mut self,
+        writer: &mut W,
+        fragment: &str,
+    ) -> io::Result<()> {
+        let mut before = ' ';
+        for letter in fragment.chars() {
+            if letter.is_ascii_punctuation() || (letter == ' ' && before == ' ') {
+                Self::code(writer, letter)?;
+            } else {
+                write!(writer, "{letter}")?;
+            }
+            before = letter;
+        }
+        Ok(())
+    }
+
+    fn write_char_escape<W: ?Sized + Write>(
+        &mut self,
+        writer: &mut W,
+        escape: CharEscape,
+    ) -> io::Result<()> {
+        let letter = match escape {
+            CharEscape::Quote => '"',
+            CharEscape::ReverseSolidus => '\\',
+            CharEscape::Solidus => '/',
+            CharEscape::Backspace => '\u{8}',
+            CharEscape::FormFeed => '\u{c}',
+            CharEscape::LineFeed => '\n',
+            CharEscape::CarriageReturn => '\r',
+            CharEscape::Tab => '\t',
+            CharEscape::AsciiControl(byte) => byte.into(),
+        };
+        Self::code(writer, letter)
+    }
+}
+
 fn json(value: &impl Serialize) -> String {
-    serde_json::to_string(value).expect("text and numbers can always be written")
+    let mut bytes = Vec::new();
+    value
+        .serialize(&mut Serializer::with_formatter(&mut bytes, Coded))
+        .expect("text and numbers can always be written");
+    String::from_utf8(bytes).expect("only whole letters were written")
 }
 
 fn size(value: &impl Serialize) -> usize {
@@ -230,6 +288,20 @@ mod tests {
             }])
         );
         assert_eq!(value(&Content::of(&[])), json!([]));
+    }
+
+    #[test]
+    fn marks_are_codes_so_that_google_drive_leaves_them_alone() {
+        let text =
+            " *a*  b_c \\ \"d\" <e>&amp; https://x.org/#1 [f](g)\t~~h~~ caf\u{e9} \u{2615}\n";
+        let note = note(|content| content.items = vec![item(text, false)]);
+        let content = Content::of(&[note]);
+        assert_eq!(value(&content)[0]["items"][0]["text"], text);
+        assert!(content.notes.contains("caf\u{e9} \u{2615}\\u000a"));
+        // Outside the codes, only the marks of JSON itself are left.
+        let marks = |c: char| c.is_ascii_punctuation() && !r#"\{}[]":,"#.contains(c);
+        assert!(!content.notes.contains(marks), "{}", content.notes);
+        assert!(!content.notes.contains("  "));
     }
 
     #[test]
