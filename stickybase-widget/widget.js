@@ -1,101 +1,182 @@
-// Stickybase test: a note from Google Drive, with Done on each line. A tap makes 1 new tick file, and changes nothing else.
-const NOTE = "stickybase-test-note.txt", TICK = "stickybase-tick-", KEEP = 30;
-const GROUND = "#2B2A3D", SLIP = "#3F3D5A", WELL = "#232231", KEY = "#5C5985", INK = "#F1F0FA", GRAY = "#F1F0FAB3", MUTED = "#F1F0FA99", LILAC = "#C6C1F7";
+// Stickybase: 1 note from the copy that Stickybase keeps in Google Drive, with Done on each open item.
+// A tap on Done makes 1 new tick file, which Stickybase picks up. Nothing else in Drive changes.
+const COPY = "stickybase-notes.txt", TICK = "stickybase-tick-", KEEP = 39, ROOM = 40000, HOUR = 3600000, OLD = 3 * HOUR, WAIT = 600000;
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" }, LEFT = { maxWidth: "infinity", frameAlign: "leading" }, P = { privacy: true };
-const root = { containerBackground: { linear: [GROUND, GROUND] }, tint: LILAC, color: INK, design: "rounded", lineGap: 3, padding: 0, ...FULL };
-const t = (s, font, weight, o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
+const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widget.settings).map(([key, s]) => [key, s.default]));
 const count = (n, one, many = one + "s") => n + " " + (+n === 1 ? one : many);
+const str = v => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
 
-// The local time with its offset: "2026-12-31T14:05:09+01:00"
-const stamp = ms => {
-  const off = -new Date(ms).getTimezoneOffset(), two = n => String(Math.floor(Math.abs(n))).padStart(2, "0");
-  return new Date(ms + off * 60000).toISOString().slice(0, 19) + (off < 0 ? "-" : "+") + two(off / 60) + ":" + two(off % 60);
+const DAY = 86400000;
+const dayAt = (year, month, day) => Date.UTC(year, month - 1, day) / DAY;
+const FORMATS = new Map(), formatOf = (locale, options) => { const key = locale + JSON.stringify(options); if (!FORMATS.has(key)) FORMATS.set(key, new Intl.DateTimeFormat(locale, options)); return FORMATS.get(key); };
+const dayOf = (when, zone) => {
+  if (typeof when === "string" && /^\d{4}-\d{2}-\d{2}([T ][\d:.]+)?$/.test(when)) return dayAt(+when.slice(0, 4), +when.slice(5, 7), +when.slice(8, 10));
+  if (typeof when === "number" && Math.abs(when) < 1e7) return when;
+  const date = new Date(typeof when === "number" && when >= 1e9 && when < 4e9 ? when * 1000 : when ?? NaN), p = {};
+  if (isNaN(date)) return NaN;
+  for (const { type, value } of formatOf("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(date)) p[type] = +value;
+  return dayAt(p.year, p.month, p.day);
 };
-// The first line is the title. The same line twice gets 2 ids.
-const parse = text => {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map(x => x.trim()).filter(Boolean), seen = {};
-  return { title: lines[0] ?? "", items: lines.slice(1).map(name => { seen[name] = (seen[name] ?? 0) + 1; return { id: name + "#" + seen[name], name }; }) };
+const sayDay = (day, locale, options = { weekday: "short", month: "short", day: "numeric" }) => formatOf(locale, { ...options, timeZone: "UTC" }).format(new Date(day * DAY));
+
+// COLORS. The ground is the note's own color, in dark mode a deep twin of it. The ink is the side that reads best.
+const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), hex = v => "#" + v.map(x => Math.round(x).toString(16).padStart(2, "0")).join("").toUpperCase();
+const mix = (a, b, part) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * part)); };
+const light = c => { const [r, g, b] = rgb(c).map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const x = light(a), y = light(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const until = (from, to, test) => { for (let i = 0; i < 20; i++) { const c = mix(from, to, i / 20); if (test(c)) return c; } return to; };
+const sheet = color => {
+  const dark = contrast(color, "#000000") < contrast(color, "#FFFFFF"), ink = mix(color, dark ? "#FFFFFF" : "#000000", dark ? 0.92 : 0.86);
+  const ground = until(color, dark ? "#000000" : "#FFFFFF", c => contrast(c, ink) >= 8), soft = part => until(mix(ink, ground, part), ink, c => contrast(c, ground) >= 4.6);
+  return { ground, ink, gray: soft(0.3), muted: soft(0.42), line: mix(ground, ink, 0.2), key: mix(ground, ink, 0.16), red: until(dark ? "#FF9C8A" : "#B3190E", ink, c => contrast(c, ground) >= 4.6) };
 };
-const isDone = (s, x) => s.done[x.id] != null;
-const openOf = s => s.items.filter(x => !isDone(s, x));
+const colorsOf = colour => {
+  const own = /^#[0-9a-f]{6}$/i.test(colour) ? colour : "#FFE27A", day = sheet(own), night = sheet(until(own, "#121216", c => light(c) < 0.045));
+  return Object.fromEntries(Object.keys(day).map(k => [k, { light: day[k], dark: night[k] }]));
+};
+
+// THE COPY. Drive hands a text file over as Markdown, with a \ before each mark. That goes before the JSON is read.
+const readCopy = text => {
+  let d; try { d = JSON.parse(text); } catch { d = JSON.parse(text.replace(/\\([^A-Za-z0-9\s])/g, "$1")); }
+  if (d?.version !== 1 || !Array.isArray(d.notes)) throw new Error("The copy has another shape");
+  return d;
+};
+const isTick = x => x.kind === "tick", same = (a, b) => a.note === b.note && a.text === b.text;
+const bytes = v => { let n = 0; for (const c of JSON.stringify(v)) n += c < "\u0080" ? 1 : c < "\u0800" ? 2 : c.length > 1 ? 4 : 3; return n; };
+const notesOf = d => {
+  const all = d.notes.filter(n => n && Number.isInteger(n.id)).slice(0, 60).map(n => {
+    const items = (Array.isArray(n.items) ? n.items : []).filter(x => x && Number.isInteger(x.index) && str(x.text))
+      .map(x => ({ index: x.index, kind: x.kind === "text" ? "text" : "tick", text: x.text, done: x.done === true, due: str(x.due) }));
+    return { id: n.id, title: str(n.title), sub: str(n.subheading), colour: str(n.colour), items, more: Number(n.leftOut) || 0 };
+  });
+  // Open items first. What does not fit is counted.
+  for (const n of all) n.items = [...n.items.filter(x => !x.done), ...n.items.filter(x => x.done)];
+  let room = ROOM - all.length * 900;
+  const kept = all.map(() => []);
+  for (let i = 0; i < KEEP; i++) all.forEach((n, k) => { const x = n.items[i], size = x && bytes(x); if (x && size <= Math.min(room, 6000)) { kept[k].push(x); room -= size; } });
+  return all.map((n, k) => ({ ...n, items: kept[k], more: n.more + n.items.length - kept[k].length }));
+};
+
+// TICKS made here stay ticked until a newer copy has them, the item is gone, or a much newer copy still shows it open (then it was unticked on the laptop).
+const stillWaits = (notes, copied) => k => {
+  const twins = notes.find(n => n.id === k.note)?.items.filter(x => isTick(x) && x.text === k.text) ?? [];
+  return twins.some(x => !x.done) && twins.filter(x => x.done).length <= k.had && copied * 1000 <= k.at + WAIT;
+};
+// Which items are ticked now: by place, else the first open one with the same text.
+const tickedOf = (s, note) => {
+  const hit = new Set(note.items.filter(x => x.done));
+  for (const k of s.ticks.filter(k => k.note === note.id)) {
+    const open = note.items.filter(x => isTick(x) && x.text === k.text && !hit.has(x)), x = open.find(x => x.index === k.index) ?? open[0];
+    if (x) hit.add(x);
+  }
+  return hit;
+};
+const nameOf = n => n.title || n.sub || "Note";
+// Edit Widget can name a note: by its title, its subheading, its first item, or its number in the list.
+const noteOf = ctx => {
+  const { notes, pick } = ctx.state, q = str(settingsOf(ctx).title).toLowerCase(), low = x => str(x).toLowerCase();
+  if (!q) return notes.find(n => n.id === pick) ?? notes[0];
+  return notes.find(n => low(n.title) === q) ?? notes.find(n => low(n.sub) === q) ?? notes.find(n => low(n.title).startsWith(q)) ?? notes.find(n => low(n.items[0]?.text).startsWith(q)) ?? (/^\d+$/.test(q) ? notes[q - 1] : undefined);
+};
+const lookOf = ctx => {
+  const s = ctx.state, note = noteOf(ctx), hit = note ? tickedOf(s, note) : new Set(), ticks = note ? note.items.filter(isTick) : [];
+  return { note, hit, total: ticks.length, open: ticks.filter(x => !hit.has(x)) };
+};
 
 widget = {
   layout: 2,
-  initialState: { title: "", items: [], done: {}, folder: "", missing: false, at: 0, armed: null },
+  settings: { title: { title: "Title", type: "text", default: "" } },
+  initialState: { notes: [], pick: 0, ticks: [], folder: "", copied: 0, missing: false, at: 0, armed: null },
   refreshMinutes: 30,
   leftOut: { small: ["refresh"] },
   async load(ctx) {
     const s = ctx.state;
-    const { data: found } = await connector.call("search_files", { query: "title = '" + NOTE + "' and owner = 'me'", orderBy: "modifiedTime desc", pageSize: 5, excludeContentSnippets: true });
+    const { data: found } = await connector.call("search_files", { query: "title = '" + COPY + "' and owner = 'me'", orderBy: "modifiedTime desc", pageSize: 5, excludeContentSnippets: true });
     if (!found || typeof found !== "object" || (found.files !== undefined && !Array.isArray(found.files))) throw new Error("search_files gave another shape");
-    const file = (found.files ?? []).find(x => x && x.id && x.title === NOTE);
-    if (!file) { s.missing = true; s.title = ""; s.items = []; s.at = ctx.now; return; }
+    const file = (found.files ?? []).find(x => x && x.id && x.title === COPY && !x.trashed);
+    if (!file) { s.missing = true; s.notes = []; s.ticks = []; s.at = ctx.now; return; }
     const { data: read } = await connector.call("read_file_content", { fileId: file.id });
-    if (!read || typeof read !== "object") throw new Error("read_file_content gave another shape");
-    const text = typeof read.fileContent === "string" ? read.fileContent : "";
-    // Drive gives an empty text for a file that is seconds old. That is no empty note.
-    if (!text.trim() && Number(file.fileSize) > 3) throw new Error("Drive has not read the note yet");
-    const note = parse(text), items = note.items.slice(0, KEEP);
-    s.title = note.title; s.items = items; s.folder = file.parentId ?? ""; s.missing = false; s.at = ctx.now;
-    s.done = Object.fromEntries(items.filter(x => s.done[x.id] != null).map(x => [x.id, s.done[x.id]]));
+    // Drive gives an empty text for a file that is seconds old. The last notes then stay.
+    if (typeof read?.fileContent !== "string" || !read.fileContent.trim()) throw new Error("Drive has not read the copy yet");
+    const copy = readCopy(read.fileContent), notes = notesOf(copy), copied = Number(copy.copied) || 0;
+    s.ticks = s.ticks.filter(stillWaits(notes, copied));
+    for (const n of notes) { const hit = tickedOf(s, n); n.items = [...n.items.filter(x => !hit.has(x)), ...n.items.filter(x => hit.has(x))]; }
+    s.notes = notes; s.copied = copied; s.folder = file.parentId ?? ""; s.missing = false; s.at = ctx.now;
   },
-  timeline(ctx) { const until = ctx.state.armed?.until; return until > ctx.now ? [{ at: until, state: { armed: null } }] : []; },
+  timeline(ctx) {
+    const s = ctx.state, midnight = new Date(ctx.now).setHours(24, 0, 1);
+    return [s.armed?.until, midnight].filter(x => x > ctx.now).sort((a, b) => a - b).map(at => ({ at, state: { armed: null } }));
+  },
   actions: {
     async refresh(ctx) { await widget.load(ctx); },
+    next(ctx) { const { notes } = ctx.state, i = notes.indexOf(noteOf(ctx)); if (notes.length) ctx.state.pick = notes[(i + 1) % notes.length].id; },
     async done(ctx, a) {
-      const s = ctx.state, item = s.items.find(x => x.id === a.id);
-      if (!item || isDone(s, item)) return;
-      if (!s.folder) throw new Error("The folder of the note is not known");
+      const s = ctx.state, note = s.notes.find(n => n.id === a.note), x = note?.items.find(x => x.index === a.index && x.text === a.text);
+      if (!x || !isTick(x) || tickedOf(s, note).has(x)) return;
+      if (!s.folder) throw new Error("The folder of the copy is not known");
       // The second tap must send the very same input, so the time of the first tap is kept.
-      const again = s.armed?.id === item.id && s.armed.until > ctx.now, at = again ? s.armed.at : ctx.now;
+      const again = s.armed?.note === note.id && s.armed.index === x.index && s.armed.until > ctx.now, at = again ? s.armed.at : ctx.now;
       try {
-        await connector.call("create_file", { title: TICK + item.name + ".txt", parentId: s.folder, contentMimeType: "text/plain", disableConversionToGoogleType: true, textContent: item.name + "\n" + stamp(at) + "\n" });
-      } catch (e) { if (!e.confirm) throw e; s.armed = { id: item.id, at, until: ctx.now + 20000 }; return; }
-      s.done[item.id] = at; s.armed = null;
+        await connector.call("create_file", { title: TICK + note.id + "-" + x.index + "-" + at + ".txt", parentId: s.folder, contentMimeType: "text/plain", disableConversionToGoogleType: true, textContent: JSON.stringify({ note: note.id, index: x.index, text: x.text }) });
+      } catch (e) { if (!e.confirm) throw e; s.armed = { note: note.id, index: x.index, at, until: ctx.now + 20000 }; return; }
+      const tick = { note: note.id, index: x.index, text: x.text, at };
+      tick.had = note.items.filter(y => y.done && y.text === x.text).length + s.ticks.filter(k => same(k, tick)).length;
+      s.ticks = [...s.ticks, tick].slice(-60); s.armed = null;
     },
   },
   render(ctx) {
-    const f = ctx.family, s = ctx.state, small = f === "small", medium = f === "medium", wide = f === "extraWide", xl = f === "extraLarge";
-    const refresh = o => Button({ action: "refresh" }, Icon("arrow-clockwise", { label: "Refresh", font: 17, color: GRAY, width: 32, height: 32, ...o }));
-    if (!s.items.length) {
-      const [big, note, icon] = s.missing ? ["Note not found", "Google Drive", "file"] : ctx.loadError ? ["No note now", "Not loaded", "cloud-slash"] : !s.at ? ["Opening", "Your note", "note"] : ["No tasks", "The note is empty", "note"];
-      return VStack({ ...root, padding: 4, align: "leading", spacing: 4 },
-        HStack({ align: "top", maxWidth: "infinity" }, Icon(icon, { font: 28, style: "duotone", color: INK, fill: LILAC }), Spacer(), small ? null : refresh({ frameAlign: "topTrailing" })),
-        Spacer(), t(note, 15, "regular", { color: GRAY }), t(big, small ? 17 : 28, "bold", { accentable: true, lineLimit: 2, textAlign: "leading" }));
+    const f = ctx.family, s = ctx.state, small = f === "small", medium = f === "medium", wide = f === "extraWide", xl = f === "extraLarge", big = !small && !medium;
+    const { note, hit, open, total } = lookOf(ctx), c = colorsOf(note?.colour), today = dayOf(ctx.now, ctx.timeZone), fixed = !!str(settingsOf(ctx).title);
+    const root = { containerBackground: { linear: [c.ground, c.ground] }, tint: c.ink, color: c.ink, design: "rounded", padding: 4, ...FULL };
+    const t = (v, font, weight, o = {}) => Text(String(v), { font, weight, color: c.ink, lineLimit: 1, ...o }), quiet = (v, font = 15, o = {}) => t(v, font, "regular", { color: c.gray, ...o });
+    const round = (icon, label, action, o) => Button({ action }, Icon(icon, { label, font: 17, color: c.gray, width: 32, height: 32, ...o }));
+    // With more than 1 note, its name goes on to the next one.
+    const name = (v, font, o) => { const more = !fixed && s.notes.length > 1, words = t(more && !small ? v + " ›" : v, font, "bold", { ...P, accentable: true, minScale: small ? 1 : 0.8, height: 32, ...LEFT, ...o }), slot = small ? { width: 68 } : medium ? { width: 144 } : LEFT;
+      return more ? HStack({ spacing: 0, ...LEFT }, Button({ action: "next", ...slot }, words), Spacer({ minLength: 0 })) : words; };
+    if (!note || !note.items.length) {
+      const [head, line, icon] = note ? [note.more ? "Too long" : "Empty note", nameOf(note), "note"] : s.missing ? ["No notes yet", "Google Drive", "note"] : s.notes.length ? ["Not found", str(settingsOf(ctx).title), "note"]
+        : ctx.loadError ? ["No notes now", "Not loaded", "cloud-slash"] : !s.at ? ["Opening", "Your note", "note"] : ["None picked", "Phone notes", "note"];
+      return VStack({ ...root, align: "leading", spacing: 4 },
+        HStack({ align: "top", spacing: 8, maxWidth: "infinity" }, Icon(icon, { font: 28, style: "duotone", color: c.ink, fill: c.key }), Spacer(), small ? null : round("arrow-clockwise", "Refresh", "refresh", { frameAlign: "topTrailing" })),
+        Spacer(), quiet(line, 15, note || s.notes.length ? P : {}), s.notes.length > 1 && note ? name(head, small ? 17 : 28) : t(head, small ? 17 : 28, "bold", { accentable: true }));
     }
-    const open = openOf(s), size = small ? 15 : medium ? 15 : 17;
+    const size = small ? 15 : 13;
+    const when = x => { const n = dayOf(x.due, ctx.timeZone) - today; return isNaN(n) ? null : { late: n < 0, words: n < 0 ? count(-n, "day") + " late" : !n ? "Today" : n === 1 ? "Tomorrow" : sayDay(today + n, ctx.locale) }; };
     const key = (x, o) => {
-      const on = s.armed?.id === x.id && s.armed.until > ctx.now;
-      return Button({ action: "done", args: { id: x.id } }, t(on ? "Tap again" : "Done", 15, "semibold", { color: on ? GROUND : INK, background: on ? INK : KEY, clip: "capsule", width: 88, height: 32, ...o }));
+      const on = s.armed?.note === note.id && s.armed.index === x.index && s.armed.until > ctx.now;
+      return Button({ action: "done", args: { note: note.id, index: x.index, text: x.text } }, t(on ? "Tap again" : "Done", size, "semibold", { color: on ? c.ground : c.ink, background: on ? c.ink : c.key, clip: "capsule", width: 88, height: 32, ...o }));
     };
-    const ticked = o => HStack({ spacing: 6, width: 88, height: 32, ...o }, Icon("check", { font: 17, weight: "semibold", color: LILAC }), t("Done", 15, "regular", { color: GRAY }));
-    const name = (x, o) => t(x.name, size, isDone(s, x) ? "regular" : "medium", { ...P, color: isDone(s, x) ? MUTED : INK, lineLimit: 2, textAlign: "leading", ...LEFT, ...o });
-    // An open task is a slip. A done one sinks into the sheet.
-    const slip = (x, height) => ({ height, ...LEFT, background: isDone(s, x) ? WELL : SLIP, cornerRadius: 14 });
-    const room = ctx.height - 64 - (xl ? 156 : 0), n = small ? 1 : medium ? 2 : Math.min(xl ? 6 : 5, Math.max(3, s.items.length));
-    const h = Math.min(small ? 200 : 100, Math.floor(room / n));
+    const ticked = o => HStack({ spacing: 6, width: 88, height: 32, ...o }, Icon("check", { font: 17, weight: "semibold", color: c.gray }), quiet("Done", size));
+    const words = (x, lines) => { const gone = hit.has(x), due = !gone && when(x);
+      return VStack({ align: "leading", spacing: medium ? 0 : 4, ...LEFT }, t(str(x.text), size, gone || !isTick(x) ? "regular" : "semibold", { ...P, color: gone ? c.muted : c.ink, lineLimit: due || small ? lines : 3, textAlign: "leading", ...LEFT }),
+        due ? quiet(due.words, 13, { ...P, color: due.late ? c.red : c.gray, weight: due.late ? "semibold" : "regular", ...LEFT }) : null); };
+    const age = ctx.now - s.copied * 1000, span = age < 48 * HOUR ? count(Math.floor(age / HOUR), "hour") : count(Math.floor(age / DAY), "day"), old = s.copied && age > OLD;
+    const left = !total ? "No tasks" : open.length ? open.length + " left" : "All done";
+    const room = ctx.height - 68 - (xl ? 174 : f === "large" ? 32 : wide ? 6 : 0), n = small ? 1 : medium ? 2 : f === "large" ? 4 : 5, h = Math.floor(room / n) - (small ? 0 : 1);
+    const ruled = (id, part) => VStack({ spacing: 0, maxWidth: "infinity" }, part, Rectangle({ fill: c.line, height: 1, maxWidth: "infinity" }));
     const row = x => small
-      ? VStack({ ...slip(x, h), align: "leading", spacing: 0, padding: 12 }, name(x), Spacer({ minLength: 0 }), isDone(s, x) ? ticked({ width: undefined, ...LEFT }) : key(x, { width: undefined, maxWidth: "infinity" }))
-      : VStack({ height: h, maxWidth: "infinity", frameAlign: "bottom" }, HStack({ ...slip(x, h - (medium ? 4 : 6)), spacing: 12, padding: { leading: 12, trailing: medium ? 6 : 12 } }, name(x), isDone(s, x) ? ticked() : key(x)));
-    const rows = small ? [...open, ...s.items.filter(x => isDone(s, x))] : s.items;
-    const list = ZStack({ align: "topTrailing", ...FULL },
-      List({ id: "note", spacing: 0 }, Header({ height: 32, padding: { leading: 4, trailing: small ? 0 : 36 } }, t(s.title, 20, "bold", { ...P, minScale: 0.7, accentable: true, ...LEFT }), small || xl || wide ? null : t(open.length ? open.length + " left" : "All done", 20, "regular", { color: GRAY, fixedSize: true, contentTransition: "numericText" })), rows.map(row)),
-      small ? null : refresh({ frameAlign: "trailing", padding: { trailing: 4 } }));
-    if (!xl && !wide) return VStack({ ...root }, list);
-    const hero = VStack({ align: "leading", spacing: 8, padding: 4, ...LEFT }, t(open.length ? "Left to do" : "Nothing left", 15, "regular", { color: GRAY }),
-      t(open.length ? count(open.length, "task") : "All done", 48, "bold", { ...P, contentTransition: "numericText", accentable: true }),
-      Progress({ value: s.items.length - open.length, total: s.items.length, tint: LILAC, ...P }),
-      t(s.items.length - open.length + " of " + s.items.length + " done", 15, "regular", { ...P, color: GRAY }));
-    return xl ? VStack({ ...root, spacing: 16 }, hero, list)
-      : HStack({ ...root, spacing: 32 }, VStack({ ...FULL, frameAlign: "leading" }, hero), VStack(FULL, list));
+      ? VStack({ align: "leading", spacing: 0, height: h, ...LEFT }, words(x, isTick(x) ? 2 : 4), Spacer({ minLength: 0 }), !isTick(x) ? null : hit.has(x) ? ticked({ width: undefined, ...LEFT }) : key(x, { width: undefined, maxWidth: "infinity" }))
+      : ruled(x.index, HStack({ spacing: 8, height: h, ...LEFT }, words(x, 2), !isTick(x) ? null : hit.has(x) ? ticked() : key(x)));
+    const last = [note.more && note.more + " more on the laptop", old && "Copied " + span + " ago"].filter(Boolean);
+    const foot = last.length ? VStack({ align: "leading", spacing: 2, height: h, ...LEFT }, last.map(v => quiet(v, 13, { ...LEFT, lineLimit: small ? 2 : 1, textAlign: "leading" }))) : null;
+    const refresh = o => round("arrow-clockwise", "Refresh", "refresh", { frameAlign: "trailing", ...o });
+    const sub = note.title && note.sub, state = f === "large" ? sub || left : "On this note";
+    const list = List({ id: "note" + note.id, spacing: 0 }, Header({ height: 32, padding: { trailing: medium || wide ? 36 : 0 } },
+      big ? quiet(state, 15, { ...P, contentTransition: "numericText", ...LEFT }) : name(nameOf(note), small ? 13 : 17)), note.items.map(row), foot && !small ? ruled("more", foot) : foot);
+    if (small) return VStack({ ...root, padding: { leading: 4, trailing: 4, bottom: 4 } }, list);
+    if (medium) return ZStack({ ...root, align: "topTrailing", padding: { leading: 4, trailing: 4, bottom: 4 } }, list, refresh());
+    const top = HStack({ spacing: 8, maxWidth: "infinity" }, name(nameOf(note), 20), wide ? null : refresh());
+    if (f === "large") return VStack({ ...root, spacing: 0, align: "leading", padding: { leading: 4, trailing: 4, bottom: 4 } }, top, list);
+    const hero = VStack({ align: "leading", spacing: 8, ...LEFT }, quiet(sub || "Still open", 15, { ...P, minScale: 0.87 }), t(!total ? "No tasks" : open.length ? count(open.length, "task") + " left" : "All done", 34, "bold", { ...P, contentTransition: "numericText" }),
+      Progress({ value: total - open.length, total: Math.max(total, 1), tint: c.ink, ...P }), quiet(total - open.length + " of " + total + " done", 15, P));
+    return xl ? VStack({ ...root, spacing: 12, align: "leading" }, top, hero, list)
+      : HStack({ ...root, spacing: 32 }, VStack({ ...FULL, frameAlign: "topLeading", align: "leading", spacing: 12 }, top, Spacer(), hero), ZStack({ ...FULL, align: "topTrailing" }, list, refresh()));
   },
   extraWide: ctx => widget.render(ctx),
   lockScreen: {
-    circular: ctx => { const s = ctx.state, n = s.items.length; return n ? Gauge({ value: n - openOf(s).length, max: n, valueLabel: String(openOf(s).length), label: "Tasks left", style: "circularCapacity", ...P }) : Icon("note", { font: 28, label: "No tasks" }); },
-    rectangular: ctx => { const s = ctx.state, open = openOf(s);
-      return VStack({ align: "leading", spacing: 0, ...LEFT }, t(s.title || "Note", 15, "semibold", { ...P, color: undefined }),
-        t(open[0]?.name ?? (s.items.length ? "All done" : "No tasks"), 15, "regular", { ...P, color: undefined }),
-        s.items.length ? t(open.length + " left", 15, "regular", { ...P, color: "secondary" }) : null); },
-    inline: ctx => { const s = ctx.state; return Text(!s.items.length ? "No tasks" : openOf(s).length ? count(openOf(s).length, "task") + " left" : "All tasks done", { ...P }); },
+    circular: ctx => { const { open, total } = lookOf(ctx); return total ? Gauge({ value: total - open.length, max: total, valueLabel: String(open.length), label: "Tasks left", style: "circularCapacity", ...P }) : Icon("note", { font: 28, label: "No tasks" }); },
+    rectangular: ctx => { const { note, open, total } = lookOf(ctx), line = (v, o) => Text(String(v), { font: 15, lineLimit: 1, minScale: 0.8, ...P, ...o });
+      return VStack({ align: "leading", spacing: 3, ...LEFT }, line(note ? nameOf(note) : "Sticky note", { weight: "semibold" }), line(!total ? "No tasks" : open.length ? count(open.length, "task") + " left" : "All done"), total ? Progress({ value: total - open.length, total, ...P }) : null); },
+    inline: ctx => { const { open, total } = lookOf(ctx); return Text(!total ? "No tasks" : open.length ? count(open.length, "task") + " left" : "All tasks done", { ...P }); },
   },
 };

@@ -1,19 +1,20 @@
 {
- "skill": "97be1c24.4c389f67",
+ "skill": "97be1c24.7c1428f9",
  "harness": "1.1",
- "name": "Stickybase Test",
- "prompt": "An iPhone Home Screen widget that uses my Google Drive connector, a test with a fake note. It finds stickybase-test-note.txt by its name with search_files, reads it with read_file_content, and shows the first line (Tasks) as the title and the other lines as a list. Dark indigo background #2B2A3D, light text, rounded font. Each item has a button with the word Done. Tapping it uses create_file to make one new small plain text file in the same folder, called stickybase-tick- plus the item's text plus .txt, with the item's text and the time, contentMimeType text/plain and disableConversionToGoogleType true. Then show that item as done. Don't change or delete any other file.",
+ "name": "Stickybase",
+ "prompt": "An iPhone Home Screen widget for my own sticky note app, Stickybase. It uses my Google Drive connector. Stickybase on my laptop keeps a copy of the notes I picked in stickybase-notes.txt. The widget finds that file with search_files, reads it with read_file_content and shows one note in the note's own color, with its title, subheading and items. Late dates are red. Each open item has a button with the word Done, which uses create_file to make one new small text file in the same folder, so that Stickybase ticks the item. A ticked item stays done until a newer copy shows it. I can pick or switch the note. If the copy is older than a few hours, say how old it is. Don't change or delete any other file. See and tick only.",
  "look": {
   "level": 3,
-  "style": "Stacked slips",
-  "idea": "Which tasks are still open in the note",
-  "hero": "The open tasks, each with Done",
+  "style": "Torn list",
+  "idea": "What is still open on the note",
+  "hero": "The open items, each with Done",
   "archetype": "color-coded list",
-  "palette": "dark indigo sheet, paler indigo slips, light ink, lilac tick",
-  "type": "rounded, rows 17"
+  "palette": "the note's own color, deep ink of that hue, red for late",
+  "type": "rounded, rows 15 semibold"
  },
  "hosts": [],
  "location": false,
+ "input": true,
  "settings": [],
  "connector": {
   "name": "Google Drive",
@@ -32,6 +33,11 @@
    "kind": "poll",
    "origin": "inferred",
    "minutes": 30
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 1440
   }
  ]
 }
