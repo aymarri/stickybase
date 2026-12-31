@@ -1,0 +1,37 @@
+{
+ "skill": "97be1c24.4c389f67",
+ "harness": "1.1",
+ "name": "Stickybase Test",
+ "prompt": "An iPhone Home Screen widget that uses my Google Drive connector, a test with a fake note. It finds stickybase-test-note.txt by its name with search_files, reads it with read_file_content, and shows the first line (Tasks) as the title and the other lines as a list. Dark indigo background #2B2A3D, light text, rounded font. Each item has a button with the word Done. Tapping it uses create_file to make one new small plain text file in the same folder, called stickybase-tick- plus the item's text plus .txt, with the item's text and the time, contentMimeType text/plain and disableConversionToGoogleType true. Then show that item as done. Don't change or delete any other file.",
+ "look": {
+  "level": 3,
+  "style": "Stacked slips",
+  "idea": "Which tasks are still open in the note",
+  "hero": "The open tasks, each with Done",
+  "archetype": "color-coded list",
+  "palette": "dark indigo sheet, paler indigo slips, light ink, lilac tick",
+  "type": "rounded, rows 17"
+ },
+ "hosts": [],
+ "location": false,
+ "settings": [],
+ "connector": {
+  "name": "Google Drive",
+  "tools": [
+   "search_files",
+   "read_file_content",
+   "create_file"
+  ],
+  "reads": [
+   "read_file_content",
+   "search_files"
+  ]
+ },
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 30
+  }
+ ]
+}
