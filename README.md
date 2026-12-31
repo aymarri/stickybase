@@ -101,41 +101,15 @@ Windows and macOS warn about apps that don't have an approved certificate, and S
 
 Only download Stickybase from this page. All the code is public, and GitHub builds the downloads from it. To check that your download is the same file, compare it with `SHA256SUMS.txt` on the [releases page](https://github.com/aymarri/stickybase/releases).
 
-## Using a note
-
-The buttons appear when you point at a note.
-
-| To do this | Do this |
-|---|---|
-| Move a note | Drag the strip along the top |
-| Resize it | Drag an edge or a corner |
-| Add an item | Press <kbd>Enter</kbd> in the item above, or click **Item** |
-| Add a line without a tickbox | Click **Text** |
-| Undo or redo | Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> or <kbd>Ctrl</kbd> + <kbd>Y</kbd>, or click the curved arrows at the top |
-| Reorder items | Drag the dots on the left of an item. An outline shows where it will land. |
-| Give an item a date | Point at it and click the calendar, or press <kbd>Ctrl</kbd> + <kbd>D</kbd> |
-| Remove all finished items | Click **Clear finished** below your items |
-| Open a link | Click the small arrow at the end of the item |
-| Make it small | Click the two arrows that point at each other, or press <kbd>Ctrl</kbd> + <kbd>M</kbd>. See [Small labels](#small-labels). |
-| Change colour, font or text size | Click the palette |
-| Let your wallpaper show through | Click the palette and move **Opacity** to the left. Only the background fades. |
-| Copy a note as plain text | Click the palette, then **Copy as text** |
-| Hide the title or subheading | Point at it and click the crossed-out eye at its end. Your items move up, and you can drag any of them to the very top. |
-| Bring it back | Click **+ Title** or **+ Subheading** below your items. Your text is still there. |
-| Keep it in place | Click the padlock. You can still tick and type. |
-| Make another note | Click the plus |
-| Find something, or add to a note from any app | Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd>. See [Find or add](#find-or-add). |
-| Delete a note | Click the bin. **Undo** stays there for 5 seconds, or until you click the cross. After that, the Stickybase icon can still bring the note back for 30 days. |
-
-### Small labels
+## Small labels
 
 <img src="docs/images/labels.jpg" alt="Three small labels on a desktop: Saturday, Lisbon and This week. Each has a number, and two have a red dot." width="290">
 
-A shrunk note is a small label with its name and how many items are left. A red dot means that something on it is late. Click the label to open the note, or drag it somewhere else. Labels stay behind your apps and are still small after a restart.
+Click the two arrows that point at each other at the top of a note, and it shrinks to a small label with its name and how many items are left. A red dot means that something on it is late. Click the label to open the note, or drag it somewhere else. Labels stay behind your apps and are still small after a restart.
 
 If they are all over the place, choose **Line up labels** from the Stickybase icon's menu.
 
-### Find or add
+## Find or add
 
 <img src="docs/images/find.png" alt="The Find or add window. A search for the word print shows items from three notes, grouped under the title and colour of each note." width="400">
 <img src="docs/images/due.png" alt="The same window with nothing typed. Items with a date are listed under Late, Today and Later, each with the name of its note." width="400">
@@ -148,7 +122,7 @@ Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> in any app. A small window
 
 On a Mac the keys are <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd>. You can change them or turn them off in **Settings**. The window also opens from the Stickybase icon, and with <kbd>Ctrl</kbd> + <kbd>F</kbd> on a note.
 
-### On your iPhone
+## On your iPhone
 
 <img src="docs/images/phone.jpg" alt="The iPhone widget in its large size, twice. A yellow note called Saturday has a Done button beside each open item. A blue note called Lisbon has rows of circles open for colour, strength and brightness. Below them is the Lock Screen widget, with the title, 3 left and two items." width="720">
 
@@ -170,7 +144,7 @@ A tick usually arrives within a minute or so. The other way, the widget looks fo
 
 You can't write or delete items on the phone yet. The [user guide](docs/USER-GUIDE.md#notes-on-your-iphone) has the steps to set it up, which take about ten minutes.
 
-### The icon and Settings
+## The icon and Settings
 
 **The Stickybase icon** is next to the clock on Windows and in the menu bar on a Mac. Click it to make a note, find something, hide your notes, line up labels, bring back a deleted one, choose whether Stickybase starts at login, check for updates, or open Settings and Help. On Windows it may be behind the small **^** arrow.
 
@@ -219,3 +193,29 @@ Stickybase is built with [Tauri 2](https://v2.tauri.app/), Rust and TypeScript. 
 ## Licence
 
 [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). You can use, change and share Stickybase. If you distribute a modified version, you must share its source code under the same licence. The fonts and libraries it includes are listed under **Help**, **Licences** in the app.
+
+## Using a note
+
+The buttons appear when you point at a note.
+
+| To do this | Do this |
+|---|---|
+| Move a note | Drag the strip along the top |
+| Resize it | Drag an edge or a corner |
+| Add an item | Press <kbd>Enter</kbd> in the item above, or click **Item** |
+| Add a line without a tickbox | Click **Text** |
+| Undo or redo | Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> or <kbd>Ctrl</kbd> + <kbd>Y</kbd>, or click the curved arrows at the top |
+| Reorder items | Drag the dots on the left of an item. An outline shows where it will land. |
+| Give an item a date | Point at it and click the calendar, or press <kbd>Ctrl</kbd> + <kbd>D</kbd> |
+| Remove all finished items | Click **Clear finished** below your items |
+| Open a link | Click the small arrow at the end of the item |
+| Make it small | Click the two arrows that point at each other, or press <kbd>Ctrl</kbd> + <kbd>M</kbd>. See [Small labels](#small-labels). |
+| Change colour, font or text size | Click the palette |
+| Let your wallpaper show through | Click the palette and move **Opacity** to the left. Only the background fades. |
+| Copy a note as plain text | Click the palette, then **Copy as text** |
+| Hide the title or subheading | Point at it and click the crossed-out eye at its end. Your items move up, and you can drag any of them to the very top. |
+| Bring it back | Click **+ Title** or **+ Subheading** below your items. Your text is still there. |
+| Keep it in place | Click the padlock. You can still tick and type. |
+| Make another note | Click the plus |
+| Find something, or add to a note from any app | Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd>. See [Find or add](#find-or-add). |
+| Delete a note | Click the bin. **Undo** stays there for 5 seconds, or until you click the cross. After that, the Stickybase icon can still bring the note back for 30 days. |
