@@ -33,13 +33,11 @@ Notes save as you type, in a file on your own computer. There is no account and 
 
 ## Download
 
-This page is about version 1.4.0, which adds [notes on your iPhone](#on-your-iphone). If you'd rather wait until more people have tried it, [version 1.3.2](https://github.com/aymarri/stickybase/releases/tag/v1.3.2) has everything else.
-
 | Your computer | Download | Status |
 |---|---|---|
-| **Windows 11** | [**Stickybase for Windows**](https://github.com/aymarri/stickybase/releases/download/v1.4.0/Stickybase-Windows-Setup.exe) | Tested |
-| **Windows 10** | [Stickybase for Windows](https://github.com/aymarri/stickybase/releases/download/v1.4.0/Stickybase-Windows-Setup.exe) (the same file) | Tested |
-| **Mac** (macOS 11 or later) | [Stickybase for Mac](https://github.com/aymarri/stickybase/releases/download/v1.4.0/Stickybase-macOS-beta.dmg) | Beta, not yet tried on a real Mac |
+| **Windows 11** | [**Stickybase for Windows**](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-Windows-Setup.exe) | Tested |
+| **Windows 10** | [Stickybase for Windows](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-Windows-Setup.exe) (the same file) | Tested |
+| **Mac** (macOS 11 or later) | [Stickybase for Mac](https://github.com/aymarri/stickybase/releases/latest/download/Stickybase-macOS-beta.dmg) | Beta, not yet tried on a real Mac |
 
 You don't need administrator rights on Windows. Older versions are on the [releases page](https://github.com/aymarri/stickybase/releases).
 
@@ -182,9 +180,7 @@ The [user guide](docs/USER-GUIDE.md) covers keyboard shortcuts, going back to an
 
 ## Updating and removing
 
-**To get 1.4.0,** [download it](#download) and install it over the version you have. Your notes stay.
-
-**To update on Windows after that,** right-click the Stickybase icon and choose **Check for updates**. If there is a new version, click **Update and restart**. Stickybase saves your notes, closes for a few seconds and opens again. It never checks by itself.
+**To update on Windows,** right-click the Stickybase icon and choose **Check for updates**. If there is a new version, click **Update and restart**. Stickybase saves your notes, closes for a few seconds and opens again. It never checks by itself.
 
 **If you have version 0.1.0,** it doesn't have that button. Quit Stickybase from its icon, then download and install the new version once, over the old one. Your notes stay.
 

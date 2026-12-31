@@ -70,7 +70,8 @@ pub fn open_page(page: Page) -> Result<(), String> {
         Page::Author => return open_in_browser(AUTHOR),
         Page::Source => "",
         Page::Problem => "/issues/new/choose",
-        Page::Guide => "/blob/main/docs/USER-GUIDE.md",
+        // The guide of this version, so that it has everything the app has and nothing more.
+        Page::Guide => concat!("/blob/v", env!("CARGO_PKG_VERSION"), "/docs/USER-GUIDE.md"),
         Page::Releases => "/releases",
         Page::Licence => "/blob/main/LICENSE",
     };
