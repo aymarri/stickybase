@@ -48,6 +48,11 @@ beforeEach(() => {
   page = new SettingsPage(root, actions);
 });
 
+it("has a button for the folder with the notes file", () => {
+  const button = [...root.querySelectorAll("button")].find((b) => b.textContent === "Open the notes folder");
+  expect(button?.dataset.do).toBe("open_notes_folder");
+});
+
 it("lists the copies by day, with what is in them", async () => {
   await page.refresh();
   expect(text()).toContain("Before you went back, on Sunday 27 December at 14:05");

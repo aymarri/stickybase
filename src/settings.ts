@@ -79,6 +79,15 @@ export class SettingsPage {
       el("h2", {}, "Phone"),
       this.phone.root,
 
+      el("h2", {}, "Back up your notes"),
+      el(
+        "p",
+        {},
+        "All your notes are in one file, notes.json. To keep a copy of your own, open its folder, quit Stickybase and copy the file somewhere safe.",
+      ),
+      // The click is handled in info.ts, together with the same button in Help.
+      el("p", { class: "actions" }, el("button", { type: "button", "data-do": "open_notes_folder" }, "Open the notes folder")),
+
       el("h2", {}, "Copies of your notes"),
       el(
         "p",

@@ -220,6 +220,7 @@ Choose **Settings** from the Stickybase icon's menu, or click the palette on a n
 - **Start at login:** the same choice as in the menu.
 - **Find or add:** the keys that open it from any app. See [Changing the keys](#changing-the-keys).
 - **New notes:** the colour, font, size and **Opacity** for notes you make from the Stickybase icon, and whether finished items move to the bottom.
+- **Back up your notes:** opens the folder with your notes file, so that you can copy it.
 - **Copies of your notes:** the days you can go back to.
 - **Deleted notes:** removes deleted notes and old copies from your computer for good. The notes on your desktop stay.
 
@@ -278,7 +279,7 @@ Notes don't appear in Alt+Tab. To reach one without a mouse, open Stickybase aga
 
 ## Your notes file
 
-Choose **Help** from the icon, open the question about backing up your notes, and click **Open the notes folder**. The folder is:
+Open **Settings** and click **Open the notes folder** under **Back up your notes**. The folder is:
 
 | System | Folder |
 |---|---|
