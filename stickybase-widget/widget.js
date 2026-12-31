@@ -206,10 +206,14 @@ widget = {
       const long = !!rows[0] && wide15(rows[0].text) > room, second = long ? null : rows.slice(1).find(x => wide15(x.text) <= room);
       // One that needs more than 2 lines gets the whole room.
       if (rows[0] && wide15(rows[0].text) > room * 1.9) return line(rows[0].text, { font: 12, lineLimit: 4, minScale: 0.8, textAlign: "leading" });
+      // The bar stands between the title and what is left, if at least 24 points stay for it.
+      const left = open.length && wide15(name) < 128 ? open.length + " left" : "", bar = total > 0 && wide15(name) + (left ? wide15(left) + 7 : 0) + 31 <= 148;
       const row = x => HStack({ spacing: 5, height: long ? 37 : 18, align: long ? "top" : "center", ...LEFT }, isTick(x) ? Icon("circle", { font: 12, weight: "bold", label: "Not done", padding: { top: long ? 3 : 0 } }) : null,
         line(x.text, long ? { font: wide15(x.text) > room * 1.7 ? 13 : 15, lineLimit: 2, textAlign: "leading" } : {}));
       return VStack({ align: "leading", spacing: 1, ...LEFT },
-        HStack({ spacing: 6, height: 19, ...LEFT }, line(name, { weight: "bold", minScale: 0.7 }), open.length && wide15(name) < 92 ? Text(open.length + " left", { font: 13, color: "secondary", lineLimit: 1, fixedSize: true, ...P }) : null),
+        HStack({ spacing: 7, height: 19, ...LEFT }, line(name, { weight: "bold", ...(bar ? { maxWidth: undefined, fixedSize: true } : { minScale: 0.7 }) }),
+          bar ? Progress({ value: total - open.length, total, maxWidth: "infinity", ...P }) : null,
+          left ? Text(left, { font: 15, weight: "bold", lineLimit: 1, fixedSize: true, ...P }) : null),
         rows.length ? [rows[0], second].map(x => x ? row(x) : null) : line(total ? "All done" : "No tasks"));
     },
     inline: ctx => { const { open, total } = lookOf(ctx); return Text(!total ? "No tasks" : open.length ? count(open.length, "task") + " left" : "All tasks done", { ...P }); },
