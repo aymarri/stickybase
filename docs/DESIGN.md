@@ -418,7 +418,7 @@ Measured on 26 to 30 December 2026 on GitHub's Windows 11 (build 26200) and Wind
 | White flashes while a note opens, solid or see-through | None, on both machines |
 | Memory of a see-through note, reserved | 4 to 11 MB more than the same note when solid |
 | The tip on the very first note | There at the first start, gone after its cross or a restart |
-| Notes on an iPhone, with Google Drive and the widget | On one real iPhone with the owner's laptop, notes arrived and ticks went both ways. A change took about a minute to reach the phone with the round arrow. Adding and deleting have not been tried on a real iPhone yet |
+| Notes on an iPhone, with Google Drive and the widget | On one real iPhone with the owner's laptop, notes arrived and ticks went both ways. A change took about a minute to reach the phone with the round arrow. Adding and deleting items from the phone works too |
 | Several monitors, screen readers | Not tested |
 
 The macOS build is labelled as beta until someone has run the desktop checks on a real Mac.
