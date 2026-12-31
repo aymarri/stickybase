@@ -191,10 +191,6 @@ An item can have a date, but nothing pops up when it is due. Pop-up reminders, s
 
 Stickybase is built with [Tauri 2](https://v2.tauri.app/), Rust and TypeScript. If something doesn't work, [report a problem](https://github.com/aymarri/stickybase/issues/new/choose).
 
-## Licence
-
-[GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). You can use, change and share Stickybase. If you distribute a modified version, you must share its source code under the same licence. The fonts and libraries it includes are listed under **Help**, **Licences** in the app.
-
 ## Using a note
 
 The buttons appear when you point at a note.
@@ -220,3 +216,7 @@ The buttons appear when you point at a note.
 | Make another note | Click the plus |
 | Find something, or add to a note from any app | Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd>. See [Find or add](#find-or-add). |
 | Delete a note | Click the bin. **Undo** stays there for 5 seconds, or until you click the cross. After that, the Stickybase icon can still bring the note back for 30 days. |
+
+## Licence
+
+[GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). You can use, change and share Stickybase. If you distribute a modified version, you must share its source code under the same licence. The fonts and libraries it includes are listed under **Help**, **Licences** in the app.
