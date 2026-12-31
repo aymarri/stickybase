@@ -207,11 +207,13 @@ widget = {
       // One that needs more than 2 lines gets the whole room.
       if (rows[0] && wide15(rows[0].text) > room * 1.9) return line(rows[0].text, { font: 12, lineLimit: 4, minScale: 0.8, textAlign: "leading" });
       const left = open.length && wide15(name) < 118 ? open.length + " left" : "";
+      // The badge stands right after the title. A title that has to shrink takes the rest of the line.
+      const snug = !!left && wide15(name) + wide15(left) + 20 <= 146;
       const row = x => HStack({ spacing: 5, height: long ? 37 : 18, align: long ? "top" : "center", ...LEFT }, isTick(x) ? Icon("circle", { font: 12, weight: "bold", label: "Not done", padding: { top: long ? 3 : 0 } }) : null,
         line(x.text, long ? { font: wide15(x.text) > room * 1.7 ? 13 : 15, lineLimit: 2, textAlign: "leading" } : {}));
       return VStack({ align: "leading", spacing: 1, ...LEFT },
-        HStack({ spacing: 6, height: 19, ...LEFT }, line(name, { weight: "bold", minScale: 0.7 }),
-          left ? Text(left, { font: 14, weight: "bold", lineLimit: 1, fixedSize: true, height: 19, padding: { horizontal: 7 }, background: { color: "white", opacity: 0.25 }, clip: "capsule", ...P }) : null),
+        HStack({ spacing: 6, height: 19, ...LEFT }, line(name, { weight: "bold", ...(snug ? { maxWidth: undefined, fixedSize: true } : { minScale: 0.7 }) }),
+          left ? Text(left, { font: 14, weight: "bold", lineLimit: 1, fixedSize: true, height: 19, padding: { horizontal: 7 }, background: { color: "white", opacity: 0.25 }, clip: "capsule", ...P }) : null, snug ? Spacer({ minLength: 0 }) : null),
         rows.length ? [rows[0], second].map(x => x ? row(x) : null) : line(total ? "All done" : "No tasks"));
     },
     inline: ctx => { const { open, total } = lookOf(ctx); return Text(!total ? "No tasks" : open.length ? count(open.length, "task") + " left" : "All tasks done", { ...P }); },
