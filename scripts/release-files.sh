@@ -24,8 +24,8 @@ base64 -d <<< "$signature" > "$check/signature"
 minisign -Vm Stickybase-Windows-Setup.exe -x "$check/signature" -p "$check/key.pub"
 rm -r "$check"
 
-jq -n --arg version "$version" --rawfile notes "$notes" --arg date "$(date -u +%FT%TZ)" --arg signature "$signature" '{
-  version: $version, notes: $notes, pub_date: $date,
+jq -n --arg version "$version" --rawfile notes "$notes" --argjson changes "$("$source/scripts/changes.sh")" --arg date "$(date -u +%FT%TZ)" --arg signature "$signature" '{
+  version: $version, notes: $notes, changes: $changes, pub_date: $date,
   platforms: { "windows-x86_64": {
     url: "https://github.com/aymarri/stickybase/releases/download/v\($version)/Stickybase-Windows-Setup.exe",
     signature: $signature

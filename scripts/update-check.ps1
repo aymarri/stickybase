@@ -86,6 +86,7 @@ Copy-Item $New "$site\slow.exe"
 [IO.File]::WriteAllBytes("$site\changed.exe", [IO.File]::ReadAllBytes($New) + [byte]0)
 function Offer([string]$number, [string]$file = "slow.exe") {
   @{ version = $number; notes = "- The notes of version $number"
+     changes = @("0.1.8", "0.1.10", $number | ForEach-Object { @{ version = $_; notes = "- What $_ brought" } })
      platforms = @{ "windows-x86_64" = @{ url = "http://127.0.0.1:8765/$file"; signature = (Get-Content $Signature -Raw).Trim() } }
   } | ConvertTo-Json -Depth 5 | Set-Content "$site\latest.json"
 }
@@ -102,7 +103,9 @@ Check "an older version is not offered" ((Says "You have the newest version") -a
 
 Offer $Version "changed.exe"
 Ask "Check again"
-Check "a new version is offered with its notes" ((Says "Version $Version is available") -and (Says "The notes of version $Version" 2))
+Check "a new version is offered with its notes" ((Says "Version $Version is available") -and (Says "New in $Version*What $Version brought" 2))
+Check "with those of a version that was skipped" (Says "New in 0.1.10*What 0.1.10 brought" 2)
+Check "and not those of an older one" (-not (Says "0.1.8" 2))
 Shot "available"
 Ask "Update and restart"
 Check "a changed file is refused" (Says "did not pass its safety check")

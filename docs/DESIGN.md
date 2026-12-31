@@ -92,6 +92,7 @@ The macOS desktop code is also written in Rust, calling Apple's AppKit, so no Sw
 | `scripts/label-check.ps1` | The same for notes that are shrunk to a label |
 | `scripts/see-through-check.ps1` | The same for notes that are not solid, and for the tip on the first note |
 | `scripts/desktop-tools.ps1` | What all of those share |
+| `scripts/changes.sh` | Collects what changed in every version, for `latest.json` |
 | `scripts/release-files.sh` | Signs a release for the updater and writes `latest.json` |
 | `scripts/screenshots.cjs` | Makes the pictures in `docs/images` |
 | `scripts/licences.sh` | Lists the licences that the app shows |
@@ -254,6 +255,8 @@ The app uses Tauri's updater. An update is installed only when all of these are 
 - its version is higher than the one that is running
 - its signature fits the public key inside the app
 - the signature was made for that same version, so an old release can't be offered under a new number
+
+`latest.json` has the changes of every version, and the app shows those newer than itself. Versions before 1.4.5 only know the changes of the newest one.
 
 Before it installs, the app asks every note for its newest typing and saves. If saving fails, it doesn't install. On Windows the updater then closes the app, and the installer opens the new version.
 

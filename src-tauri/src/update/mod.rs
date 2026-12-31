@@ -2,8 +2,9 @@
 //! goes online, and it does so only when someone clicks a button for it.
 
 use crate::{settings, state::App, tray};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
+    cmp::Reverse,
     sync::{Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
@@ -83,7 +84,7 @@ pub async fn check_for_updates(
         Ok(Some(update)) => {
             let status = Status::Available {
                 version: update.version.clone(),
-                notes: update.body.clone().unwrap_or_default(),
+                notes: changes(&update),
             };
             updates.lock().found = Some(update);
             status
@@ -93,6 +94,42 @@ pub async fn check_for_updates(
             message: explain(&error),
         },
     })
+}
+
+/// What changed in one version, as `scripts/changes.sh` puts it in `latest.json`.
+#[derive(Deserialize)]
+struct Change {
+    version: String,
+    notes: String,
+}
+
+/// What changed since the version that is running, newest first. Someone who skipped a few
+/// versions sees all of them.
+fn changes(update: &Update) -> String {
+    let own = numbers(&update.current_version);
+    let newest = numbers(&update.version);
+    let all = update.raw_json.get("changes").cloned().unwrap_or_default();
+    let mut missed: Vec<Change> = serde_json::from_value(all).unwrap_or_default();
+    missed.retain(|change| {
+        let version = numbers(&change.version);
+        version.is_some() && version > own && version <= newest
+    });
+    missed.sort_by_key(|change| Reverse(numbers(&change.version)));
+    // With only one there is nothing to tell apart, and its number is above it already.
+    match missed.as_slice() {
+        [] => return update.body.clone().unwrap_or_default(),
+        [only] => return only.notes.clone(),
+        _ => {}
+    }
+    let parts: Vec<_> = missed
+        .iter()
+        .map(|change| format!("New in {}\n{}", change.version, change.notes.trim()))
+        .collect();
+    parts.join("\n\n")
+}
+
+fn numbers(version: &str) -> Option<Vec<u64>> {
+    version.split('.').map(|part| part.parse().ok()).collect()
 }
 
 /// Downloads the update that was found, saves the notes and starts the installer, which opens

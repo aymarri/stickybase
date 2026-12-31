@@ -326,7 +326,7 @@ All your notes change back to that copy, including their places and colours. The
 **On Windows:**
 
 1. Click the Stickybase icon and choose **Check for updates**.
-2. If there is a new version, you see its number and what changed. Click **Update and restart**.
+2. If there is a new version, you see its number and what changed. If you skipped a few versions, it lists the changes of each one. Click **Update and restart**.
 3. Stickybase downloads it, saves your notes, closes, and opens again with the new version.
 
 Your notes, their places and your choice for **Start at login** stay as they are. Stickybase checks that the download really came from its maker, and refuses it if it didn't. It looks for updates only when you ask.

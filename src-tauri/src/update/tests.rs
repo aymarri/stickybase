@@ -98,6 +98,53 @@ fn finds_a_newer_version_and_downloads_it() {
 }
 
 #[test]
+fn someone_who_skipped_versions_sees_what_changed_in_each() {
+    let shown = |changes: Value| {
+        let manifest = release("1.10.0", SIGNATURE);
+        let with_changes = move |address: &str| {
+            let mut all: Value = serde_json::from_str(&manifest(address)).unwrap();
+            all["changes"] = changes.clone();
+            all.to_string()
+        };
+        changes_of(&serve(with_changes, FILE))
+    };
+    let change = |version: &str| json!({ "version": version, "notes": format!("- {version}\n") });
+    let some = |versions: &[&str]| versions.iter().map(|v| change(v)).collect::<Value>();
+    // This is 1.0.0. The order is that of the numbers, and nothing newer than the offer counts.
+    assert_eq!(
+        shown(some(&["1.2.0", "1.10.0", "0.9.0", "1.0.0", "1.11.0", "?"])),
+        "New in 1.10.0\n- 1.10.0\n\nNew in 1.2.0\n- 1.2.0"
+    );
+    assert_eq!(shown(some(&["1.10.0", "1.0.0"])).trim(), "- 1.10.0");
+    for nothing in [
+        json!(null),
+        json!([]),
+        json!("?"),
+        json!([{ "version": 2 }]),
+    ] {
+        assert_eq!(shown(nothing), "- Better");
+    }
+}
+
+fn changes_of(address: &str) -> String {
+    changes(&look(address).unwrap().unwrap())
+}
+
+/// The files that the next release is made of, as the script puts them together.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_script_gives_what_the_app_can_read() {
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../scripts/changes.sh");
+    let output = std::process::Command::new(script).output().unwrap();
+    assert!(output.status.success());
+    let all: Vec<Change> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(all[0].version, env!("CARGO_PKG_VERSION"));
+    assert!(all.len() > 7 && all.iter().all(|change| numbers(&change.version).is_some()));
+    assert!(all.iter().all(|change| change.notes.starts_with("- ")));
+    assert!(all.iter().all(|change| !change.notes.contains("New in ")));
+}
+
+#[test]
 fn never_offers_the_same_or_an_older_version() {
     for version in ["1.0.0", "0.9.9"] {
         assert!(look(&serve(release(version, SIGNATURE), FILE))
