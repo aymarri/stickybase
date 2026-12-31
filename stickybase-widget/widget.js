@@ -94,7 +94,7 @@ widget = {
   layout: 2,
   settings: { title: { title: "Title", type: "text", default: "" } },
   initialState: { notes: [], pick: 0, ticks: [], folder: "", copied: 0, missing: false, at: 0, armed: null, colours: {}, picking: null },
-  refreshMinutes: 30,
+  refreshMinutes: 15,
   leftOut: { small: ["refresh", "palette", "paint"] },
   async load(ctx) {
     const s = ctx.state;

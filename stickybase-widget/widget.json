@@ -1,8 +1,8 @@
 {
- "skill": "97be1c24.2bf538ad",
+ "skill": "97be1c24.60e1b513",
  "harness": "1.1",
  "name": "Stickybase",
- "prompt": "An iPhone Home Screen widget for my own sticky note app, Stickybase. It uses my Google Drive connector. Stickybase on my laptop keeps a copy of the notes I picked in stickybase-notes.txt. The widget finds that file with search_files, reads it with read_file_content and shows one note in the note's own color, with its title, subheading and items. Late dates are red. Each open item has a button with the word Done, which uses create_file to make one new small text file in the same folder, so that Stickybase ticks the item. A ticked item stays done until a newer copy shows it. I can pick or switch the note. If the copy is older than a few hours, say how old it is. Don't change or delete any other file. See and tick only. A palette icon at the top opens colors to choose from. A tap on one shows it at once on the whole widget. It is only for that note on my phone, and does not change the note on my laptop.",
+ "prompt": "An iPhone Home Screen widget for my own sticky note app, Stickybase. It uses my Google Drive connector. Stickybase on my laptop keeps a copy of the notes I picked in stickybase-notes.txt. The widget finds that file with search_files, reads it with read_file_content and shows one note in the note's own color, with its title, subheading and items. Late dates are red. Each open item has a button with the word Done, which uses create_file to make one new small text file in the same folder, so that Stickybase ticks the item. A ticked item stays done until a newer copy shows it. I can pick or switch the note. If the copy is older than a few hours, say how old it is. Don't change or delete any other file. See and tick only. A palette icon at the top opens colors to choose from. A tap on one shows it at once on the whole widget. It is only for that note on my phone, and does not change the note on my laptop. Make it 15 minutes: ask for new notes every 15 minutes.",
  "look": {
   "level": 3,
   "style": "Torn list",
@@ -31,8 +31,9 @@
  "updates": [
   {
    "kind": "poll",
-   "origin": "inferred",
-   "minutes": 30
+   "origin": "asked",
+   "minutes": 15,
+   "words": "Make it 15 minutes"
   },
   {
    "kind": "clock",
