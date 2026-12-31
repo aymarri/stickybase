@@ -284,7 +284,8 @@ Shot "link"
 Check "that opens the browser" (Wait-For { (Windows-Of msedge) -or (Windows-Of chrome) -or (Windows-Of firefox) } 30)
 Start-Sleep 2; Stop-Process -Name msedge, chrome, firefox -Force -ErrorAction SilentlyContinue; Clear-Screen
 [void](Click-Part $note "Item" "Edit")
-foreach ($try in 1..4) { if ((States) -eq "one,two,three") { break }; Keys "^z"; Start-Sleep 1 }
+# One time too many also undoes the switch above, so a slow machine gets time to save first.
+foreach ($try in 1..4) { if (Wait-For { (States) -eq "one,two,three" } 3) { break }; Keys "^z" }
 Check "the address can be undone too" (Has "one,two,three") (States)
 
 # No letter may get lost while the note has the keyboard. Something else on these machines
@@ -298,10 +299,11 @@ foreach ($try in 1..30) {
     "  try $try arrived as '$(States)', in front: $([W]::Cls($front)) of $owner"
     Clear-Screen; [void](Click-Part $note "Item" "Edit")
   }
-  foreach ($back in 1..4) { Keys "^z"; if (Wait-For { (States) -eq "one,two,three" } 1) { break } }
+  foreach ($back in 1..4) { Keys "^z"; if (Wait-For { (States) -eq "one,two,three" } 3) { break } }
 }
 Check "no letter is lost in 30 tries" ($lost -eq 0) "$($lost + $taken) lost. Afterwards the note was in front $lost times, and something else $taken times"
 Check "and all of it can be undone" (Has "one,two,three") (States)
+Check "finished items stay where they are again" (-not (Saved).notes[0].finishedLast)
 
 # Dates. The day is read from the clock of this machine, as the note does.
 function Dates { (@((Saved).notes[0].items) | ForEach-Object { "$($_.text) $($_.due)".Trim() }) -join "," }
@@ -530,9 +532,8 @@ Click ($c.L + 40) ($c.T + 50)
 [System.Windows.Forms.SendKeys]::SendWait("{LEFT 3}"); Start-Sleep 1
 $moved = [W]::Client($note)
 Check "arrow keys move it" ($moved.L -eq $c.L - 30 -and $moved.T -eq $c.T) (Edges $note)
-[System.Windows.Forms.SendKeys]::SendWait("+{RIGHT 2}"); Start-Sleep 1
-$grown = [W]::Client($note)
-Check "Shift and arrow keys resize it" (($grown.R - $grown.L) -eq ($moved.R - $moved.L + 20)) (Edges $note)
+[System.Windows.Forms.SendKeys]::SendWait("+{RIGHT 2}")
+Check "Shift and arrow keys resize it" (Wait-For { $grown = [W]::Client($note); ($grown.R - $grown.L) -eq ($moved.R - $moved.L + 20) } 5) "$(Edges $note), was $($moved.L) to $($moved.R)"
 [System.Windows.Forms.SendKeys]::SendWait("^n")
 Check "Ctrl+N makes a note" (Wait-For { @(Windows-Of stickybase).Count -eq 2 } 10)
 $second = @(Windows-Of stickybase | Where-Object { $_ -ne $note })[0]
@@ -641,7 +642,14 @@ if ([W]::Resolution(1920, 1080)) {
       Check "can be ticked when scaled" (Wait-For { (Saved).notes[0].items[0].done } 5)
       Shot "scaled"
       Stop-Process -Name stickybase -Force; Start-Sleep 1; Start-Process $exe
-      [void](Wait-For { Note } 20); Start-Sleep 3
+      if (-not (Wait-For { Note } 20)) {
+        # Seen once, without anything to tell why.
+        "  no note after 20 s. Running: $((Get-Process stickybase, msedgewebview2 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Id) since $($_.StartTime.ToString('HH:mm:ss'))" }) -join ', ')"
+        "  it is $(Get-Date -Format 'HH:mm:ss'), and a note came after all: $(Wait-For { Note } 60) at $(Get-Date -Format 'HH:mm:ss')"
+        Check "comes back after a restart when scaled" $false
+        Shot "no note"
+      }
+      Start-Sleep 3
       $before = Edges $note; $note = Note; $c2 = [W]::Client($note)
       Check "same place and size after a restart when scaled" ("$($c2.L) $($c2.T) $($c2.R) $($c2.B)" -eq "$($c.L) $($c.T) $($c.R) $($c.B)") "$($c.L) $($c.T) $($c.R) $($c.B) to $(Edges $note)"
     }
