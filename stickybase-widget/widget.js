@@ -85,6 +85,8 @@ const noteOf = ctx => {
   return notes.find(n => low(n.title) === q) ?? notes.find(n => low(n.sub) === q) ?? notes.find(n => low(n.title).startsWith(q)) ?? notes.find(n => low(n.items[0]?.text).startsWith(q)) ?? (/^\d+$/.test(q) ? notes[q - 1] : undefined);
 };
 const pickingOf = ctx => { const p = ctx.state.picking; return !!p && p.family === ctx.family && p.until > ctx.now && p.note === noteOf(ctx)?.id; };
+// About how wide a text is at font 15, a little too wide rather than too narrow.
+const wide15 = v => [...v].reduce((w, k) => w + 15 * (/[ iljtfrI.,:;'!|()-]/.test(k) ? 0.35 : /[mwMW@%]/.test(k) ? 0.95 : /[A-Z0-9]/.test(k) ? 0.7 : k.codePointAt(0) > 0x2e7f ? 1.3 : 0.58), 0);
 const lookOf = ctx => {
   const s = ctx.state, note = noteOf(ctx), hit = note ? tickedOf(s, note) : new Set(), ticks = note ? note.items.filter(isTick) : [];
   return { note, hit, total: ticks.length, open: ticks.filter(x => !hit.has(x)) };
@@ -197,8 +199,19 @@ widget = {
   extraWide: ctx => widget.render(ctx),
   lockScreen: {
     circular: ctx => { const { open, total } = lookOf(ctx); return total ? Gauge({ value: total - open.length, max: total, valueLabel: String(open.length), label: "Tasks left", style: "circularCapacity", ...P }) : Icon("note", { font: 28, label: "No tasks" }); },
-    rectangular: ctx => { const { note, open, total } = lookOf(ctx), line = (v, o) => Text(String(v), { font: 15, lineLimit: 1, minScale: 0.8, ...P, ...o });
-      return VStack({ align: "leading", spacing: 3, ...LEFT }, line(note ? nameOf(note) : "Sticky note", { weight: "semibold" }), line(!total ? "No tasks" : open.length ? count(open.length, "task") + " left" : "All done"), total ? Progress({ value: total - open.length, total, ...P }) : null); },
+    // The title with what is left, then 2 open tasks: the first one, and the next one that fits on 1 line. A long first task takes both lines, or all the room.
+    rectangular: ctx => {
+      const { note, open, total } = lookOf(ctx), line = (v, o) => Text(String(v), { font: 15, lineLimit: 1, ...P, ...LEFT, ...o });
+      const name = note ? nameOf(note) : "Sticky note", rows = total ? open : note ? note.items : [], room = total ? 126 : 142;
+      const long = !!rows[0] && wide15(rows[0].text) > room, second = long ? null : rows.slice(1).find(x => wide15(x.text) <= room);
+      // One that needs more than 2 lines gets the whole room.
+      if (rows[0] && wide15(rows[0].text) > room * 1.9) return line(rows[0].text, { font: 12, lineLimit: 4, minScale: 0.8, textAlign: "leading" });
+      const row = x => HStack({ spacing: 5, height: long ? 37 : 18, align: long ? "top" : "center", ...LEFT }, isTick(x) ? Icon("circle", { font: 12, weight: "bold", label: "Not done", padding: { top: long ? 3 : 0 } }) : null,
+        line(x.text, long ? { font: wide15(x.text) > room * 1.7 ? 13 : 15, lineLimit: 2, textAlign: "leading" } : {}));
+      return VStack({ align: "leading", spacing: 1, ...LEFT },
+        HStack({ spacing: 6, height: 19, ...LEFT }, line(name, { weight: "bold", minScale: 0.7 }), open.length && wide15(name) < 92 ? Text(open.length + " left", { font: 13, color: "secondary", lineLimit: 1, fixedSize: true, ...P }) : null),
+        rows.length ? [rows[0], second].map(x => x ? row(x) : null) : line(total ? "All done" : "No tasks"));
+    },
     inline: ctx => { const { open, total } = lookOf(ctx); return Text(!total ? "No tasks" : open.length ? count(open.length, "task") + " left" : "All tasks done", { ...P }); },
   },
 };
