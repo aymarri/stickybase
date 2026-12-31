@@ -124,7 +124,7 @@ On a Mac the keys are <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>N</kbd>. You can
 
 ## On your iPhone
 
-<img src="docs/images/phone.jpg" alt="The iPhone widget in its large size, twice. A yellow note called Saturday has a Done button beside each open item. A blue note called Lisbon has rows of circles open for colour, strength and brightness. Below them is the Lock Screen widget, with the title, 3 left and two items." width="720">
+<img src="docs/images/phone.jpg" alt="The iPhone widget in its large size, twice. A yellow note called Saturday has a Done button beside each open item. A blue note called Lisbon has the keyboard open, with Sun cream typed as a new item. Below them is the Lock Screen widget, with the title, 3 left and two items." width="720">
 
 You can see the notes you pick in a widget on your iPhone. Tick things off there, add new items or delete old ones, and the note on your computer changes too. What you change on the computer shows up on the phone.
 

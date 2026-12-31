@@ -1,4 +1,4 @@
-// Makes the pictures in docs/images from the real note and help pages.
+// Makes the pictures in docs/images from the app's real pages.
 // Run "npm run build", then "npx vite preview --port 4173", then this file with Playwright available.
 const { chromium } = require("playwright");
 const path = require("path");
@@ -150,9 +150,6 @@ const found = [
   await drag.mouse.move(grip.x + 12, 44, { steps: 12 });
   await drag.waitForTimeout(200);
   await onWallpaper(drag, "drag.jpg");
-
-  const help = await open("/info.html#help", { width: 560, height: 640 }, null);
-  await help.screenshot({ path: path.join(out, "help.png") });
 
   const find = await open("/find.html#find", { width: 460, height: 480 }, null);
   await find.setViewportSize({ width: 460, height: 610 });

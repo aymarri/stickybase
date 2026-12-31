@@ -130,7 +130,7 @@ Labels stay behind your apps like other notes, and are still labels after a rest
 
 ## Notes on your iPhone
 
-<img src="images/phone.jpg" alt="The iPhone widget in its large size, twice: once with items and Done buttons, once with the rows for mixing a colour. Below them is the Lock Screen widget." width="600">
+<img src="images/phone.jpg" alt="The iPhone widget in its large size, twice: once with items and Done buttons, once with the keyboard for a new item. Below them is the Lock Screen widget." width="600">
 
 A widget on your iPhone can show the notes you pick. You can tick, add and delete items there. It is a widget in the Claude app, and it gets your notes through Google Drive. You need an iPhone with iOS 26.4 or later, a paid Claude plan, and a Google account.
 
