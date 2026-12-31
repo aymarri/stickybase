@@ -30,7 +30,11 @@ const sheet = color => {
   const ground = until(color, dark ? "#000000" : "#FFFFFF", c => contrast(c, ink) >= 8), soft = part => until(mix(ink, ground, part), ink, c => contrast(c, ground) >= 4.6);
   return { ground, ink, gray: soft(0.3), muted: soft(0.42), line: mix(ground, ink, 0.2), key: mix(ground, ink, 0.16), red: until(dark ? "#FF9C8A" : "#B3190E", ink, c => contrast(c, ground) >= 4.6) };
 };
-const colorsOf = colour => {
+// Edit Widget can give this widget a color of its own. The first 8 are those of Stickybase. Nothing of it goes to the laptop.
+const SAME = "Same as laptop", COLORS = { Yellow: "#FFE27A", Peach: "#FFC6A0", Pink: "#F9B7CF", Lilac: "#D3C1F5", Blue: "#A9D5F7", Mint: "#B5E3BD", Paper: "#F7F3E8", Slate: "#2E3440", Red: "#7A1F24", Orange: "#FF9F45", Green: "#1F5136", Teal: "#164E55", Navy: "#1D2B53", Purple: "#46306E", Grey: "#D5D7DB", Black: "#141416" };
+const colorsOf = (colour, chosen) => {
+  // A color that the person chose here stays the same in dark mode.
+  if (COLORS[chosen]) return Object.fromEntries(Object.entries(sheet(COLORS[chosen])).map(([k, v]) => [k, { light: v, dark: v }]));
   const own = /^#[0-9a-f]{6}$/i.test(colour) ? colour : "#FFE27A", day = sheet(own), night = sheet(until(own, "#121216", c => light(c) < 0.045));
   return Object.fromEntries(Object.keys(day).map(k => [k, { light: day[k], dark: night[k] }]));
 };
@@ -85,7 +89,7 @@ const lookOf = ctx => {
 
 widget = {
   layout: 2,
-  settings: { title: { title: "Title", type: "text", default: "" } },
+  settings: { title: { title: "Title", type: "text", default: "" }, option: { title: "Colour", type: "list", choices: [SAME, ...Object.keys(COLORS)], default: SAME } },
   initialState: { notes: [], pick: 0, ticks: [], folder: "", copied: 0, missing: false, at: 0, armed: null },
   refreshMinutes: 30,
   leftOut: { small: ["refresh"] },
@@ -126,7 +130,7 @@ widget = {
   },
   render(ctx) {
     const f = ctx.family, s = ctx.state, small = f === "small", medium = f === "medium", wide = f === "extraWide", xl = f === "extraLarge", big = !small && !medium;
-    const { note, hit, open, total } = lookOf(ctx), c = colorsOf(note?.colour), today = dayOf(ctx.now, ctx.timeZone), fixed = !!str(settingsOf(ctx).title);
+    const { note, hit, open, total } = lookOf(ctx), c = colorsOf(note?.colour, settingsOf(ctx).option), today = dayOf(ctx.now, ctx.timeZone), fixed = !!str(settingsOf(ctx).title);
     const root = { containerBackground: { linear: [c.ground, c.ground] }, tint: c.ink, color: c.ink, design: "rounded", padding: 4, ...FULL };
     const t = (v, font, weight, o = {}) => Text(String(v), { font, weight, color: c.ink, lineLimit: 1, ...o }), quiet = (v, font = 15, o = {}) => t(v, font, "regular", { color: c.gray, ...o });
     const round = (icon, label, action, o) => Button({ action }, Icon(icon, { label, font: 17, color: c.gray, width: 32, height: 32, ...o }));

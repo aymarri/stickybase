@@ -1,8 +1,8 @@
 {
- "skill": "97be1c24.7c1428f9",
+ "skill": "97be1c24.1dfa01af",
  "harness": "1.1",
  "name": "Stickybase",
- "prompt": "An iPhone Home Screen widget for my own sticky note app, Stickybase. It uses my Google Drive connector. Stickybase on my laptop keeps a copy of the notes I picked in stickybase-notes.txt. The widget finds that file with search_files, reads it with read_file_content and shows one note in the note's own color, with its title, subheading and items. Late dates are red. Each open item has a button with the word Done, which uses create_file to make one new small text file in the same folder, so that Stickybase ticks the item. A ticked item stays done until a newer copy shows it. I can pick or switch the note. If the copy is older than a few hours, say how old it is. Don't change or delete any other file. See and tick only.",
+ "prompt": "An iPhone Home Screen widget for my own sticky note app, Stickybase. It uses my Google Drive connector. Stickybase on my laptop keeps a copy of the notes I picked in stickybase-notes.txt. The widget finds that file with search_files, reads it with read_file_content and shows one note in the note's own color, with its title, subheading and items. Late dates are red. Each open item has a button with the word Done, which uses create_file to make one new small text file in the same folder, so that Stickybase ticks the item. A ticked item stays done until a newer copy shows it. I can pick or switch the note. If the copy is older than a few hours, say how old it is. Don't change or delete any other file. See and tick only. In Edit Widget I can choose another color for the widget, only on my phone, without changing the note on my laptop.",
  "look": {
   "level": 3,
   "style": "Torn list",
