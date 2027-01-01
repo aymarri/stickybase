@@ -5,7 +5,7 @@ on:
     branches: ["**"]
   pull_request:
   # The "Run workflow" button on the Actions page. Only this runs the long checks on real Windows
-  # desktops. On main and phone it also makes a draft release, and only when all of them have passed.
+  # desktops. On main it also makes a draft release, and only when all of them have passed.
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ permissions:
 
 env:
   FULL: ${{ github.event_name == 'workflow_dispatch' }}
-  RELEASE: ${{ github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phone') }}
+  RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
 
 jobs:
   test:
@@ -188,7 +188,7 @@ jobs:
   # Only when started with the button. A person checks the draft and publishes it,
   # and GitHub makes the version tag at that point.
   release:
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phone')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: [test, windows, desktop-check, update-check, macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

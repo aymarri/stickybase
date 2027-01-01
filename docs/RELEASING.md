@@ -9,7 +9,7 @@ For whoever publishes Stickybase. At the moment that is [Ammar](https://github.c
 1. Set the version in `src-tauri/Cargo.toml`. Every other place reads it from there. Run `cargo check` in `src-tauri` to update `Cargo.lock`.
 2. Write what changed in `docs/releases/<version>.md`, as plain text with one line for each point. People see it inside the app, and formatting would show up as symbols. The app adds the changes of other versions that someone skipped. Apps from before 1.4.5 can't, so 1.4.5 repeats those of 1.4.0 below a line that starts with "New in". The app leaves out everything below such a line.
 3. Update the README, the user guide, Help and the [plan](DESIGN.md), including the version at its top. If a note or window looks different, `scripts/screenshots.cjs` makes the pictures again.
-4. Open the [Build page](https://github.com/aymarri/stickybase/actions/workflows/build.yml), click **Run workflow** and choose the branch. This runs every check on real Windows desktops and takes 15 to 25 minutes. It releases nothing, except on the branch `phone`, which makes a draft like `main` does. Version 1.4.0 was made there.
+4. Open the [Build page](https://github.com/aymarri/stickybase/actions/workflows/build.yml), click **Run workflow** and choose the branch. This runs every check on real Windows desktops and takes 15 to 25 minutes. It releases nothing, unless the branch is `main`.
 5. Try the [test build](#test-builds) yourself.
 
 **Release it**
